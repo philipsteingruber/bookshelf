@@ -190,7 +190,7 @@ const Page = (): React.ReactElement => {
                   key={book.id}
                   className="w-64"
                   showStatusButton={false}
-                  priority
+                  preload
                 />
               ))}
             </div>
