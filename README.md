@@ -196,8 +196,8 @@ updatedAt                 DateTime
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm (package manager)
+- Node.js 24+ (`engines.node` in `package.json`). CI uses the version in `.nvmrc`, which matches the Node version of the production Vercel project.
+- pnpm 10, pinned by the `packageManager` field in `package.json` (Corepack and CI both read it)
 - PostgreSQL database
 - Clerk account for authentication
 - Vercel project (for Vercel Blob file storage)
