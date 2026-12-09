@@ -11,6 +11,7 @@ import HighestRatedSlide from "./slides/highest-rated-slide";
 import IntroSlide from "./slides/intro-slide";
 import LongestStreakSlide from "./slides/longest-streak-slide";
 import PagesReadSlide from "./slides/pages-read-slide";
+import SummaryCardSlide from "./slides/summary-card-slide";
 import TopAuthorsSlide from "./slides/top-authors-slide";
 
 interface StorySlide {
@@ -56,6 +57,8 @@ const storySlides: StorySlide[] = [
     key: "abandoned",
     render: ({ stats, isInProgress }) => <AbandonedSlide stat={stats.abandoned} isInProgress={isInProgress} />,
   },
+  // Always last: the Story ends on the Summary Card.
+  { key: "summary-card", render: ({ year }) => <SummaryCardSlide year={year} /> },
 ];
 
 interface StoryProps {
