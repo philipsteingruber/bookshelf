@@ -25,6 +25,7 @@
     "sync:calibre": "tsx scripts/sync-calibre.ts",
     "review:ratings": "tsx scripts/review-ratings.ts",
     "backfill:sort-fields": "tsx scripts/backfill-sort-fields.ts",
+    "backfill:abandoned-at": "tsx scripts/backfill-abandoned-at.ts",
     "seed:dev": "tsx scripts/seed-dev-user.ts",
     "backfill:page-count": "tsx scripts/backfill-page-count.ts",
     "consolidate:tags": "tsx scripts/consolidate-tags.ts",
