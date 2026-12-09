@@ -5,6 +5,7 @@ import { goodReadsRouter } from "./goodreads";
 import { readingProgressRouter } from "./reading-progress";
 import { recommendationsRouter } from "./recommendations";
 import { userRouter } from "./user";
+import { yearInReviewRouter } from "./year-in-review";
 
 export const appRouter = createTRPCRouter({
   user: userRouter,
@@ -12,6 +13,7 @@ export const appRouter = createTRPCRouter({
   readingProgress: readingProgressRouter,
   goodReads: goodReadsRouter,
   recommendations: recommendationsRouter,
+  yearInReview: yearInReviewRouter,
 });
 
 export type AppRouter = typeof appRouter;
