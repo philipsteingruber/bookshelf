@@ -8,16 +8,12 @@ import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
 import Story from "@/components/year-in-review/story";
 import YearPicker from "@/components/year-in-review/year-picker";
+import { parseReviewYear } from "@/lib/year-in-review/year-in-review";
 import { trpc } from "@/trpc/client";
-
-const parseYear = (value: string): number | null => {
-  if (!/^\d{4}$/.test(value)) return null;
-  return parseInt(value, 10);
-};
 
 const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactElement => {
   const { year: yearParam } = use(params);
-  const year = parseYear(yearParam);
+  const year = parseReviewYear(yearParam);
   const { isSignedIn, isLoaded } = useAuth();
 
   const reviewQuery = trpc.yearInReview.getReview.useQuery(year ?? 0, {
@@ -57,6 +53,11 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
           Year in Review {review.year}
           {review.isInProgress && <span className="text-muted-foreground font-medium"> so far</span>}
         </h1>
+        {yearsQuery.isError && (
+          <p role="alert" className="text-destructive text-sm">
+            Couldn&apos;t load other years.
+          </p>
+        )}
         {yearsQuery.data && (
           <YearPicker year={review.year} years={yearsQuery.data.years} currentYear={yearsQuery.data.currentYear} />
         )}

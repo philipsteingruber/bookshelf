@@ -1,5 +1,5 @@
 import type { Book } from "@/generated/prisma/client";
-import { getYearInTimezone } from "@/lib/reading/reading-stats-utils";
+import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-utils";
 
 export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
 
@@ -43,10 +43,6 @@ export type YearInReviewResult = { eligible: false } | { eligible: true; review:
 const MINIMUM_FINISHED_BOOKS = 5;
 
 type FinishedBook = YearInReviewBook & { finishedAt: Date; pageCount: number };
-
-/** A Finished Book in some year: READ, dated, and at or above the Reading Threshold. */
-const isFinishedBook = (book: YearInReviewBook, readingThreshold: number): book is FinishedBook =>
-  book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
 
 const getFinishedBooksInYear = (
   books: YearInReviewBook[],
@@ -97,4 +93,11 @@ export const listEligibleYears = (books: YearInReviewBook[], settings: YearInRev
     .filter(([, count]) => count >= MINIMUM_FINISHED_BOOKS)
     .map(([year]) => year)
     .sort((a, b) => b - a);
+};
+
+/** Parses the year route segment; null means there can be no review for it (shown as not found). */
+export const parseReviewYear = (segment: string): number | null => {
+  if (!/^\d{4}$/.test(segment)) return null;
+  const year = parseInt(segment, 10);
+  return year >= 1 ? year : null;
 };

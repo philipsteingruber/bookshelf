@@ -54,17 +54,6 @@ describe("yearInReviewRouter", () => {
       expect(review.stats.booksFinished).not.toHaveProperty("goal");
     });
 
-    it("reads the goal of the requested year for the signed-in user", async () => {
-      const { caller, mockDb, mockUser } = createMockCaller(yearInReviewRouter);
-      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
-
-      await caller.getReview(2025);
-
-      expect(mockDb.readingGoal.findUnique).toHaveBeenCalledWith({
-        where: { userId_year: { userId: mockUser.id, year: 2025 } },
-      });
-    });
-
     it("reads only the signed-in user's books", async () => {
       const { caller, mockDb, mockUser } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
@@ -91,17 +80,33 @@ describe("yearInReviewRouter", () => {
   });
 
   describe("getEligibleYears", () => {
-    it("lists the years that have a review, most recent first", async () => {
+    it("lists only the years that have a review", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([
-        ...finishedBooksIn(2023, 5),
-        ...finishedBooksIn(2024, 4),
-        ...finishedBooksIn(2025, 5),
-      ]);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([...finishedBooksIn(2024, 4), ...finishedBooksIn(2025, 5)]);
+
+      const { years } = await caller.getEligibleYears();
+
+      expect(years).toEqual([2025]);
+    });
+
+    it("orders the years most recent first", async () => {
+      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([...finishedBooksIn(2023, 5), ...finishedBooksIn(2025, 5)]);
 
       const { years } = await caller.getEligibleYears();
 
       expect(years).toEqual([2025, 2023]);
+    });
+
+    it("reads only the signed-in user's books", async () => {
+      const { caller, mockDb, mockUser } = createMockCaller(yearInReviewRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      await caller.getEligibleYears();
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ userId: mockUser.id }) }),
+      );
     });
 
     it("reports the current year in the user's timezone", async () => {

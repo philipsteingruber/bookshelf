@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 
 import type { YearInReviewBook, YearInReviewInput } from "./year-in-review";
-import { buildYearInReview, listEligibleYears } from "./year-in-review";
+import { buildYearInReview, listEligibleYears, parseReviewYear } from "./year-in-review";
 
 const READING_THRESHOLD = 200;
 
@@ -65,6 +65,17 @@ describe("buildYearInReview", () => {
     expect(result).toMatchObject({ eligible: true, review: { stats: { booksFinished: { count: 5 } } } });
   });
 
+  it("does not count a book finished on New Year's Eve in the reader's timezone toward the following year", () => {
+    // 03:00 UTC on New Year's Day 2025 is still New Year's Eve 2024 in New York
+    const books = [...makeFinishedBooks(5), makeBook({ id: 99, finishedAt: new Date("2025-01-01T03:00:00Z") })];
+
+    const result = buildYearInReview(
+      makeInput({ books, settings: { timezone: "America/New_York", readingThreshold: READING_THRESHOLD } }),
+    );
+
+    expect(result).toMatchObject({ eligible: true, review: { stats: { booksFinished: { count: 5 } } } });
+  });
+
   it("does not count a book below the Reading Threshold", () => {
     const books = [...makeFinishedBooks(5), makeBook({ id: 99, pageCount: READING_THRESHOLD - 1 })];
 
@@ -105,7 +116,8 @@ describe("buildYearInReview", () => {
     it("leaves the goal result out when the year has no goal", () => {
       const result = buildYearInReview(makeInput({ books: makeFinishedBooks(6), goal: null }));
 
-      expect(result.eligible && result.review.stats.booksFinished).not.toHaveProperty("goal");
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats.booksFinished).not.toHaveProperty("goal");
     });
   });
 
@@ -145,7 +157,13 @@ describe("buildYearInReview", () => {
 describe("listEligibleYears", () => {
   const settings = { timezone: "UTC", readingThreshold: READING_THRESHOLD };
 
-  it("lists every year with at least five Finished Books, most recent first", () => {
+  it("lists a year with at least five Finished Books", () => {
+    const books = makeFinishedBooks(5, { finishedAt: new Date("2024-06-15T12:00:00Z") });
+
+    expect(listEligibleYears(books, settings)).toEqual([2024]);
+  });
+
+  it("orders eligible years most recent first", () => {
     const books = [
       ...makeFinishedBooks(5, { finishedAt: new Date("2023-06-15T12:00:00Z") }),
       ...makeFinishedBooks(5, { finishedAt: new Date("2025-06-15T12:00:00Z") }),
@@ -164,5 +182,19 @@ describe("listEligibleYears", () => {
     const books = makeFinishedBooks(5, { pageCount: READING_THRESHOLD - 1 });
 
     expect(listEligibleYears(books, settings)).toEqual([]);
+  });
+});
+
+describe("parseReviewYear", () => {
+  it("reads a four-digit year from a route segment", () => {
+    expect(parseReviewYear("2025")).toBe(2025);
+  });
+
+  it("rejects a segment that is not a four-digit year", () => {
+    expect(parseReviewYear("twenty")).toBeNull();
+  });
+
+  it("rejects year zero", () => {
+    expect(parseReviewYear("0000")).toBeNull();
   });
 });
