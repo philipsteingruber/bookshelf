@@ -4,15 +4,17 @@ import { createFakeBook, createFakeReadingGoal, createMockCaller } from "@/lib/t
 import type { BookWithSeries } from "@/lib/types/book";
 import { yearInReviewRouter } from "@/trpc/routers/year-in-review";
 
-const finishedBooksIn = (year: number, count: number): BookWithSeries[] =>
-  Array.from({ length: count }, (_, index) =>
-    createFakeBook({
+const finishedBooksIn = (year: number, count: number): (BookWithSeries & { authors: [] })[] =>
+  Array.from({ length: count }, (_, index) => ({
+    ...createFakeBook({
       id: index + 1,
       status: "READ",
       pageCount: 300,
       finishedAt: new Date(`${year}-06-15T12:00:00Z`),
     }),
-  );
+    // The review loader selects each book's BookAuthor links
+    authors: [],
+  }));
 
 /** A mock caller whose user has no reading progress unless a test sets some. */
 const createReviewCaller = (): ReturnType<typeof createMockCaller<typeof yearInReviewRouter>> => {

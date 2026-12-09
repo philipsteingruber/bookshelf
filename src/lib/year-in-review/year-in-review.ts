@@ -1,14 +1,20 @@
 import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
+import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
+import { type AbandonedStat, buildAbandonedStat } from "./abandoned";
+import { type BookLengthStat, buildBookLengthStat } from "./book-length";
 import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
 import { buildHighestRatedStat } from "./highest-rated";
-import type { BusiestMonthStat, PagesReadProgress, PagesReadStat } from "./pages-read";
-import { buildPagesReadStats } from "./pages-read";
+import { buildLongestStreakStat, type LongestStreakStat } from "./longest-streak";
+import { buildTopAuthorsStat, type ReviewAuthor, type TopAuthorsStat } from "./top-authors";
+import { type BusiestMonthStat, buildPagesReadStats, type PagesReadStat } from "./pages-read";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt"> & RatedBookFields;
-
-export type YearInReviewProgress = PagesReadProgress;
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> &
+  RatedBookFields & {
+    /** Credited authors from `BookAuthor`, in credited order. */
+    authors: ReviewAuthor[];
+  };
 
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
@@ -22,11 +28,16 @@ export interface YearInReviewInput {
   year: number;
   now: Date;
   books: YearInReviewBook[];
-  /** All of the user's reading-progress entries, across every year (cross-year books need the earlier ones). */
-  progress: YearInReviewProgress[];
   /** The year's reading goal, or null when the year has no goal row. */
   goal: number | null;
   settings: YearInReviewSettings;
+  /**
+   * All of the reader's logged progress, not only the year's: earlier entries are the baseline for
+   * the pages read on each day of the year, and a book read across two years needs its earlier entries.
+   */
+  progress: ReadingProgressWithBook[];
+  /** The reader's minimum-pages-for-streak setting: a day with fewer pages read doesn't extend a streak. */
+  minimumPagesForStreak: number;
 }
 
 export interface GoalResult {
@@ -49,8 +60,16 @@ export interface YearInReviewStats {
   pagesRead: PagesReadStat;
   /** Absent when nothing was read in the year. */
   busiestMonth?: BusiestMonthStat;
+  /** Absent when there are no Finished Books. */
+  bookLength?: BookLengthStat;
+  /** Absent when no author has more than one Finished Book. */
+  topAuthors?: TopAuthorsStat;
   /** Absent when no Finished Book is rated. */
   highestRated?: HighestRatedStat;
+  /** Absent when the year has no qualifying reading day. */
+  longestStreak?: LongestStreakStat;
+  /** Always present: zero is celebrated rather than skipped. */
+  abandoned: AbandonedStat;
 }
 
 export interface YearInReview {
@@ -86,6 +105,10 @@ const buildBooksFinishedStat = (finishedBooks: FinishedReviewBook[], goal: numbe
 export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult => {
   const finishedBooks = getFinishedBooksInYear(input);
   if (finishedBooks.length < MINIMUM_FINISHED_BOOKS) return { eligible: false };
+  const bookLength = buildBookLengthStat(finishedBooks);
+  const topAuthors = buildTopAuthorsStat(finishedBooks);
+
+  const longestStreak = buildLongestStreakStat(input);
 
   return {
     eligible: true,
@@ -100,7 +123,11 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
           books: input.books,
           progress: input.progress,
         }),
+        ...(bookLength && { bookLength }),
+        ...(topAuthors && { topAuthors }),
         highestRated: buildHighestRatedStat(finishedBooks),
+        ...(longestStreak && { longestStreak }),
+        abandoned: buildAbandonedStat(input.books, input.year, input.settings.timezone),
       },
     },
   };

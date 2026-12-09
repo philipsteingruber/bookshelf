@@ -1,9 +1,13 @@
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
+import AbandonedSlide from "./abandoned-slide";
+import BookLengthSlide from "./book-length-slide";
 import BooksFinishedSlide from "./books-finished-slide";
 import BusiestMonthSlide from "./busiest-month-slide";
 import HighestRatedSlide from "./highest-rated-slide";
 import IntroSlide from "./intro-slide";
+import LongestStreakSlide from "./longest-streak-slide";
+import TopAuthorsSlide from "./top-authors-slide";
 import PagesReadSlide from "./pages-read-slide";
 
 export interface StorySlide {
@@ -31,6 +35,14 @@ export const storySlides: StorySlide[] = [
     render: ({ stats, isInProgress }) => <PagesReadSlide stat={stats.pagesRead} isInProgress={isInProgress} />,
   },
   {
+    key: "book-length",
+    render: ({ stats }) => (stats.bookLength ? <BookLengthSlide stat={stats.bookLength} /> : null),
+  },
+  {
+    key: "top-authors",
+    render: ({ stats }) => (stats.topAuthors ? <TopAuthorsSlide stat={stats.topAuthors} /> : null),
+  },
+  {
     key: "highest-rated",
     render: ({ stats, isInProgress }) =>
       stats.highestRated ? <HighestRatedSlide stat={stats.highestRated} isInProgress={isInProgress} /> : null,
@@ -39,5 +51,15 @@ export const storySlides: StorySlide[] = [
     key: "busiest-month",
     render: ({ stats, year }) =>
       stats.busiestMonth ? <BusiestMonthSlide stat={stats.busiestMonth} year={year} /> : null,
+  },
+  {
+    key: "longest-streak",
+    render: ({ stats, isInProgress }) =>
+      stats.longestStreak ? <LongestStreakSlide stat={stats.longestStreak} isInProgress={isInProgress} /> : null,
+  },
+  {
+    // Always shown, even at zero; keep it last before the Summary Card.
+    key: "abandoned",
+    render: ({ stats, isInProgress }) => <AbandonedSlide stat={stats.abandoned} isInProgress={isInProgress} />,
   },
 ];

@@ -1,0 +1,19 @@
+import type { Book } from "@/generated/prisma/client";
+import { getYearInTimezone } from "@/lib/reading";
+
+export type AbandonedReviewBook = Pick<Book, "status" | "dnfAt">;
+
+export interface AbandonedStat {
+  /** Zero is a valid stat: the Story celebrates a year with no Abandoned Books instead of skipping it. */
+  count: number;
+}
+
+/**
+ * Counts the Abandoned Books of a year: DNF books whose `dnfAt` falls in the year in the reader's
+ * timezone (ADR 0001). Undated DNFs belong to no year.
+ */
+export const buildAbandonedStat = (books: AbandonedReviewBook[], year: number, timezone: string): AbandonedStat => ({
+  count: books.filter(
+    (book) => book.status === "DNF" && book.dnfAt != null && getYearInTimezone(book.dnfAt, timezone) === year,
+  ).length,
+});

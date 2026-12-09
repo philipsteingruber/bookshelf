@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { createFakeReadingProgressWithBook } from "@/lib/test-utils";
+
 import type { YearInReviewBook, YearInReviewInput } from "./year-in-review";
 import { buildYearInReview, listEligibleYears, MINIMUM_FINISHED_BOOKS, parseReviewYear } from "./year-in-review";
 
@@ -12,9 +14,11 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
   title: "A Book",
-  author: "An Author",
+  author: "Le Guin",
+  authors: [{ id: "author-1", name: "Le Guin" }],
   coverUrl: null,
   rating: null,
+  dnfAt: null,
   ...overrides,
 });
 
@@ -25,9 +29,10 @@ const makeInput = (overrides: Partial<YearInReviewInput> = {}): YearInReviewInpu
   year: 2025,
   now: new Date("2026-03-01T12:00:00Z"),
   books: [],
-  progress: [],
   goal: null,
   settings: { timezone: "UTC", readingThreshold: READING_THRESHOLD },
+  progress: [],
+  minimumPagesForStreak: 0,
   ...overrides,
 });
 
@@ -140,7 +145,14 @@ describe("buildYearInReview", () => {
       ...makeFinishedBooks(MINIMUM),
       makeBook({ id: 99, status: "READING", pageCount: 100, finishedAt: null }),
     ];
-    const progress = [{ bookId: 99, progress: 50, createdAt: new Date("2025-04-01T12:00:00Z") }];
+    const progress = [
+      createFakeReadingProgressWithBook({
+        bookId: 99,
+        book: { id: 99, pageCount: 100, title: "A Short Book", finishedAt: null },
+        progress: 50,
+        createdAt: new Date("2025-04-01T12:00:00Z"),
+      }),
+    ];
 
     const result = buildYearInReview(makeInput({ books, progress }));
 
@@ -151,6 +163,85 @@ describe("buildYearInReview", () => {
     const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM) }));
 
     expect(result).toMatchObject({ review: { stats: { busiestMonth: { month: 6 } } } });
+  });
+
+  it("leaves a book below the Reading Threshold out of the shortest Finished Book", () => {
+    const books = [...makeFinishedBooks(MINIMUM), makeBook({ id: 99, pageCount: READING_THRESHOLD - 1 })];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { bookLength: { shortest: { pageCount: 300 } } } } });
+  });
+
+  it("does not credit a top author with a book below the Reading Threshold", () => {
+    const by = (id: string, name: string): Pick<YearInReviewBook, "authors"> => ({ authors: [{ id, name }] });
+    const books = [
+      makeBook({ id: 1, ...by("author-1", "Le Guin") }),
+      makeBook({ id: 2, ...by("author-1", "Le Guin") }),
+      makeBook({ id: 3, ...by("author-2", "Pratchett") }),
+      makeBook({ id: 4, ...by("author-3", "Banks") }),
+      makeBook({ id: 5, ...by("author-4", "Jemisin") }),
+      makeBook({ id: 6, pageCount: READING_THRESHOLD - 1, ...by("author-2", "Pratchett") }),
+    ];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { topAuthors: { authors: ["Le Guin"] } } } });
+  });
+
+  it("reports the year's longest reading streak", () => {
+    const book = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
+    const progress = ["2025-03-01T12:00:00Z", "2025-03-02T12:00:00Z"].map((createdAt, index) =>
+      createFakeReadingProgressWithBook({
+        bookId: book.id,
+        book,
+        createdAt: new Date(createdAt),
+        progress: (index + 1) * 10,
+      }),
+    );
+
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM), progress }));
+
+    expect(result).toMatchObject({
+      review: { stats: { longestStreak: { days: 2, start: "2025-03-01", end: "2025-03-02" } } },
+    });
+  });
+
+  it("leaves the longest streak out when the year has no qualifying reading day", () => {
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM), progress: [] }));
+
+    if (!result.eligible) throw new Error("expected an eligible year");
+    expect(result.review.stats).not.toHaveProperty("longestStreak");
+  });
+});
+
+describe("buildYearInReview Abandoned Books", () => {
+  const abandonedBook = (id: number): YearInReviewBook =>
+    makeBook({ id, status: "DNF", finishedAt: null, dnfAt: new Date("2025-03-10T12:00:00Z") });
+
+  it("reports the year's Abandoned Book count", () => {
+    const books = [...makeFinishedBooks(MINIMUM), abandonedBook(98), abandonedBook(99)];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { abandoned: { count: 2 } } } });
+  });
+
+  it("reports zero Abandoned Books rather than leaving the stat out", () => {
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM) }));
+
+    expect(result).toMatchObject({ review: { stats: { abandoned: { count: 0 } } } });
+  });
+
+  it("never counts an Abandoned Book with a finish date as a Finished Book", () => {
+    const books = [
+      ...makeFinishedBooks(MINIMUM),
+      makeBook({ id: 99, status: "DNF", dnfAt: new Date("2025-03-10T12:00:00Z") }),
+    ];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM } } } });
   });
 });
 

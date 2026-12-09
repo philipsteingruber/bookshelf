@@ -13,8 +13,10 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   finishedAt: new Date("2025-06-15T12:00:00Z"),
   title: "A Book",
   author: "An Author",
+  authors: [],
   coverUrl: null,
   rating: null,
+  dnfAt: null,
   ...overrides,
 });
 
@@ -27,9 +29,10 @@ const buildHighestRated = (books: YearInReviewBook[]): HighestRatedStat | undefi
     year: 2025,
     now: new Date("2026-03-01T12:00:00Z"),
     books: [...makeUnratedFiller(), ...books],
-    progress: [],
     goal: null,
     settings: { timezone: "UTC", readingThreshold: READING_THRESHOLD },
+    progress: [],
+    minimumPagesForStreak: 0,
   };
   const result = buildYearInReview(input);
   if (!result.eligible) throw new Error("Expected an eligible year");

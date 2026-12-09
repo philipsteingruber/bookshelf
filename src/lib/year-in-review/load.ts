@@ -13,6 +13,9 @@ const reviewBookSelect = {
   author: true,
   coverUrl: true,
   rating: true,
+  dnfAt: true,
+  // Top Author counts through BookAuthor (not the `author` display string), in credited order
+  authors: { orderBy: { order: "asc" }, select: { author: { select: { id: true, name: true } } } },
 } as const;
 
 /** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
@@ -22,8 +25,13 @@ interface LoadYearInReviewInputOptions {
   userId: string;
   year: number;
   settings: YearInReviewSettings;
+  /** The reader's minimum-pages-for-streak setting. */
+  minimumPagesForStreak: number;
   now?: Date;
 }
+
+/** The book fields the reading-progress helpers (streaks, pages per day) read. */
+const progressBookSelect = { id: true, pageCount: true, title: true, finishedAt: true } as const;
 
 /**
  * Loads everything `buildYearInReview` needs for one year, for any server caller (tRPC, the
@@ -31,17 +39,30 @@ interface LoadYearInReviewInputOptions {
  */
 export const loadYearInReviewInput = async (
   db: TransactionClient,
-  { userId, year, settings, now = new Date() }: LoadYearInReviewInputOptions,
+  { userId, year, settings, minimumPagesForStreak, now = new Date() }: LoadYearInReviewInputOptions,
 ): Promise<YearInReviewInput> => {
-  const [books, progress, readingGoal] = await Promise.all([
+  const [books, readingGoal, progress] = await Promise.all([
     // All of the user's books, not only READ ones: later stats (Pages Read, Abandoned Books) need the rest.
     db.book.findMany({ where: { userId }, select: reviewBookSelect }),
-    // Every year's progress, not only this one's: a book read across two years needs its earlier entries.
-    db.readingProgress.findMany({ where: { userId }, select: { bookId: true, progress: true, createdAt: true } }),
     db.readingGoal.findUnique({ where: { userId_year: { userId, year } } }),
+    // All progress, not only the year's: an earlier entry is the baseline for a day's pages (streaks),
+    // and a book read across two years needs its earlier entries (Pages Read).
+    db.readingProgress.findMany({
+      where: { userId },
+      include: { book: { select: progressBookSelect } },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
 
-  return { year, now, books, progress, goal: readingGoal?.goal ?? null, settings };
+  return {
+    year,
+    now,
+    books: books.map((book) => ({ ...book, authors: book.authors.map(({ author }) => author) })),
+    goal: readingGoal?.goal ?? null,
+    settings,
+    progress,
+    minimumPagesForStreak,
+  };
 };
 
 /** Loads the user's books and lists the years that have a Year in Review, most recent first. */
