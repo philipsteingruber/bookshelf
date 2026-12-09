@@ -2,6 +2,7 @@ import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
 import BooksFinishedSlide from "./books-finished-slide";
 import IntroSlide from "./intro-slide";
+import LongestStreakSlide from "./longest-streak-slide";
 
 export interface StorySlide {
   key: string;
@@ -22,5 +23,10 @@ export const storySlides: StorySlide[] = [
   {
     key: "books-finished",
     render: ({ stats, isInProgress }) => <BooksFinishedSlide stat={stats.booksFinished} isInProgress={isInProgress} />,
+  },
+  {
+    key: "longest-streak",
+    render: ({ stats, isInProgress }) =>
+      stats.longestStreak ? <LongestStreakSlide stat={stats.longestStreak} isInProgress={isInProgress} /> : null,
   },
 ];

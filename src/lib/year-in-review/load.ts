@@ -13,8 +13,13 @@ interface LoadYearInReviewInputOptions {
   userId: string;
   year: number;
   settings: YearInReviewSettings;
+  /** The reader's minimum-pages-for-streak setting. */
+  minimumPagesForStreak: number;
   now?: Date;
 }
+
+/** The book fields the reading-progress helpers (streaks, pages per day) read. */
+const progressBookSelect = { id: true, pageCount: true, title: true, finishedAt: true } as const;
 
 /**
  * Loads everything `buildYearInReview` needs for one year, for any server caller (tRPC, the
@@ -22,15 +27,21 @@ interface LoadYearInReviewInputOptions {
  */
 export const loadYearInReviewInput = async (
   db: TransactionClient,
-  { userId, year, settings, now = new Date() }: LoadYearInReviewInputOptions,
+  { userId, year, settings, minimumPagesForStreak, now = new Date() }: LoadYearInReviewInputOptions,
 ): Promise<YearInReviewInput> => {
-  const [books, readingGoal] = await Promise.all([
+  const [books, readingGoal, progress] = await Promise.all([
     // All of the user's books, not only READ ones: later stats (Pages Read, Abandoned Books) need the rest.
     db.book.findMany({ where: { userId }, select: reviewBookSelect }),
     db.readingGoal.findUnique({ where: { userId_year: { userId, year } } }),
+    // All progress, not only the year's: an earlier entry is the baseline for a day's pages.
+    db.readingProgress.findMany({
+      where: { userId },
+      include: { book: { select: progressBookSelect } },
+      orderBy: { createdAt: "asc" },
+    }),
   ]);
 
-  return { year, now, books, goal: readingGoal?.goal ?? null, settings };
+  return { year, now, books, goal: readingGoal?.goal ?? null, settings, progress, minimumPagesForStreak };
 };
 
 /** Loads the user's books and lists the years that have a Year in Review, most recent first. */
