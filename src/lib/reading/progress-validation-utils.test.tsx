@@ -4,7 +4,7 @@ import { validateProgress } from "@/lib/reading";
 
 describe("validateProgress", () => {
   describe("percentage mode", () => {
-    it("should accept valid progress (current+1 to 100)", () => {
+    it("accepts progress above the current value up to 100%", () => {
       const result = validateProgress({
         value: "50",
         progressType: "%",
@@ -15,7 +15,7 @@ describe("validateProgress", () => {
       expect(result).toBeNull();
     });
 
-    it("should reject progress <= current book progress", () => {
+    it("rejects progress <= current book progress", () => {
       const currentProgress = 25;
       const result = validateProgress({
         value: "25",
@@ -27,7 +27,7 @@ describe("validateProgress", () => {
       expect(result).toEqual(`Progress must be greater than ${currentProgress}`);
     });
 
-    it("should reject progress > 100", () => {
+    it("rejects progress above 100%", () => {
       const result = validateProgress({
         value: "125",
         progressType: "%",
@@ -38,7 +38,7 @@ describe("validateProgress", () => {
       expect(result).toEqual(`Progress must be between 0 and 100`);
     });
 
-    it("should reject progress < 0", () => {
+    it("rejects negative progress", () => {
       const result = validateProgress({
         value: "-1",
         progressType: "%",
@@ -49,7 +49,7 @@ describe("validateProgress", () => {
       expect(result).toEqual(`Progress must be between 0 and 100`);
     });
 
-    it("should reject non-numeric input", () => {
+    it("rejects non-numeric input", () => {
       const result = validateProgress({
         value: "test",
         progressType: "%",
@@ -62,7 +62,7 @@ describe("validateProgress", () => {
   });
 
   describe("pages mode", () => {
-    it("should accept valid pages (currentPages+1 to pageCount)", () => {
+    it("accepts pages above the current page up to pageCount", () => {
       const result = validateProgress({
         value: "160",
         progressType: "pages",
@@ -73,7 +73,7 @@ describe("validateProgress", () => {
       expect(result).toBeNull();
     });
 
-    it("should reject pages > pageCount", () => {
+    it("rejects pages > pageCount", () => {
       const pageCount = 300;
       const result = validateProgress({
         value: "310",
@@ -85,7 +85,7 @@ describe("validateProgress", () => {
       expect(result).toEqual(`Progress cannot be greater than ${pageCount}`);
     });
 
-    it("should reject pages < 0", () => {
+    it("rejects a negative page number", () => {
       const result = validateProgress({
         value: "-1",
         progressType: "pages",
@@ -96,7 +96,7 @@ describe("validateProgress", () => {
       expect(result).toEqual("Progress must be a positive number");
     });
 
-    it("should reject pages that result in same/lower percentage than current", () => {
+    it("rejects pages that result in same/lower percentage than current", () => {
       const currentProgress = 50;
       const pageCount = 300;
       const pagesRead = Math.floor((50 / 100) * pageCount);
@@ -110,7 +110,7 @@ describe("validateProgress", () => {
       expect(result).toEqual(`Progress must be greater than ${pagesRead} pages`);
     });
 
-    it("should reject non-numeric input", () => {
+    it("rejects non-numeric input", () => {
       const result = validateProgress({
         value: "test",
         progressType: "pages",
@@ -121,7 +121,7 @@ describe("validateProgress", () => {
       expect(result).toEqual("Enter a valid number");
     });
 
-    it("should calculate percentage equivalent correctly", () => {
+    it("converts a page value to its percentage equivalent", () => {
       const result = validateProgress({
         value: "78",
         progressType: "pages",

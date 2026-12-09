@@ -51,10 +51,12 @@ describe("parseCache", () => {
 });
 
 describe("sanitizeTags", () => {
+  // eslint-disable-next-line vitest/valid-title -- "Warhammer 40K" is a tag name, not a magic number
   it("removes Fantasy when Warhammer 40K is present", () => {
     expect(sanitizeTags(["Warhammer 40K", "Fantasy"])).toEqual(["Warhammer 40K"]);
   });
 
+  // eslint-disable-next-line vitest/valid-title -- "Warhammer 40K" is a tag name, not a magic number
   it("keeps Fantasy when Warhammer 40K is absent", () => {
     expect(sanitizeTags(["Fantasy", "Adventure"])).toEqual(["Fantasy", "Adventure"]);
   });
@@ -67,6 +69,7 @@ describe("sanitizeTags", () => {
     expect(sanitizeTags([])).toEqual([]);
   });
 
+  // eslint-disable-next-line vitest/valid-title -- "Warhammer 40K" is a tag name, not a magic number
   it("keeps Warhammer 40K when Fantasy is not present", () => {
     expect(sanitizeTags(["Warhammer 40K", "Horror"])).toEqual(["Warhammer 40K", "Horror"]);
   });

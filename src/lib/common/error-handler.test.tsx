@@ -25,7 +25,7 @@ describe("error-handler", () => {
   });
 
   describe("handleTRPCError", () => {
-    it("should show appropriate toast for NOT_FOUND errors", () => {
+    it("shows appropriate toast for NOT_FOUND errors", () => {
       const error = createMockTRPCError("NOT_FOUND");
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
@@ -33,7 +33,7 @@ describe("error-handler", () => {
       expect(toast.error).toHaveBeenCalledWith("The requested item was not found.");
     });
 
-    it("should show appropriate toast for FORBIDDEN errors", () => {
+    it("shows appropriate toast for FORBIDDEN errors", () => {
       const error = createMockTRPCError("FORBIDDEN");
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
@@ -41,7 +41,7 @@ describe("error-handler", () => {
       expect(toast.error).toHaveBeenCalledWith("You don't have permission to do that.");
     });
 
-    it("should show appropriate toast for BAD_REQUEST errors", () => {
+    it("shows appropriate toast for BAD_REQUEST errors", () => {
       const error = createMockTRPCError("BAD_REQUEST");
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
@@ -49,7 +49,7 @@ describe("error-handler", () => {
       expect(toast.error).toHaveBeenCalledWith("Invalid information. Please check your entries.");
     });
 
-    it("should show generic error toast for unknown error codes", () => {
+    it("shows generic error toast for unknown error codes", () => {
       const error = createMockTRPCError("INTERNAL_SERVER_ERROR");
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
@@ -59,7 +59,7 @@ describe("error-handler", () => {
   });
 
   describe("handleUploadError", () => {
-    it("should show appropriate toast for upload errors", () => {
+    it("shows appropriate toast for upload errors", () => {
       const error = new Error("Something unexpected happened");
 
       handleUploadError(error);
@@ -67,7 +67,7 @@ describe("error-handler", () => {
       expect(toast.error).toHaveBeenCalledWith("Upload failed. Please try again.");
     });
 
-    it("should handle file size limit errors", () => {
+    it("handles file size limit errors", () => {
       const error = new Error("file too large");
 
       handleUploadError(error);
@@ -75,7 +75,7 @@ describe("error-handler", () => {
       expect(toast.error).toHaveBeenCalledWith("Image too large. Please use an image under 4MB.");
     });
 
-    it("should handle file type errors", () => {
+    it("handles file type errors", () => {
       const error = new Error("InvalidFileType");
 
       handleUploadError(error);

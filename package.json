@@ -121,6 +121,7 @@
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^5.1.2",
     "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/eslint-plugin": "^1.6.28",
     "@vitest/ui": "^4.1.11",
     "babel-plugin-react-compiler": "1.0.0",
     "better-sqlite3": "^12.10.0",

@@ -45,7 +45,7 @@ describe("useBook", () => {
   });
 
   describe("Data fetching", () => {
-    it("should attempt to use cached data from getBooks query first", () => {
+    it("attempts to use cached data from getBooks query first", () => {
       const cachedBook = createFakeBook();
       vi.mocked(mockGetData).mockReturnValue({ books: [cachedBook] });
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
@@ -64,7 +64,7 @@ describe("useBook", () => {
       );
     });
 
-    it("should fetch from API if not in cache", () => {
+    it("fetches from API if not in cache", () => {
       const fakeBook = createFakeBook();
       vi.mocked(mockGetData).mockReturnValue(undefined);
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
@@ -83,7 +83,7 @@ describe("useBook", () => {
       );
     });
 
-    it("should return book data when found", () => {
+    it("returns book data when found", () => {
       const fakeBook = createFakeBook();
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
         createMockUseQueryReturn({
@@ -100,7 +100,7 @@ describe("useBook", () => {
   });
 
   describe("Status flags", () => {
-    it("should set isReading true when status is READING", () => {
+    it("sets isReading true when status is READING", () => {
       const fakeBook = createFakeBook({ status: "READING" });
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
         createMockUseQueryReturn({
@@ -118,7 +118,7 @@ describe("useBook", () => {
       expect(result.result.current.isReadNext).toEqual(false);
     });
 
-    it("should set isRead true when status is READ", () => {
+    it("sets isRead true when status is READ", () => {
       const fakeBook = createFakeBook({ status: "READ" });
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
         createMockUseQueryReturn({
@@ -133,7 +133,7 @@ describe("useBook", () => {
       expect(result.result.current.isReading).toEqual(false);
     });
 
-    it("should set isToRead true when status is TO_READ", () => {
+    it("sets isToRead true when status is TO_READ", () => {
       const fakeBook = createFakeBook({ status: "TO_READ" });
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
         createMockUseQueryReturn({
@@ -148,7 +148,7 @@ describe("useBook", () => {
       expect(result.result.current.isReading).toEqual(false);
     });
 
-    it("should set isDNF true when status is DNF", () => {
+    it("sets isDNF true when status is DNF", () => {
       const fakeBook = createFakeBook({ status: "DNF" });
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
         createMockUseQueryReturn({
@@ -163,7 +163,7 @@ describe("useBook", () => {
       expect(result.result.current.isReading).toEqual(false);
     });
 
-    it("should set isReadNext true when status is READ_NEXT", () => {
+    it("sets isReadNext true when status is READ_NEXT", () => {
       const fakeBook = createFakeBook({ status: "READ_NEXT" });
       vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
         createMockUseQueryReturn({

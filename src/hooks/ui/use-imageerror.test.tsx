@@ -5,13 +5,13 @@ import { useImageError } from "./use-imageerror";
 
 describe("useImageError", () => {
   describe("Initial state", () => {
-    it("should return imageError as false initially", () => {
+    it("returns imageError as false initially", () => {
       const { result } = renderHook(() => useImageError("https://example.com/image.jpg"));
 
       expect(result.current.imageError).toBe(false);
     });
 
-    it("should return imageError as false when imageUrl is null", () => {
+    it("returns imageError as false when imageUrl is null", () => {
       const { result } = renderHook(() => useImageError(null));
 
       expect(result.current.imageError).toBe(false);
@@ -19,7 +19,7 @@ describe("useImageError", () => {
   });
 
   describe("Error handling", () => {
-    it("should set imageError to true when handleImageError is called", () => {
+    it("sets imageError to true when handleImageError is called", () => {
       const { result } = renderHook(() => useImageError("https://example.com/image.jpg"));
 
       act(() => {
@@ -29,7 +29,7 @@ describe("useImageError", () => {
       expect(result.current.imageError).toBe(true);
     });
 
-    it("should keep imageError true when handleImageError called and URL unchanged", () => {
+    it("keeps imageError true when handleImageError is called for an unchanged URL", () => {
       const { result } = renderHook(() => useImageError("https://example.com/image.jpg"));
 
       act(() => {
@@ -48,7 +48,7 @@ describe("useImageError", () => {
   });
 
   describe("URL change behavior", () => {
-    it("should auto-reset imageError to false when imageUrl changes", () => {
+    it("auto-resets imageError to false when imageUrl changes", () => {
       const { result, rerender } = renderHook(({ url }) => useImageError(url), {
         initialProps: { url: "https://example.com/image1.jpg" },
       });
@@ -66,7 +66,7 @@ describe("useImageError", () => {
       expect(result.current.imageError).toBe(false);
     });
 
-    it("should not show error when failed URL doesn't match current URL", () => {
+    it("does not show error when failed URL doesn't match current URL", () => {
       const { result, rerender } = renderHook(({ url }) => useImageError(url), {
         initialProps: { url: "https://example.com/image1.jpg" },
       });

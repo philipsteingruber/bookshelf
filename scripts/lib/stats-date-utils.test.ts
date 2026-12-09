@@ -10,7 +10,7 @@ describe("parseDateKey", () => {
     expect(result.getUTCDate()).toBe(15);
   });
 
-  it("correctly offsets the month by -1 for UTC construction", () => {
+  it("converts the one-based month to a zero-based UTC month", () => {
     const jan = parseDateKey("2024-01-01");
     expect(jan.getUTCMonth()).toBe(0);
 

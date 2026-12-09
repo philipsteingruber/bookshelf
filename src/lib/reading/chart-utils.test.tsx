@@ -25,13 +25,13 @@ describe("chartUtils", () => {
   });
 
   describe("aggregateByDay", () => {
-    it("should return empty array when given empty input", () => {
+    it("returns empty array when given empty input", () => {
       const result = aggregateByDay([]);
 
       expect(result.length).toEqual(0);
     });
 
-    it("should return single entry when only one entry exists", () => {
+    it("returns single entry when only one entry exists", () => {
       const readingProgressWithProgressSinceLast = createFakeReadingProgressWithProgressSinceLast();
 
       const result = aggregateByDay([readingProgressWithProgressSinceLast]);
@@ -39,7 +39,7 @@ describe("chartUtils", () => {
       expect(result.length).toEqual(1);
     });
 
-    it("should keep latest entry when multiple entries exist on same day", () => {
+    it("keeps latest entry when multiple entries exist on same day", () => {
       const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({
         createdAt: subHours(new Date(), 1),
         progress: 10,
@@ -57,7 +57,7 @@ describe("chartUtils", () => {
       expect(result.length).toEqual(1);
     });
 
-    it("should sort entries by date (oldest to newest)", () => {
+    it("sorts entries by date (oldest to newest)", () => {
       const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({
         createdAt: subDays(new Date(), 1),
       });
@@ -71,7 +71,7 @@ describe("chartUtils", () => {
       expect(result.length).toEqual(2);
     });
 
-    it("should group entries by local day when timezone spans a UTC day boundary", () => {
+    it("groups entries by local day when timezone spans a UTC day boundary", () => {
       // Both entries are 2026-01-15 in EST, but on different UTC days
       // entry1: 2026-01-15 11 PM EST = 2026-01-16 04:00 UTC
       // entry2: 2026-01-15 10 PM EST = 2026-01-16 03:00 UTC (earlier on same local day)
@@ -96,7 +96,7 @@ describe("chartUtils", () => {
   });
 
   describe("calculateTrendline", () => {
-    it("should return zero slope when fewer than 2 data points", () => {
+    it("returns zero slope when there are too few points to fit a line", () => {
       const emptyResult = calculateTrendline([]);
       expect(emptyResult.slope).toEqual(0);
       expect(emptyResult.trendlineData).toEqual([]);
@@ -107,7 +107,7 @@ describe("chartUtils", () => {
       expect(singleResult.trendlineData).toEqual([]);
     });
 
-    it("should calculate correct slope for 2 data points", () => {
+    it("calculates the slope between a pair of data points", () => {
       const firstPoint = createFakeChartDataPoint({
         progress: 25,
         progressSinceLast: 25,
@@ -123,7 +123,7 @@ describe("chartUtils", () => {
       expect(result.slope).toEqual((50 - 25) / 1);
     });
 
-    it("should calculate slope using calendar days (not elapsed time)", () => {
+    it("calculates slope using calendar days (not elapsed time)", () => {
       /* Both points are on the same calendar day (1 hour apart).
       Since calculateTrendline uses startOfDay(), both get x=0,
       causing division by zero in the slope formula, resulting in NaN.
@@ -142,7 +142,7 @@ describe("chartUtils", () => {
       expect(result.slope).toBeNaN();
     });
 
-    it("should extend trendline to 100% for unfinished books", () => {
+    it("extends trendline to 100% for unfinished books", () => {
       const firstPoint = createFakeChartDataPoint({
         date: subDays(new Date(), 1),
         progress: 0,
@@ -158,7 +158,7 @@ describe("chartUtils", () => {
       expect(result.trendlineData[2].trend).toEqual(100);
     });
 
-    it("should not extend trendline when book is finished (100% progress)", () => {
+    it("does not extend trendline when book is finished (100% progress)", () => {
       const firstPoint = createFakeChartDataPoint({
         date: subDays(new Date(), 1),
         progress: 0,
@@ -173,7 +173,7 @@ describe("chartUtils", () => {
       expect(result.trendlineData.length).toEqual(2);
     });
 
-    it("should add daily intermediate projection points for unfinished books", () => {
+    it("adds daily intermediate projection points for unfinished books", () => {
       // Slope of 10% per day means it takes 8 days to go from 20% to 100%
       const firstPoint = createFakeChartDataPoint({
         date: subDays(new Date(), 1),
@@ -195,7 +195,7 @@ describe("chartUtils", () => {
       expect(result.trendlineData[4].displayDate).toEqual("+3d");
     });
 
-    it("should cap projection at 14 days maximum", () => {
+    it("caps the projection at the maximum projected days", () => {
       // Slope of 1% per day means 80 days to reach 100%, but should cap at 14
       const firstPoint = createFakeChartDataPoint({
         date: subDays(new Date(), 1),
@@ -216,7 +216,7 @@ describe("chartUtils", () => {
       expect(lastPoint.trend).toBeLessThan(100);
     });
 
-    it("should stop projection early when 100% is reached", () => {
+    it("stops projection early when 100% is reached", () => {
       // Slope of 25% per day means 100% reached in 4 days (from 0%)
       // Starting at 50%, should reach 100% in 2 days
       const firstPoint = createFakeChartDataPoint({
@@ -240,7 +240,7 @@ describe("chartUtils", () => {
   });
 
   describe("estimateCompletion", () => {
-    it("should return null when slope is zero or negative", () => {
+    it("returns null when slope is zero or negative", () => {
       const zeroSlopeResult = estimateCompletion(50, 0, new Date());
       expect(zeroSlopeResult).toEqual({
         estimatedDate: null,
@@ -254,17 +254,17 @@ describe("chartUtils", () => {
       });
     });
 
-    it("should return null when progress is already 100%", () => {
+    it("returns null when progress is already 100%", () => {
       const result = estimateCompletion(100, 20, new Date());
       expect(result).toEqual({ estimatedDate: null, daysRemaining: null });
     });
 
-    it("should calculate correct days remaining based on slope", () => {
+    it("calculates the days remaining from the slope", () => {
       const result = estimateCompletion(50, 10, new Date());
       expect(result.daysRemaining).toEqual(5);
     });
 
-    it("should calculate estimated date from last update date", () => {
+    it("calculates estimated date from last update date", () => {
       const lastUpdate = new Date("2026-01-15");
 
       const result = estimateCompletion(50, 10, lastUpdate);
@@ -273,67 +273,67 @@ describe("chartUtils", () => {
   });
 
   describe("formatRelativeDateCompact", () => {
-    it("should return 'Today' for current date", () => {
+    it("returns 'Today' for current date", () => {
       expect(formatRelativeDateCompact(new Date())).toEqual("Today");
     });
 
-    it("should return 'Yesterday' for previous day", () => {
+    it("returns 'Yesterday' for previous day", () => {
       expect(formatRelativeDateCompact(subDays(new Date(), 1))).toEqual("Yesterday");
     });
 
-    it("should return '#d ago' for previous week", () => {
+    it("returns '#d ago' for previous week", () => {
       expect(formatRelativeDateCompact(subDays(new Date(), 5))).toEqual("5d ago");
     });
 
-    it("should return formatted date for older dates", () => {
+    it("returns formatted date for older dates", () => {
       expect(formatRelativeDateCompact(subMonths(new Date("2025-08-05"), 2))).toEqual("Jun 5");
     });
 
-    it("should return 'Tomorrow' for next day", () => {
+    it("returns 'Tomorrow' for next day", () => {
       expect(formatRelativeDateCompact(addDays(new Date(), 1))).toEqual("Tomorrow");
     });
 
-    it("should return '+#d' for dates within next week", () => {
+    it("returns '+#d' for dates within next week", () => {
       expect(formatRelativeDateCompact(addDays(new Date(), 5))).toEqual("+5d");
     });
 
-    it("should return '+#w' for dates within next month", () => {
+    it("returns '+#w' for dates within next month", () => {
       expect(formatRelativeDateCompact(addWeeks(new Date(), 2))).toEqual("+2w");
     });
 
-    it("should return formatted date for future dates beyond a month", () => {
+    it("returns formatted date for future dates beyond a month", () => {
       expect(formatRelativeDateCompact(addMonths(new Date(), 2))).toEqual("Mar 15");
     });
   });
 
   describe("formatFullTimestamp", () => {
-    it("should format date with full timestamp (date + time)", () => {
+    it("formats date with full timestamp (date + time)", () => {
       expect(formatFullTimestamp(new Date("2026-01-15T12:00:00"))).toEqual("Jan 15, 2026, 12:00:00 PM");
     });
   });
 
   describe("formatEstimatedDate", () => {
-    it("should include year when estimated date is in different year", () => {
+    it("includes year when estimated date is in different year", () => {
       expect(formatEstimatedDate(subYears(new Date(), 1))).toContain(new Date().getFullYear() - 1);
     });
 
-    it("should omit year when estimated date is in current year", () => {
+    it("omits year when estimated date is in current year", () => {
       expect(formatEstimatedDate(new Date())).not.toContain(new Date().getFullYear());
     });
 
-    it("should format month and day correctly", () => {
+    it("formats the date as month and day", () => {
       expect(formatEstimatedDate(new Date("2026-01-15"))).toEqual("January 15");
     });
   });
 
   describe("ensureZeroBaseline", () => {
-    it("should return empty array when given empty input", () => {
+    it("returns empty array when given empty input", () => {
       const result = ensureZeroBaseline([]);
 
       expect(result).toEqual([]);
     });
 
-    it("should return unchanged array when first entry is already at 0%", () => {
+    it("returns unchanged array when first entry is already at 0%", () => {
       const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 0 });
       const secondReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
 
@@ -342,7 +342,7 @@ describe("chartUtils", () => {
       expect(result).toEqual([firstReadingProgress, secondReadingProgress]);
     });
 
-    it("should prepend synthetic 0% entry when first entry is above 0%", () => {
+    it("prepends synthetic 0% entry when first entry is above 0%", () => {
       const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
 
       const result = ensureZeroBaseline([firstReadingProgress]);
@@ -352,7 +352,7 @@ describe("chartUtils", () => {
       expect(result[1].progress).toEqual(firstReadingProgress.progress);
     });
 
-    it("should set synthetic entry date to start of first entry's day", () => {
+    it("sets synthetic entry date to start of first entry's day", () => {
       const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
 
       const result = ensureZeroBaseline([firstReadingProgress]);

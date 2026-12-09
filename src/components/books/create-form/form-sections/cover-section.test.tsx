@@ -189,7 +189,7 @@ describe("CoverSection", () => {
       expect(onCoverChange).toHaveBeenCalledWith({ type: "unchanged" });
     });
 
-    it("hides remove button and shows spinner when isUploading is true", () => {
+    it("hides the remove button while the cover is uploading", () => {
       vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock-cover");
       vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
       render(

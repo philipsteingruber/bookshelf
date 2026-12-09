@@ -18,7 +18,7 @@ const mockDate = new Date("2026-01-15T12:00:00Z");
 describe("userRouter", () => {
   beforeEach(() => vi.clearAllMocks());
   describe("setReadingGoal", () => {
-    it("should upsert reading goal with correct userId and year", async () => {
+    it("upserts reading goal with correct userId and year", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeGoal = createFakeReadingGoal();
@@ -38,7 +38,7 @@ describe("userRouter", () => {
       );
     });
 
-    it("should reject non-positive numbers", async () => {
+    it("rejects non-positive numbers", async () => {
       const { caller } = createMockCaller(userRouter);
 
       await expect(caller.setReadingGoal(-1)).rejects.toMatchObject({
@@ -46,7 +46,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should reject non-integer numbers", async () => {
+    it("rejects non-integer numbers", async () => {
       const { caller } = createMockCaller(userRouter);
 
       await expect(caller.setReadingGoal(0.5)).rejects.toMatchObject({
@@ -54,7 +54,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should use user local year, not UTC year, when setting reading goal", async () => {
+    it("uses user local year, not UTC year, when setting reading goal", async () => {
       // 1 AM UTC Jan 1 2026 = Dec 31 2025 in UTC-5 (America/New_York)
       vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-01T01:00:00Z"));
@@ -83,7 +83,7 @@ describe("userRouter", () => {
   });
 
   describe("getReadingGoal", () => {
-    it("should upsert reading goal with correct userId and year", async () => {
+    it("upserts reading goal with correct userId and year", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeGoal = createFakeReadingGoal();
@@ -103,7 +103,7 @@ describe("userRouter", () => {
       );
     });
 
-    it("should return defaultReadingThreshold from user", async () => {
+    it("returns defaultReadingThreshold from user", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeGoal = createFakeReadingGoal();
@@ -116,7 +116,7 @@ describe("userRouter", () => {
   });
 
   describe("getReadingGoalHistory", () => {
-    it("should query goals with correct userId and orderBy", async () => {
+    it("queries goals with correct userId and orderBy", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
@@ -131,7 +131,7 @@ describe("userRouter", () => {
   });
 
   describe("setReadingGoalThreshold", () => {
-    it("should update user's defaultReadingThreshold", async () => {
+    it("updates user's defaultReadingThreshold", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       const newThreshold = 10;
@@ -143,7 +143,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should reject negative numbers", async () => {
+    it("rejects negative numbers", async () => {
       const { caller } = createMockCaller(userRouter);
 
       await expect(caller.setReadingGoalThreshold(-1)).rejects.toMatchObject({
@@ -151,7 +151,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should reject non-integer numbers", async () => {
+    it("rejects non-integer numbers", async () => {
       const { caller } = createMockCaller(userRouter);
 
       await expect(caller.setReadingGoalThreshold(0.5)).rejects.toMatchObject({
@@ -159,7 +159,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should accept zero", async () => {
+    it("accepts zero", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       const result = await caller.setReadingGoalThreshold(0);
@@ -175,7 +175,7 @@ describe("userRouter", () => {
   describe("getYearlyBookStats", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should return booksFinishedByYear grouped by year", async () => {
+    it("returns booksFinishedByYear grouped by year", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       const books = [
@@ -194,7 +194,7 @@ describe("userRouter", () => {
       ]);
     });
 
-    it("should assign a book to local year when finishedAt crosses UTC year boundary", async () => {
+    it("assigns a book to local year when finishedAt crosses UTC year boundary", async () => {
       // Book finished at 2025-01-01T03:00:00Z = Dec 31 2024 in America/New_York
       const mockUser = createFakeUser({ timezone: "America/New_York" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
@@ -208,7 +208,7 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2024, count: 1 }]);
     });
 
-    it("should filter out books below page count threshold", async () => {
+    it("filters out books below page count threshold", async () => {
       const mockUser = createFakeUser({ defaultReadingThreshold: 200 });
       const { mockDb, caller } = createMockCaller(userRouter, {
         mockUser,
@@ -226,7 +226,7 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
-    it("should return empty array when no finished books exist", async () => {
+    it("returns empty array when no finished books exist", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -236,7 +236,7 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([]);
     });
 
-    it("should use user's defaultReadingThreshold", async () => {
+    it("uses user's defaultReadingThreshold", async () => {
       const customThreshold = 100;
       const mockUser = createFakeUser({
         defaultReadingThreshold: customThreshold,
@@ -258,7 +258,7 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
-    it("should only query finished or previously-finished books for current user", async () => {
+    it("only queries finished or previously-finished books for current user", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -283,7 +283,7 @@ describe("userRouter", () => {
       vi.useRealTimers();
     });
 
-    it("should return UserStats for current user", async () => {
+    it("returns UserStats for current user", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({
@@ -305,7 +305,7 @@ describe("userRouter", () => {
       expect(result.totalActiveDays).toBe(30);
     });
 
-    it("should create UserStats with defaults if it doesn't exist", async () => {
+    it("creates UserStats with defaults if it doesn't exist", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({ userId: mockUser.id });
@@ -320,7 +320,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should return currentStreak as-is when lastQualifyingReadingDate is today", async () => {
+    it("returns currentStreak as-is when lastQualifyingReadingDate is today", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({
@@ -335,7 +335,7 @@ describe("userRouter", () => {
       expect(result.currentStreak).toBe(7);
     });
 
-    it("should return currentStreak as-is when lastQualifyingReadingDate is yesterday", async () => {
+    it("returns currentStreak as-is when lastQualifyingReadingDate is yesterday", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({
@@ -350,7 +350,7 @@ describe("userRouter", () => {
       expect(result.currentStreak).toBe(7);
     });
 
-    it("should return currentStreak as 0 when lastQualifyingReadingDate is older than yesterday", async () => {
+    it("returns currentStreak as 0 when lastQualifyingReadingDate is older than yesterday", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({
@@ -365,7 +365,7 @@ describe("userRouter", () => {
       expect(result.currentStreak).toBe(0);
     });
 
-    it("should return isActiveToday true only when lastReadingDate is today", async () => {
+    it("returns isActiveToday true only when lastReadingDate is today", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({
@@ -380,7 +380,7 @@ describe("userRouter", () => {
       expect(result.isActiveToday).toBe(true);
     });
 
-    it("should return isActiveToday false when lastReadingDate is yesterday", async () => {
+    it("returns isActiveToday false when lastReadingDate is yesterday", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({
@@ -395,7 +395,7 @@ describe("userRouter", () => {
       expect(result.isActiveToday).toBe(false);
     });
 
-    it("should return correct longestStreak regardless of current streak validity", async () => {
+    it("returns correct longestStreak regardless of current streak validity", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const fakeStats = createFakeUserStats({
@@ -412,7 +412,7 @@ describe("userRouter", () => {
       expect(result.longestStreak).toBe(20); // longestStreak preserved
     });
 
-    it("should return streakThreshold from user", async () => {
+    it("returns streakThreshold from user", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 25 });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
@@ -426,7 +426,7 @@ describe("userRouter", () => {
   });
 
   describe("setStreakThreshold", () => {
-    it("should update user's minimumPagesForStreak", async () => {
+    it("updates user's minimumPagesForStreak", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
@@ -440,7 +440,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should reject negative values", async () => {
+    it("rejects negative values", async () => {
       const { caller } = createMockCaller(userRouter);
 
       await expect(caller.setStreakThreshold(-1)).rejects.toMatchObject({
@@ -448,7 +448,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should reject values over 1000", async () => {
+    it("rejects values over the maximum streak threshold", async () => {
       const { caller } = createMockCaller(userRouter);
 
       await expect(caller.setStreakThreshold(1001)).rejects.toMatchObject({
@@ -456,7 +456,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should accept 0", async () => {
+    it("accepts 0", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
@@ -471,7 +471,7 @@ describe("userRouter", () => {
       expect(result.success).toBe(true);
     });
 
-    it("should trigger streak recalculation after update", async () => {
+    it("triggers streak recalculation after update", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
@@ -484,7 +484,7 @@ describe("userRouter", () => {
       expect(mockDb.userStats.upsert).toHaveBeenCalled();
     });
 
-    it("should return success on valid input", async () => {
+    it("returns success on valid input", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
@@ -497,7 +497,7 @@ describe("userRouter", () => {
   });
 
   describe("setTimezone", () => {
-    it("should update user's timezone when it has changed", async () => {
+    it("updates user's timezone when it has changed", async () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
@@ -512,7 +512,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should not update user's timezone when it hasn't changed", async () => {
+    it("does not update user's timezone when it hasn't changed", async () => {
       const mockUser = createFakeUser({ timezone: "America/New_York" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
@@ -521,7 +521,7 @@ describe("userRouter", () => {
       expect(mockDb.user.update).not.toHaveBeenCalled();
     });
 
-    it("should trigger streak recalculation when timezone changes", async () => {
+    it("triggers streak recalculation when timezone changes", async () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
@@ -534,7 +534,7 @@ describe("userRouter", () => {
       expect(mockDb.userStats.upsert).toHaveBeenCalled();
     });
 
-    it("should reject empty strings", async () => {
+    it("rejects empty strings", async () => {
       const { caller } = createMockCaller(userRouter);
 
       await expect(caller.setTimezone("")).rejects.toMatchObject({
@@ -542,7 +542,7 @@ describe("userRouter", () => {
       });
     });
 
-    it("should return success on valid input", async () => {
+    it("returns success on valid input", async () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
@@ -556,7 +556,7 @@ describe("userRouter", () => {
   });
 
   describe("getTimezone", () => {
-    it("should return user's timezone", async () => {
+    it("returns user's timezone", async () => {
       const mockUser = createFakeUser({ timezone: "America/Los_Angeles" });
       const { caller } = createMockCaller(userRouter, { mockUser });
 

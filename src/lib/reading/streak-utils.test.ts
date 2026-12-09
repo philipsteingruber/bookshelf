@@ -17,36 +17,36 @@ describe("streak-utils", () => {
       vi.useRealTimers();
     });
 
-    it("should return true for dates on the same day in UTC", () => {
+    it("returns true for dates on the same day in UTC", () => {
       const date = new Date("2026-01-15T08:00:00Z");
       expect(isToday(date, "UTC")).toBe(true);
     });
 
-    it("should return false for yesterday in UTC", () => {
+    it("returns false for yesterday in UTC", () => {
       const date = subDays(mockDate, 1);
       expect(isToday(date, "UTC")).toBe(false);
     });
 
-    it("should return false for tomorrow in UTC", () => {
+    it("returns false for tomorrow in UTC", () => {
       const date = new Date("2026-01-16T08:00:00Z");
       expect(isToday(date, "UTC")).toBe(false);
     });
 
-    it("should handle timezone correctly - date that is today in UTC but yesterday in UTC-5", () => {
+    it("treats a date that is today in UTC but yesterday in UTC-5 as yesterday there", () => {
       // 2026-01-15T02:00:00Z is still Jan 14 in UTC-5 (America/New_York)
       const date = new Date("2026-01-15T02:00:00Z");
       expect(isToday(date, "UTC")).toBe(true);
       expect(isToday(date, "America/New_York")).toBe(false);
     });
 
-    it("should handle timezone correctly - date that is yesterday in UTC but today in UTC+5", () => {
+    it("treats a date that is yesterday in UTC but today in a timezone ahead of UTC as today there", () => {
       // 2026-01-14T22:00:00Z is Jan 15 in UTC+5 (Asia/Karachi)
       const date = new Date("2026-01-14T22:00:00Z");
       expect(isToday(date, "UTC")).toBe(false);
       expect(isToday(date, "Asia/Karachi")).toBe(true);
     });
 
-    it("should use UTC as default timezone", () => {
+    it("uses UTC as default timezone", () => {
       const date = new Date("2026-01-15T08:00:00Z");
       expect(isToday(date)).toBe(true);
     });
@@ -61,28 +61,28 @@ describe("streak-utils", () => {
       vi.useRealTimers();
     });
 
-    it("should return true for dates on yesterday in UTC", () => {
+    it("returns true for dates on yesterday in UTC", () => {
       const date = new Date("2026-01-14T12:00:00Z");
       expect(isYesterday(date, "UTC")).toBe(true);
     });
 
-    it("should return false for today in UTC", () => {
+    it("returns false for today in UTC", () => {
       expect(isYesterday(mockDate, "UTC")).toBe(false);
     });
 
-    it("should return false for two days ago in UTC", () => {
+    it("returns false for two days ago in UTC", () => {
       const date = subDays(mockDate, 2);
       expect(isYesterday(date, "UTC")).toBe(false);
     });
 
-    it("should handle timezone correctly - date that is yesterday in UTC but today in another timezone", () => {
+    it("treats a date that is yesterday in UTC but today in another timezone as today there", () => {
       // 2026-01-14T22:00:00Z is Jan 14 in UTC, but Jan 15 in UTC+5
       const date = new Date("2026-01-14T22:00:00Z");
       expect(isYesterday(date, "UTC")).toBe(true);
       expect(isYesterday(date, "Asia/Karachi")).toBe(false);
     });
 
-    it("should use UTC as default timezone", () => {
+    it("uses UTC as default timezone", () => {
       const date = new Date("2026-01-14T12:00:00Z");
       expect(isYesterday(date)).toBe(true);
     });
@@ -97,7 +97,7 @@ describe("streak-utils", () => {
       vi.useRealTimers();
     });
 
-    it("should return 0 when lastQualifyingReadingDate is null", () => {
+    it("returns 0 when lastQualifyingReadingDate is null", () => {
       const stats = createFakeUserStats({
         currentStreak: 10,
         lastQualifyingReadingDate: null,
@@ -106,7 +106,7 @@ describe("streak-utils", () => {
       expect(validateCurrentStreak(stats, "UTC")).toBe(0);
     });
 
-    it("should return currentStreak when lastQualifyingReadingDate is today", () => {
+    it("returns currentStreak when lastQualifyingReadingDate is today", () => {
       const stats = createFakeUserStats({
         currentStreak: 5,
         lastQualifyingReadingDate: mockDate,
@@ -115,7 +115,7 @@ describe("streak-utils", () => {
       expect(validateCurrentStreak(stats, "UTC")).toBe(5);
     });
 
-    it("should return currentStreak when lastQualifyingReadingDate is yesterday", () => {
+    it("returns currentStreak when lastQualifyingReadingDate is yesterday", () => {
       const stats = createFakeUserStats({
         currentStreak: 5,
         lastQualifyingReadingDate: subDays(mockDate, 1),
@@ -124,7 +124,7 @@ describe("streak-utils", () => {
       expect(validateCurrentStreak(stats, "UTC")).toBe(5);
     });
 
-    it("should return 0 when lastQualifyingReadingDate is 2+ days ago", () => {
+    it("returns 0 when lastQualifyingReadingDate is older than yesterday", () => {
       const stats = createFakeUserStats({
         currentStreak: 10,
         lastQualifyingReadingDate: subDays(mockDate, 2),
@@ -133,7 +133,7 @@ describe("streak-utils", () => {
       expect(validateCurrentStreak(stats, "UTC")).toBe(0);
     });
 
-    it("should respect timezone when validating streak", () => {
+    it("respects timezone when validating streak", () => {
       // 2026-01-14T22:00:00Z is Jan 14 in UTC (yesterday), but Jan 15 in UTC+5 (today)
       const date = new Date("2026-01-14T22:00:00Z");
       const stats = createFakeUserStats({
@@ -148,7 +148,7 @@ describe("streak-utils", () => {
       expect(validateCurrentStreak(stats, "Asia/Karachi")).toBe(5);
     });
 
-    it("should invalidate streak based on timezone", () => {
+    it("invalidates streak based on timezone", () => {
       // 2026-01-13T22:00:00Z is Jan 13 in UTC (2 days ago), but Jan 14 in UTC+5 (yesterday)
       const date = new Date("2026-01-13T22:00:00Z");
       const stats = createFakeUserStats({
@@ -163,7 +163,7 @@ describe("streak-utils", () => {
       expect(validateCurrentStreak(stats, "Asia/Karachi")).toBe(5);
     });
 
-    it("should use UTC as default timezone", () => {
+    it("uses UTC as default timezone", () => {
       const stats = createFakeUserStats({
         currentStreak: 5,
         lastQualifyingReadingDate: mockDate,
@@ -182,21 +182,21 @@ describe("streak-utils", () => {
       vi.useRealTimers();
     });
 
-    it("should return newStreak=1, shouldUpdate=true for null lastReadingDate", () => {
+    it("starts a new streak when there is no lastReadingDate", () => {
       const result = calculateStreakUpdate(null, 0, "UTC");
 
       expect(result.newStreak).toBe(1);
       expect(result.shouldUpdate).toBe(true);
     });
 
-    it("should return shouldUpdate=false when lastReadingDate is today", () => {
+    it("returns shouldUpdate=false when lastReadingDate is today", () => {
       const result = calculateStreakUpdate(mockDate, 5, "UTC");
 
       expect(result.newStreak).toBe(5);
       expect(result.shouldUpdate).toBe(false);
     });
 
-    it("should return incremented streak when lastReadingDate is yesterday", () => {
+    it("returns incremented streak when lastReadingDate is yesterday", () => {
       const yesterday = subDays(mockDate, 1);
       const result = calculateStreakUpdate(yesterday, 5, "UTC");
 
@@ -204,7 +204,7 @@ describe("streak-utils", () => {
       expect(result.shouldUpdate).toBe(true);
     });
 
-    it("should return newStreak=1 when lastReadingDate is older than yesterday", () => {
+    it("restarts the streak when lastReadingDate is older than yesterday", () => {
       const twoDaysAgo = subDays(mockDate, 2);
       const result = calculateStreakUpdate(twoDaysAgo, 10, "UTC");
 
@@ -212,7 +212,7 @@ describe("streak-utils", () => {
       expect(result.shouldUpdate).toBe(true);
     });
 
-    it("should respect timezone when determining if lastReadingDate is yesterday", () => {
+    it("respects timezone when determining if lastReadingDate is yesterday", () => {
       // 2026-01-14T22:00:00Z is Jan 14 in UTC (yesterday), but Jan 15 in UTC+5 (today)
       const date = new Date("2026-01-14T22:00:00Z");
 
@@ -227,7 +227,7 @@ describe("streak-utils", () => {
       expect(resultKarachi.shouldUpdate).toBe(false);
     });
 
-    it("should use UTC as default timezone", () => {
+    it("uses UTC as default timezone", () => {
       const yesterday = subDays(mockDate, 1);
       const result = calculateStreakUpdate(yesterday, 3);
 

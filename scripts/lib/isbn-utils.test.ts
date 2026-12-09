@@ -3,23 +3,25 @@ import { describe, expect, it } from "vitest";
 import { isValidIsbn10, isValidIsbn13 } from "./isbn-utils";
 
 describe("isValidIsbn13", () => {
+  // eslint-disable-next-line vitest/valid-title -- 978 is a prefix fixed by the ISBN standard, not a tunable
   it("accepts a valid 978 ISBN-13", () => {
     expect(isValidIsbn13("9780261103573")).toBe(true);
   });
 
+  // eslint-disable-next-line vitest/valid-title -- 979 is a prefix fixed by the ISBN standard, not a tunable
   it("accepts a valid 979 ISBN-13", () => {
     expect(isValidIsbn13("9791032303986")).toBe(true);
   });
 
-  it("rejects a 13-digit number with an invalid prefix", () => {
+  it("rejects an ISBN-13-length number with an invalid prefix", () => {
     expect(isValidIsbn13("1234567890123")).toBe(false);
   });
 
-  it("rejects a string shorter than 13 digits", () => {
+  it("rejects a string shorter than an ISBN-13", () => {
     expect(isValidIsbn13("978026110357")).toBe(false);
   });
 
-  it("rejects a string longer than 13 digits", () => {
+  it("rejects a string longer than an ISBN-13", () => {
     expect(isValidIsbn13("97802611035730")).toBe(false);
   });
 
@@ -37,11 +39,11 @@ describe("isValidIsbn10", () => {
     expect(isValidIsbn10("026110357X")).toBe(true);
   });
 
-  it("rejects a string shorter than 10 characters", () => {
+  it("rejects a string shorter than an ISBN-10", () => {
     expect(isValidIsbn10("026110357")).toBe(false);
   });
 
-  it("rejects a string longer than 10 characters", () => {
+  it("rejects a string longer than an ISBN-10", () => {
     expect(isValidIsbn10("02611035710")).toBe(false);
   });
 

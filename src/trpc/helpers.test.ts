@@ -28,7 +28,7 @@ function createAuthedContext(overrides: Partial<AuthedContext> = {}): AuthedCont
 }
 
 describe("requireOwnedBook", () => {
-  it("returns the book when it exists and belongs to the current user", async () => {
+  it("returns the book when the current user owns it", async () => {
     const ctx = createAuthedContext();
     const book = createFakeBook({ userId: ctx.currentUser.id });
 
@@ -76,7 +76,7 @@ describe("requireOwnedBook", () => {
 });
 
 describe("requireOwnedReadingProgress", () => {
-  it("returns the reading progress (with book) when it exists and belongs to the current user", async () => {
+  it("returns the reading progress (with book) when the current user owns it", async () => {
     const ctx = createAuthedContext();
     const book = createFakeBook({ userId: ctx.currentUser.id });
     const progress = { ...createFakeReadingProgress(), book } as ReadingProgress & { book: Book };

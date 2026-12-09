@@ -42,7 +42,7 @@ describe("useBooks", () => {
   });
 
   describe("Search and filtering", () => {
-    it("should debounce search term", async () => {
+    it("debounces the search term", async () => {
       const { useDebounce } = await import("use-debounce");
 
       renderHook(() => useBooks({ search: "test query" }));
@@ -50,7 +50,7 @@ describe("useBooks", () => {
       expect(useDebounce).toHaveBeenCalledWith("test query", DEBOUNCE_INTERVAL);
     });
 
-    it("should pass sortBy directly without translation", () => {
+    it("passes sortBy directly without translation", () => {
       renderHook(() => useBooks({ sortBy: "title" }));
       expect(trpc.book.getBooks.useQuery).toHaveBeenCalledWith(
         expect.objectContaining({ sortBy: "title" }),
@@ -65,7 +65,7 @@ describe("useBooks", () => {
   });
 
   describe("Derived metrics", () => {
-    it("should calculate isEmpty correctly (no books at all)", () => {
+    it("sets isEmpty only when a settled query returns no books", () => {
       const result = renderHook(() => useBooks());
       expect(result.result.current.isEmpty).toEqual(true);
 
@@ -93,7 +93,7 @@ describe("useBooks", () => {
       expect(result.result.current.isEmpty).toEqual(false);
     });
 
-    it("should calculate hasBooks correctly", () => {
+    it("sets hasBooks when the query returns books", () => {
       const result = renderHook(() => useBooks());
       expect(result.result.current.hasBooks).toEqual(false);
 
@@ -110,7 +110,7 @@ describe("useBooks", () => {
       expect(result.result.current.hasBooks).toEqual(true);
     });
 
-    it("should calculate hasFilters when filters are applied", () => {
+    it("calculates hasFilters when filters are applied", () => {
       const result = renderHook(() => useBooks());
       expect(result.result.current.hasFilters).toEqual(false);
 
@@ -124,7 +124,7 @@ describe("useBooks", () => {
       expect(withSearch.result.current.hasFilters).toEqual(true);
     });
 
-    it("should calculate count as total book count", () => {
+    it("calculates count as total book count", () => {
       const result = renderHook(() => useBooks());
       expect(result.result.current.count).toEqual(0);
 
@@ -143,7 +143,7 @@ describe("useBooks", () => {
   });
 
   describe("Query state pass-through", () => {
-    it("should pass through isPending from query", () => {
+    it("passes through isPending from query", () => {
       vi.mocked(trpc.book.getBooks.useQuery).mockReturnValue(
         createMockUseQueryReturn({
           data: { books: [] },
@@ -157,7 +157,7 @@ describe("useBooks", () => {
       expect(result.result.current.isPending).toEqual(true);
     });
 
-    it("should pass through isError and error from query", () => {
+    it("passes through the query's error state", () => {
       const error = new Error("error");
       vi.mocked(trpc.book.getBooks.useQuery).mockReturnValue(
         createMockUseQueryReturn({
@@ -175,7 +175,7 @@ describe("useBooks", () => {
   });
 
   describe("Options", () => {
-    it("should respect enabled option (disable query when false)", () => {
+    it("respects enabled option (disable query when false)", () => {
       renderHook(() => useBooks({ enabled: false }));
       expect(trpc.book.getBooks.useQuery).toHaveBeenCalledWith(
         expect.anything(),
