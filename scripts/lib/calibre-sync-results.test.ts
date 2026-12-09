@@ -108,6 +108,25 @@ describe("computeResults — status updates", () => {
   });
 });
 
+describe("computeResults — abandonment date", () => {
+  const syncRunTime = new Date("2026-03-14T09:30:00Z");
+
+  it("stamps the sync run time as the abandonment date when a book becomes DNF", () => {
+    const calibre = makeCalibре({ dnf: true, readPercent: 40 });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf], syncRunTime);
+    expect(bookUpdates[0]!.newAbandonedAt).toEqual(syncRunTime);
+  });
+
+  it("leaves the abandonment date alone for a book that was already DNF", () => {
+    // datestarted forces a bookUpdate for the already-DNF book
+    const calibre = makeCalibре({ dnf: true, datestarted: new Date("2024-01-15") });
+    const bookshelf = makeBookshelf({ status: "DNF", startedAt: null });
+    const { bookUpdates } = computeResults([calibre], [bookshelf], syncRunTime);
+    expect(bookUpdates[0]!.newAbandonedAt).toBeNull();
+  });
+});
+
 describe("computeResults — progress updates", () => {
   it("adds to progressUpdates when Calibre readPercent exceeds bookshelf progress", () => {
     const calibre = makeCalibре({ readPercent: 60 });

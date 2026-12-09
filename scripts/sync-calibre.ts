@@ -295,12 +295,24 @@ async function applyCreates(
 
 async function applyBookUpdates(bookUpdates: BookUpdate[]): Promise<string[]> {
   const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt } of bookUpdates) {
+  for (const {
+    bookshelfBook,
+    newStatus,
+    newStartedAt,
+    newFinishedAt,
+    newAbandonedAt,
+  } of bookUpdates) {
     try {
-      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
+      const data: {
+        status?: ReadStatus;
+        startedAt?: Date;
+        finishedAt?: Date;
+        abandonedAt?: Date;
+      } = {};
       if (newStatus !== null) data.status = newStatus;
       if (newStartedAt !== null) data.startedAt = newStartedAt;
       if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
+      if (newAbandonedAt !== null) data.abandonedAt = newAbandonedAt;
 
       await prisma.book.update({ where: { id: bookshelfBook.id }, data });
     } catch (err) {
