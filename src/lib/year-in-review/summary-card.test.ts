@@ -9,6 +9,7 @@ const makeReview = (overrides: Partial<YearInReview> = {}, stats: Partial<YearIn
   ...overrides,
   stats: {
     booksFinished: { count: 12 },
+    pagesRead: { total: 3400 },
     abandoned: { count: 0 },
     ...stats,
   },
@@ -110,8 +111,10 @@ describe("buildSummaryCard", () => {
   });
 
   it("leaves off every optional stat the review lacks", () => {
-    const card = buildSummaryCard(makeReview({ year: 2025, isInProgress: false }, { booksFinished: { count: 5 } }));
+    const card = buildSummaryCard(
+      makeReview({ year: 2025, isInProgress: false }, { booksFinished: { count: 5 }, pagesRead: { total: 1500 } }),
+    );
 
-    expect(card).toEqual({ yearLabel: "2025", booksFinished: "5", covers: [] });
+    expect(card).toEqual({ yearLabel: "2025", booksFinished: "5", pagesRead: "1,500", covers: [] });
   });
 });

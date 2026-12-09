@@ -100,7 +100,7 @@ const Cover = ({ cover }: { cover: SummaryCardImageCover }): React.ReactElement 
 const SummaryCardImage = ({ content, covers }: SummaryCardImageProps): React.ReactElement => {
   const stats: StatTileProps[] = [
     { label: "Books finished", value: content.booksFinished, detail: content.goalResult },
-    ...(content.pagesRead ? [{ label: "Pages read", value: content.pagesRead }] : []),
+    { label: "Pages read", value: content.pagesRead },
     ...(content.topAuthor ? [{ label: "Top author", value: content.topAuthor, compact: true }] : []),
     ...(content.longestStreak ? [{ label: "Longest streak", value: content.longestStreak }] : []),
   ];

@@ -32,8 +32,7 @@ const storySlides: StorySlide[] = [
   },
   {
     key: "pages-read",
-    render: ({ stats, isInProgress }) =>
-      stats.pagesRead ? <PagesReadSlide stat={stats.pagesRead} isInProgress={isInProgress} /> : null,
+    render: ({ stats, isInProgress }) => <PagesReadSlide stat={stats.pagesRead} isInProgress={isInProgress} />,
   },
   { key: "book-length", render: ({ stats }) => (stats.bookLength ? <BookLengthSlide stat={stats.bookLength} /> : null) },
   { key: "top-authors", render: ({ stats }) => (stats.topAuthors ? <TopAuthorsSlide stat={stats.topAuthors} /> : null) },

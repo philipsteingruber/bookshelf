@@ -90,7 +90,7 @@ export interface HighestRatedStat {
 
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
-  pagesRead?: PagesReadStat;
+  pagesRead: PagesReadStat;
   /** Absent when nothing was read in the year. */
   busiestMonth?: BusiestMonthStat;
   /** Absent when the year has no qualifying reading day. */
@@ -116,15 +116,12 @@ const MINIMUM_FINISHED_BOOKS = 5;
 
 type FinishedBook = YearInReviewBook & { finishedAt: Date; pageCount: number };
 
-const getFinishedBooksInYear = (
-  books: YearInReviewBook[],
-  year: number,
-  settings: YearInReviewSettings,
-): FinishedBook[] =>
-  books.filter(
-    (book): book is FinishedBook =>
-      isFinishedBook(book, settings.readingThreshold) && getYearInTimezone(book.finishedAt, settings.timezone) === year,
-  );
+/** The year a Finished Book counts toward, in the reader's timezone; null when the book is not a Finished Book. */
+const getFinishedYear = (book: YearInReviewBook, settings: YearInReviewSettings): number | null =>
+  isFinishedBook(book, settings.readingThreshold) ? getYearInTimezone(book.finishedAt, settings.timezone) : null;
+
+const getFinishedBooksInYear = ({ books, year, settings }: YearInReviewInput): FinishedBook[] =>
+  books.filter((book): book is FinishedBook => getFinishedYear(book, settings) === year);
 
 const buildBooksFinishedStat = (finishedBooks: FinishedBook[], goal: number | null): BooksFinishedStat => {
   const count = finishedBooks.length;
@@ -140,17 +137,7 @@ const buildLongestStreakStat = (input: YearInReviewInput): LongestStreakStat | n
   return findLongestStreakRun(daysInYear);
 };
 
-/** Spreads into `stats`, leaving the key out entirely when the stat is absent. */
-const withLongestStreakStat = (input: YearInReviewInput): Pick<YearInReviewStats, "longestStreak"> => {
-  const longestStreak = buildLongestStreakStat(input);
-  return longestStreak ? { longestStreak } : {};
-};
-
-const buildAbandonedStat = (
-  books: YearInReviewBook[],
-  year: number,
-  settings: YearInReviewSettings,
-): AbandonedStat => ({
+const buildAbandonedStat = ({ books, year, settings }: YearInReviewInput): AbandonedStat => ({
   count: books.filter(
     (book) =>
       book.status === "DNF" &&
@@ -215,9 +202,16 @@ const buildHighestRatedStat = (finishedBooks: FinishedBook[]): HighestRatedStat 
  * Each stat has its own builder; a stat that lacks data is left out of `stats`, and the Story skips its slide.
  */
 export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult => {
-  const finishedBooks = getFinishedBooksInYear(input.books, input.year, input.settings);
+  const finishedBooks = getFinishedBooksInYear(input);
   if (finishedBooks.length < MINIMUM_FINISHED_BOOKS) return { eligible: false };
 
+  const { pagesRead, busiestMonth } = buildPagesReadStats({
+    year: input.year,
+    timezone: input.settings.timezone,
+    books: input.books,
+    progress: input.progress,
+  });
+  const longestStreak = buildLongestStreakStat(input);
   const bookLength = buildBookLengthStat(finishedBooks);
   const topAuthors = buildTopAuthorsStat(finishedBooks);
   const highestRated = buildHighestRatedStat(finishedBooks);
@@ -229,14 +223,10 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
-        ...buildPagesReadStats({
-          year: input.year,
-          timezone: input.settings.timezone,
-          books: input.books,
-          progress: input.progress,
-        }),
-        ...withLongestStreakStat(input),
-        abandoned: buildAbandonedStat(input.books, input.year, input.settings),
+        pagesRead,
+        ...(busiestMonth && { busiestMonth }),
+        ...(longestStreak && { longestStreak }),
+        abandoned: buildAbandonedStat(input),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
         ...(highestRated && { highestRated }),
@@ -250,8 +240,8 @@ export const listEligibleYears = (books: YearInReviewBook[], settings: YearInRev
   const countsByYear = new Map<number, number>();
 
   books.forEach((book) => {
-    if (!isFinishedBook(book, settings.readingThreshold)) return;
-    const year = getYearInTimezone(book.finishedAt, settings.timezone);
+    const year = getFinishedYear(book, settings);
+    if (year == null) return;
     countsByYear.set(year, (countsByYear.get(year) ?? 0) + 1);
   });
 

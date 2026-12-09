@@ -12,8 +12,7 @@ export interface SummaryCardContent {
   booksFinished: string;
   /** Absent when the year has no goal. */
   goalResult?: string;
-  /** Absent when the review has no pages read. */
-  pagesRead?: string;
+  pagesRead: string;
   /** At most two names, then "+N more"; absent when no author has more than one Finished Book. */
   topAuthor?: string;
   /** Absent when the year has no qualifying reading day. */
@@ -50,7 +49,7 @@ export const buildSummaryCard = ({ year, isInProgress, stats }: YearInReview): S
     yearLabel: isInProgress ? `${year} so far` : `${year}`,
     booksFinished: formatNumber(stats.booksFinished.count),
     ...(goalResult && { goalResult }),
-    ...(stats.pagesRead && { pagesRead: formatNumber(stats.pagesRead.total) }),
+    pagesRead: formatNumber(stats.pagesRead.total),
     ...(stats.topAuthors && { topAuthor: formatTopAuthors(stats.topAuthors) }),
     ...(stats.longestStreak && { longestStreak: formatStreak(stats.longestStreak) }),
     covers: (stats.highestRated?.topFive ?? []).map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
