@@ -299,7 +299,10 @@ export const calculateYearlyStats = (
 ): YearlyStats => {
   const validBooks = books.filter(
     (book): book is Book & { finishedAt: Date; pageCount: number } =>
-      book.finishedAt != null && book.pageCount != null && book.pageCount >= readingGoalThreshold,
+      book.status === "READ" &&
+      book.finishedAt != null &&
+      book.pageCount != null &&
+      book.pageCount >= readingGoalThreshold,
   );
 
   if (validBooks.length === 0) return { booksFinishedByYear: [], pagesFinishedByYear: [] };

@@ -743,9 +743,13 @@ describe("reading-stats-utils", () => {
 
     it("should correctly count books finished per year", () => {
       const lastYearBook = createFakeBook({
+        status: "READ",
         finishedAt: subYears(new Date(), 1),
       });
-      const thisYearBook = createFakeBook({ finishedAt: new Date() });
+      const thisYearBook = createFakeBook({
+        status: "READ",
+        finishedAt: new Date(),
+      });
 
       const result = calculateYearlyStats(
         [lastYearBook, thisYearBook],
@@ -765,8 +769,16 @@ describe("reading-stats-utils", () => {
     });
 
     it("should handle multiple books finished in the same year", () => {
-      const firstBook = createFakeBook({ id: 1, finishedAt: new Date() });
-      const secondBook = createFakeBook({ id: 2, finishedAt: new Date() });
+      const firstBook = createFakeBook({
+        id: 1,
+        status: "READ",
+        finishedAt: new Date(),
+      });
+      const secondBook = createFakeBook({
+        id: 2,
+        status: "READ",
+        finishedAt: new Date(),
+      });
 
       const result = calculateYearlyStats(
         [firstBook, secondBook],
@@ -779,9 +791,13 @@ describe("reading-stats-utils", () => {
 
     it("should sort by year descending", () => {
       const lastYearBook = createFakeBook({
+        status: "READ",
         finishedAt: subYears(new Date(), 1),
       });
-      const thisYearBook = createFakeBook({ finishedAt: new Date() });
+      const thisYearBook = createFakeBook({
+        status: "READ",
+        finishedAt: new Date(),
+      });
 
       const result = calculateYearlyStats(
         [lastYearBook, thisYearBook],
@@ -795,6 +811,7 @@ describe("reading-stats-utils", () => {
 
     it("should filter out books below the threshold", () => {
       const fakeBook = createFakeBook({
+        status: "READ",
         pageCount: READING_GOAL_DEFAULT_THRESHOLD - 1,
         finishedAt: new Date(),
       });
@@ -809,6 +826,7 @@ describe("reading-stats-utils", () => {
 
     it("should include books at exactly the threshold", () => {
       const fakeBook = createFakeBook({
+        status: "READ",
         pageCount: READING_GOAL_DEFAULT_THRESHOLD,
         finishedAt: new Date(),
       });
@@ -822,7 +840,10 @@ describe("reading-stats-utils", () => {
     });
 
     it("should count all books when threshold is 0", () => {
-      const fakeBook = createFakeBook({ finishedAt: new Date() });
+      const fakeBook = createFakeBook({
+        status: "READ",
+        finishedAt: new Date(),
+      });
 
       const result = calculateYearlyStats([fakeBook], 0);
 
@@ -834,6 +855,7 @@ describe("reading-stats-utils", () => {
       // A book finished at 11 PM UTC-5 on Dec 31 is Jan 1 UTC — wrong year in UTC
       // finishedAt = 2025-01-01T03:00:00Z = Dec 31 2024 at 10 PM EST
       const fakeBook = createFakeBook({
+        status: "READ",
         finishedAt: new Date("2025-01-01T03:00:00Z"),
         pageCount: 300,
       });
@@ -846,6 +868,57 @@ describe("reading-stats-utils", () => {
 
       // In America/New_York the book was finished on Dec 31 2024, not Jan 1 2025
       expect(result.booksFinishedByYear).toEqual([{ year: 2024, count: 1 }]);
+    });
+
+    it("excludes a DNF book that still has a finishedAt", () => {
+      const dnfBook = createFakeBook({ status: "DNF", finishedAt: new Date() });
+
+      const result = calculateYearlyStats(
+        [dnfBook],
+        READING_GOAL_DEFAULT_THRESHOLD,
+      );
+
+      expect(result).toEqual({
+        booksFinishedByYear: [],
+        pagesFinishedByYear: [],
+      });
+    });
+
+    it("excludes a READING book that still has a finishedAt", () => {
+      const readingBook = createFakeBook({
+        status: "READING",
+        finishedAt: new Date(),
+      });
+
+      const result = calculateYearlyStats(
+        [readingBook],
+        READING_GOAL_DEFAULT_THRESHOLD,
+      );
+
+      expect(result).toEqual({
+        booksFinishedByYear: [],
+        pagesFinishedByYear: [],
+      });
+    });
+
+    it("counts a READ book's pages toward the year it was finished", () => {
+      const readBook = createFakeBook({
+        status: "READ",
+        pageCount: READING_GOAL_DEFAULT_THRESHOLD,
+        finishedAt: new Date("2025-06-15T12:00:00Z"),
+      });
+
+      const result = calculateYearlyStats(
+        [readBook],
+        READING_GOAL_DEFAULT_THRESHOLD,
+      );
+
+      expect(result).toEqual({
+        booksFinishedByYear: [{ year: 2025, count: 1 }],
+        pagesFinishedByYear: [
+          { year: 2025, pages: READING_GOAL_DEFAULT_THRESHOLD },
+        ],
+      });
     });
   });
   describe("calculateOverallStats", () => {

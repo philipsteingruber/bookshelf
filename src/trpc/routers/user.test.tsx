@@ -179,14 +179,17 @@ describe("userRouter", () => {
 
       const books = [
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2025-06-15"),
           pageCount: 300,
         }),
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2025-09-01"),
           pageCount: 250,
         }),
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2024-03-10"),
           pageCount: 400,
         }),
@@ -209,6 +212,7 @@ describe("userRouter", () => {
 
       const books = [
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2025-01-01T03:00:00Z"),
           pageCount: 300,
         }),
@@ -229,10 +233,12 @@ describe("userRouter", () => {
 
       const books = [
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2025-06-15"),
           pageCount: 300,
         }),
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2025-09-01"),
           pageCount: 50,
         }),
@@ -268,10 +274,12 @@ describe("userRouter", () => {
 
       const books = [
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2025-06-15"),
           pageCount: 150,
         }),
         createFakeBook({
+          status: "READ",
           finishedAt: new Date("2025-09-01"),
           pageCount: 50,
         }),
