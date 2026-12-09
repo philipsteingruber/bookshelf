@@ -95,6 +95,7 @@ export const readingProgressRouter = createTRPCRouter({
             progress: number;
             status?: "READ";
             finishedAt?: Date;
+            abandonedAt?: null;
           } = {
             progress,
           };
@@ -102,6 +103,8 @@ export const readingProgressRouter = createTRPCRouter({
           if (progress === 100) {
             updateData.status = "READ";
             updateData.finishedAt = new Date();
+            // ADR 0001: leaving DNF un-abandons the book.
+            updateData.abandonedAt = null;
           }
 
           const updatedBook = await tx.book.update({

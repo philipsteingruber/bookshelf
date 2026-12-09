@@ -316,7 +316,31 @@ describe("readingProgressRouter", () => {
       expect(result.updatedBook.status).toBe("READ");
       expect(result.updatedBook.finishedAt).toBeInstanceOf(Date);
       expect(fakeTxClient!.book.update).toHaveBeenCalledWith({
-        data: { progress: 100, status: "READ", finishedAt: expect.any(Date) },
+        data: { progress: 100, status: "READ", finishedAt: expect.any(Date), abandonedAt: null },
+        where: { id: fakeBook.id },
+      });
+    });
+
+    it("clears abandonedAt when logged progress completes a DNF book", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+      const fakeBook = createFakeBook({ status: "DNF", progress: 50, abandonedAt: new Date("2025-11-02T09:00:00Z") });
+      const mockUpdate = vi.fn().mockResolvedValue(createFakeBook({ status: "READ", progress: 100 }));
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
+      vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
+        callback({
+          readingProgress: { create: vi.fn().mockResolvedValue(createFakeReadingProgress({ progress: 100 })) },
+          book: { update: mockUpdate },
+        } as unknown as PrismaClient),
+      );
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
+      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats());
+
+      await caller.createReadingProgressInstance({ bookId: fakeBook.id, newProgress: 100 });
+
+      expect(mockUpdate).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "READ", abandonedAt: null }),
         where: { id: fakeBook.id },
       });
     });
