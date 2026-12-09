@@ -4,6 +4,8 @@ import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { calculatePagesFromProgress } from "@/lib/book";
 import { getYearInTimezone } from "@/lib/reading";
 
+import { defineStat } from "./stat-module";
+
 export type PagesReadBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
 export type PagesReadProgress = Pick<ReadingProgress, "bookId" | "progress" | "createdAt">;
 
@@ -84,3 +86,8 @@ export const buildPagesReadStats = (input: PagesReadInput): PagesReadStats => {
 
   return busiestMonth ? { pagesRead: { total }, busiestMonth } : { pagesRead: { total } };
 };
+
+export const pagesReadStat = defineStat({
+  bookSelect: {},
+  build: (input): PagesReadStats => buildPagesReadStats(input),
+});

@@ -15,7 +15,7 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   finishedAt: new Date("2025-06-15T12:00:00Z"),
   title: "A Book",
   author: "Le Guin",
-  authors: [{ id: "author-1", name: "Le Guin" }],
+  authors: [{ author: { id: "author-1", name: "Le Guin" } }],
   coverUrl: null,
   rating: null,
   dnfAt: null,
@@ -192,7 +192,9 @@ describe("buildYearInReview", () => {
   });
 
   it("does not credit a top author with a book below the Reading Threshold", () => {
-    const by = (id: string, name: string): Pick<YearInReviewBook, "authors"> => ({ authors: [{ id, name }] });
+    const by = (id: string, name: string): Pick<YearInReviewBook, "authors"> => ({
+      authors: [{ author: { id, name } }],
+    });
     const books = [
       makeBook({ id: 1, ...by("author-1", "Le Guin") }),
       makeBook({ id: 2, ...by("author-1", "Le Guin") }),

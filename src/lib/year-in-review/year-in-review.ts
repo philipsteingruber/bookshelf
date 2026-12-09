@@ -1,75 +1,18 @@
 import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
-import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
-import { type AbandonedStat, buildAbandonedStat } from "./abandoned";
-import { type BookLengthStat, buildBookLengthStat } from "./book-length";
-import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
-import { buildHighestRatedStat } from "./highest-rated";
-import { buildLongestStreakStat, type LongestStreakStat } from "./longest-streak";
-import { buildTopAuthorsStat, type ReviewAuthor, type TopAuthorsStat } from "./top-authors";
-import { type BusiestMonthStat, buildPagesReadStats, type PagesReadStat } from "./pages-read";
+import type { StatInput, YearInReviewSettings } from "./stat-module";
+import { buildStats, type YearInReviewBook, type YearInReviewStats } from "./stats";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> &
-  RatedBookFields & {
-    /** Credited authors from `BookAuthor`, in credited order. */
-    authors: ReviewAuthor[];
-  };
+export type { YearInReviewSettings } from "./stat-module";
+export type { YearInReviewBook, YearInReviewStats } from "./stats";
 
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
 
-export interface YearInReviewSettings {
-  timezone: string;
-  readingThreshold: number;
-}
-
-export interface YearInReviewInput {
-  year: number;
+/** Everything `buildYearInReview` needs: the stats' shared input, before the year's Finished Books are picked. */
+export interface YearInReviewInput extends Omit<StatInput<YearInReviewBook>, "finishedBooks"> {
   now: Date;
-  books: YearInReviewBook[];
-  /** The year's reading goal, or null when the year has no goal row. */
-  goal: number | null;
-  settings: YearInReviewSettings;
-  /**
-   * All of the reader's logged progress, not only the year's: earlier entries are the baseline for
-   * the pages read on each day of the year, and a book read across two years needs its earlier entries.
-   */
-  progress: ReadingProgressWithBook[];
-  /** The reader's minimum-pages-for-streak setting: a day with fewer pages read doesn't extend a streak. */
-  minimumPagesForStreak: number;
-}
-
-export interface GoalResult {
-  target: number;
-  met: boolean;
-}
-
-export interface BooksFinishedStat {
-  count: number;
-  /** Absent when the year has no goal row. */
-  goal?: GoalResult;
-}
-
-/**
- * Every stat of a Year in Review, one key per slide. A stat that lacks data is left out,
- * and the Story skips its slide.
- */
-export interface YearInReviewStats {
-  booksFinished: BooksFinishedStat;
-  pagesRead: PagesReadStat;
-  /** Absent when nothing was read in the year. */
-  busiestMonth?: BusiestMonthStat;
-  /** Absent when there are no Finished Books. */
-  bookLength?: BookLengthStat;
-  /** Absent when no author has more than one Finished Book. */
-  topAuthors?: TopAuthorsStat;
-  /** Absent when no Finished Book is rated. */
-  highestRated?: HighestRatedStat;
-  /** Absent when the year has no qualifying reading day. */
-  longestStreak?: LongestStreakStat;
-  /** Always present: zero is celebrated rather than skipped. */
-  abandoned: AbandonedStat;
 }
 
 export interface YearInReview {
@@ -90,41 +33,27 @@ type FinishedReviewBook = FinishedBook<YearInReviewBook>;
 const getFinishedYear = (book: EligibilityBook, settings: YearInReviewSettings): number | null =>
   isFinishedBook(book, settings.readingThreshold) ? getYearInTimezone(book.finishedAt, settings.timezone) : null;
 
-const getFinishedBooksInYear = ({ books, year, settings }: YearInReviewInput): FinishedReviewBook[] =>
+const getFinishedBooksInYear = ({
+  books,
+  year,
+  settings,
+}: Pick<YearInReviewInput, "books" | "year" | "settings">): FinishedReviewBook[] =>
   books.filter((book): book is FinishedReviewBook => getFinishedYear(book, settings) === year);
 
-const buildBooksFinishedStat = (finishedBooks: FinishedReviewBook[], goal: number | null): BooksFinishedStat => {
-  const count = finishedBooks.length;
-  return goal == null ? { count } : { count, goal: { target: goal, met: count >= goal } };
-};
-
 /**
- * Builds the Year in Review for one year from plain data (no I/O).
- * Each stat has its own builder; add new stats to `stats` here.
+ * Builds the Year in Review for one year from plain data (no I/O). Each stat is its own module,
+ * combined from the list in `stats.ts`: add new stats there, not here.
  */
-export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult => {
+export const buildYearInReview = ({ now, ...input }: YearInReviewInput): YearInReviewResult => {
   const finishedBooks = getFinishedBooksInYear(input);
   if (finishedBooks.length < MINIMUM_FINISHED_BOOKS) return { eligible: false };
-  const bookLength = buildBookLengthStat(finishedBooks);
-  const topAuthors = buildTopAuthorsStat(finishedBooks);
-  const highestRated = buildHighestRatedStat(finishedBooks);
-
-  const longestStreak = buildLongestStreakStat(input);
 
   return {
     eligible: true,
     review: {
       year: input.year,
-      isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
-      stats: {
-        booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
-        ...buildPagesReadStats(input),
-        ...(bookLength && { bookLength }),
-        ...(topAuthors && { topAuthors }),
-        ...(highestRated && { highestRated }),
-        ...(longestStreak && { longestStreak }),
-        abandoned: buildAbandonedStat(input),
-      },
+      isInProgress: getYearInTimezone(now, input.settings.timezone) === input.year,
+      stats: buildStats({ ...input, finishedBooks }),
     },
   };
 };

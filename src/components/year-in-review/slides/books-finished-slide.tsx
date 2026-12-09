@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import type { BooksFinishedStat } from "@/lib/year-in-review/year-in-review";
+import type { BooksFinishedStat } from "@/lib/year-in-review/books-finished";
 
 import SlideFrame from "../slide-frame";
 

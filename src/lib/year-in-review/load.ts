@@ -1,22 +1,8 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 
 import type { YearInReviewInput, YearInReviewSettings } from "./year-in-review";
+import { reviewBookSelect } from "./stats";
 import { listEligibleYears } from "./year-in-review";
-
-/** The book fields the Year in Review builder reads. Extend it when a new stat needs more. */
-const reviewBookSelect = {
-  id: true,
-  status: true,
-  pageCount: true,
-  finishedAt: true,
-  title: true,
-  author: true,
-  coverUrl: true,
-  rating: true,
-  dnfAt: true,
-  // Top Author counts through BookAuthor (not the `author` display string), in credited order
-  authors: { orderBy: { order: "asc" }, select: { author: { select: { id: true, name: true } } } },
-} as const;
 
 /** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
 const eligibilityBookSelect = { status: true, pageCount: true, finishedAt: true } as const;
@@ -35,14 +21,16 @@ const progressBookSelect = { id: true, pageCount: true, title: true, finishedAt:
 
 /**
  * Loads everything `buildYearInReview` needs for one year, for any server caller (tRPC, the
- * Summary Card route). New stats that need more data load it here so the builder stays free of I/O.
+ * Summary Card route). Book fields come from the stat modules' selects; a stat that needs another kind of
+ * data (not a book field) has it loaded here, so the builder stays free of I/O.
  */
 export const loadYearInReviewInput = async (
   db: TransactionClient,
   { userId, year, settings, minimumPagesForStreak, now = new Date() }: LoadYearInReviewInputOptions,
 ): Promise<YearInReviewInput> => {
   const [books, readingGoal, progress] = await Promise.all([
-    // All of the user's books, not only READ ones: later stats (Pages Read, Abandoned Books) need the rest.
+    // All of the user's books, not only READ ones: some stats (Pages Read, Abandoned Books) need the rest.
+    // The select merges every stat module's book fields (see stats.ts).
     db.book.findMany({ where: { userId }, select: reviewBookSelect }),
     db.readingGoal.findUnique({ where: { userId_year: { userId, year } } }),
     // All progress, not only the year's: an earlier entry is the baseline for a day's pages (streaks),
@@ -57,7 +45,7 @@ export const loadYearInReviewInput = async (
   return {
     year,
     now,
-    books: books.map((book) => ({ ...book, authors: book.authors.map(({ author }) => author) })),
+    books,
     goal: readingGoal?.goal ?? null,
     settings,
     progress,

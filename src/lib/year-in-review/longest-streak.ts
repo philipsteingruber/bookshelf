@@ -1,6 +1,8 @@
 import { findLongestStreakRun, getQualifyingDays, type StreakRun } from "@/lib/reading";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
+import { defineStat } from "./stat-module";
+
 /** The year's longest run of consecutive qualifying reading days; `start`/`end` are date keys (YYYY-MM-DD). */
 export type LongestStreakStat = StreakRun;
 
@@ -28,3 +30,11 @@ export const buildLongestStreakStat = ({
   const daysInYear = qualifyingDays.filter((dateKey) => dateKey.startsWith(`${year}-`));
   return findLongestStreakRun(daysInYear) ?? undefined;
 };
+
+export const longestStreakStat = defineStat({
+  bookSelect: {},
+  build: (input): { longestStreak?: LongestStreakStat } => {
+    const longestStreak = buildLongestStreakStat(input);
+    return longestStreak ? { longestStreak } : {};
+  },
+});

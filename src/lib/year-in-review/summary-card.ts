@@ -1,5 +1,6 @@
+import type { BooksFinishedStat } from "./books-finished";
 import type { TopAuthorsStat } from "./top-authors";
-import type { BooksFinishedStat, YearInReview } from "./year-in-review";
+import type { YearInReview } from "./year-in-review";
 
 export interface SummaryCardCover {
   id: number;
