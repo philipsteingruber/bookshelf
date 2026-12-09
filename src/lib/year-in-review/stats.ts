@@ -19,7 +19,8 @@ import { topAuthorsStat } from "./top-authors";
  * 1. Write `foo.ts` with a pure `buildFooStat` and `export const fooStat = defineStat({ bookSelect, build })`,
  *    selecting only the book fields it reads beyond `baseBookSelect`. Test it in `foo.test.ts`.
  * 2. Add `fooStat` to this list.
- * 3. Add its slide to the Story's slide registry, and to the Summary Card if it belongs there.
+ * 3. If it selects book fields, give them defaults in `test-fixtures.ts` (tsc flags `makeReviewBook` until it does).
+ * 4. Add its slide to the Story's slide registry, and to the Summary Card if it belongs there.
  */
 export const statModules = [
   booksFinishedStat,

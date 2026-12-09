@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { createFakeReadingProgressWithBook } from "@/lib/test-utils";
+
 import type { PagesReadBook, PagesReadInput, PagesReadProgress } from "./pages-read";
 import { buildPagesReadStats } from "./pages-read";
+import { makeFinishedBooks, makeReviewBook, makeReviewInput } from "./test-fixtures";
+import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
 const makeBook = (overrides: Partial<PagesReadBook> = {}): PagesReadBook => ({
   id: 1,
@@ -101,5 +105,52 @@ describe("buildPagesReadStats", () => {
     const result = buildPagesReadStats(makeInput({ settings: { timezone: "America/New_York" }, progress }));
 
     expect(result.busiestMonth?.month).toBe(7);
+  });
+});
+
+describe("pagesReadStat", () => {
+  const MINIMUM = MINIMUM_FINISHED_BOOKS;
+
+  it("counts Pages Read from books below the Reading Threshold", () => {
+    const books = [
+      ...makeFinishedBooks(MINIMUM),
+      makeReviewBook({ id: 99, status: "READING", pageCount: 100, finishedAt: null }),
+    ];
+    const progress = [
+      createFakeReadingProgressWithBook({
+        bookId: 99,
+        book: { id: 99, pageCount: 100, title: "A Short Book", finishedAt: null },
+        progress: 50,
+        createdAt: new Date("2025-04-01T12:00:00Z"),
+      }),
+    ];
+
+    const result = buildYearInReview(makeReviewInput({ books, progress }));
+
+    expect(result).toMatchObject({ review: { stats: { pagesRead: { total: 1550 } } } });
+  });
+
+  it("credits the unlogged remainder of a READ book below the Reading Threshold to Pages Read", () => {
+    const shortBook = { id: 99, pageCount: 100, title: "A Short Book", finishedAt: new Date("2025-04-01T12:00:00Z") };
+    const books = [...makeFinishedBooks(MINIMUM), makeReviewBook(shortBook)];
+    const progress = [
+      createFakeReadingProgressWithBook({
+        bookId: shortBook.id,
+        book: shortBook,
+        progress: 40,
+        createdAt: new Date("2025-03-01T12:00:00Z"),
+      }),
+    ];
+
+    const result = buildYearInReview(makeReviewInput({ books, progress }));
+
+    // 1500 from the Finished Books, 40 logged and the 60 left unlogged on the short book.
+    expect(result).toMatchObject({ review: { stats: { pagesRead: { total: 1600 } } } });
+  });
+
+  it("reports the busiest month by Pages Read", () => {
+    const result = buildYearInReview(makeReviewInput({ books: makeFinishedBooks(MINIMUM) }));
+
+    expect(result).toMatchObject({ review: { stats: { busiestMonth: { month: 6 } } } });
   });
 });
