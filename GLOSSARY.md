@@ -25,12 +25,24 @@ A book the reader stopped reading without finishing (DNF), belonging to the year
 _Avoid_: Unfinished book, dropped book
 
 **Pages Read**:
-The pages the reader progressed through within a given year, across every book with progress in that year, finished or not. When a book marked read has unlogged pages left, they count as read on the day it was finished, whether or not it meets the **Reading Threshold**.
+The pages the reader progressed through within a given year, across every non-**Private** book with progress in that year, finished or not. When a book marked read has unlogged pages left, they count as read on the day it was finished, whether or not it meets the **Reading Threshold**.
 _Avoid_: Pages finished
 
 **Reading Threshold**:
 The minimum page count a book needs to count toward the reader's yearly goal and toward a **Year in Review**'s book-based stats. Books below it still contribute to **Pages Read**.
 _Avoid_: Minimum length, page limit
+
+**Private Book**:
+A book whose reading doesn't count: it contributes nothing to any reading stat the app shows (yearly goal, **Pages Read**, streaks, or any part of a **Year in Review**), and is hidden from the dashboard unless the reader chooses to show it. It stays visible everywhere else, marked as private. A book is private either because the reader marked it so, or automatically because it has a **Private Genre** and the reader hasn't marked it public. Any manual choice sticks until the reader hands the book back to its **Genres**.
+_Avoid_: Hidden book, excluded book
+
+**Genre**:
+A category a book belongs to, taken from the reader's ebook library; a book has a few at most.
+_Avoid_: Tag, category, subject
+
+**Private Genre**:
+A **Genre** the reader has chosen to make **Private Books** of: every book with it becomes private unless the reader has marked that book public.
+_Avoid_: Hidden genre
 
 **Top Author**:
 An author with the most **Finished Books** in a year, counting each credited author of a co-written book separately.
