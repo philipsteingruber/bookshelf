@@ -44,6 +44,8 @@ export const importJSONSchema = z.object({
       userId: z.cuid(),
       startedAt: z.coerce.date().nullable(),
       finishedAt: z.coerce.date().nullable(),
+      // Optional so exports made before abandonedAt existed still import.
+      abandonedAt: z.coerce.date().nullish(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),
     }),
@@ -134,6 +136,7 @@ export const bookCSVSchema = z.object({
 
   startedAt: emptyToNullDate,
   finishedAt: emptyToNullDate,
+  abandonedAt: emptyToNullDate,
 
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),

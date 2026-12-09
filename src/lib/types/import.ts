@@ -29,6 +29,7 @@ export interface BookCSVRow {
   summary: string;
   startedAt: string;
   finishedAt: string;
+  abandonedAt: string;
   createdAt: string;
   updatedAt: string;
 }

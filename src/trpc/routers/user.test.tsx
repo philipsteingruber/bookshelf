@@ -595,6 +595,29 @@ describe("userRouter", () => {
     });
   });
 
+  describe("importData", () => {
+    it("restores abandonedAt when re-importing a JSON export of a DNF book", async () => {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      const abandonedAt = new Date("2025-08-20T18:30:00Z");
+      const dnfBook = createFakeBook({ userId: mockUser.id, status: "DNF", abandonedAt });
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([dnfBook]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.userStats.findUnique).mockResolvedValue(null);
+      vi.mocked(mockDb.book.create).mockResolvedValue(dnfBook);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(mockDb));
+
+      const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      await caller.importData({ format: "json", data: { json: exported } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ abandonedAt }),
+      });
+    });
+  });
+
   describe("getTimezone", () => {
     it("should return user's timezone", async () => {
       const mockUser = createFakeUser({ timezone: "America/Los_Angeles" });

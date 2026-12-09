@@ -28,6 +28,7 @@ export const exportBooksToCSV = (books: BookForExport[]): string => {
     "summary",
     "startedAt",
     "finishedAt",
+    "abandonedAt",
     "createdAt",
     "updatedAt",
   ];
@@ -54,6 +55,7 @@ export const exportBooksToCSV = (books: BookForExport[]): string => {
     escapeCSV(book.summary ?? ""),
     book.startedAt?.toISOString() ?? "",
     book.finishedAt?.toISOString() ?? "",
+    book.abandonedAt?.toISOString() ?? "",
     book.createdAt.toISOString(),
     book.updatedAt.toISOString(),
   ]);

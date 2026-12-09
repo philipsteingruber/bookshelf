@@ -51,6 +51,7 @@ export const importFromCSV = async (
             summary: book.summary,
             startedAt: book.startedAt,
             finishedAt: book.finishedAt,
+            abandonedAt: book.abandonedAt,
             createdAt: book.createdAt,
             updatedAt: book.updatedAt,
           },

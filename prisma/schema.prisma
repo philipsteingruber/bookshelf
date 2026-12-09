@@ -108,6 +108,7 @@ model Book {
 
     startedAt         DateTime?
     finishedAt        DateTime?
+    abandonedAt       DateTime?
     createdAt         DateTime          @default(now())
     updatedAt         DateTime          @updatedAt
     readingProgresses ReadingProgress[]

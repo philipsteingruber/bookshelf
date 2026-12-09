@@ -45,6 +45,7 @@ export const importFromJSON = async (
           summary: book.summary,
           startedAt: book.startedAt,
           finishedAt: book.finishedAt,
+          abandonedAt: book.abandonedAt ?? null,
           createdAt: book.createdAt,
           updatedAt: book.updatedAt,
         },
