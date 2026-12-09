@@ -1,24 +1,24 @@
 "use client";
 
+import { skipToken } from "@tanstack/react-query";
 import { ArrowRightIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useTimezone } from "@/hooks/ui";
-import { getBannerReviewYear } from "@/lib/year-in-review/banner";
+import { getSeasonalReviewYear } from "@/lib/year-in-review/banner";
 import { trpc } from "@/trpc/client";
 
 /** Seasonal dashboard banner pointing to the relevant Year in Review (December and January only). */
 const ReviewBanner = (): React.ReactElement | null => {
   const timezone = useTimezone();
-  const { data } = trpc.yearInReview.getEligibleYears.useQuery();
+  const year = getSeasonalReviewYear({ now: new Date(), timezone });
+  // Out of season there is nothing to show, so skip the query entirely.
+  const { data } = trpc.yearInReview.getEligibleYears.useQuery(year === null ? skipToken : undefined);
 
   // A pending or failed query just hides the banner: it is a nudge, not core dashboard content.
-  if (!data) return null;
-
-  const year = getBannerReviewYear({ now: new Date(), timezone, eligibleYears: data.years });
-  if (year === null) return null;
+  if (year === null || !data || !data.years.includes(year)) return null;
 
   return (
     <Alert className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
