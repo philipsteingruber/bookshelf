@@ -11,8 +11,11 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   status: "READ",
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
-  title: "A Wizard of Earthsea",
+  title: "A Book",
+  author: "Le Guin",
   authors: [{ id: "author-1", name: "Le Guin" }],
+  coverUrl: null,
+  rating: null,
   ...overrides,
 });
 

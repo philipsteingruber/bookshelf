@@ -10,6 +10,9 @@ const reviewBookSelect = {
   pageCount: true,
   finishedAt: true,
   title: true,
+  author: true,
+  coverUrl: true,
+  rating: true,
   // Top Author counts through BookAuthor (not the `author` display string), in credited order
   authors: { orderBy: { order: "asc" }, select: { author: { select: { id: true, name: true } } } },
 } as const;

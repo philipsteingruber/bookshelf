@@ -2,12 +2,15 @@ import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
 
 import { type BookLengthStat, buildBookLengthStat } from "./book-length";
+import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
+import { buildHighestRatedStat } from "./highest-rated";
 import { buildTopAuthorsStat, type ReviewAuthor, type TopAuthorsStat } from "./top-authors";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "title"> & {
-  /** Credited authors from `BookAuthor`, in credited order. */
-  authors: ReviewAuthor[];
-};
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt"> &
+  RatedBookFields & {
+    /** Credited authors from `BookAuthor`, in credited order. */
+    authors: ReviewAuthor[];
+  };
 
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
@@ -47,6 +50,8 @@ export interface YearInReviewStats {
   bookLength?: BookLengthStat;
   /** Absent when no author has more than one Finished Book. */
   topAuthors?: TopAuthorsStat;
+  /** Absent when no Finished Book is rated. */
+  highestRated?: HighestRatedStat;
 }
 
 export interface YearInReview {
@@ -94,6 +99,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
+        highestRated: buildHighestRatedStat(finishedBooks),
       },
     },
   };
