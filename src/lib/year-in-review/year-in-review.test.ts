@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { createFakeReadingProgressWithBook } from "@/lib/test-utils";
+
 import type { YearInReviewBook, YearInReviewInput } from "./year-in-review";
 import { buildYearInReview, listEligibleYears, MINIMUM_FINISHED_BOOKS, parseReviewYear } from "./year-in-review";
 
@@ -28,6 +30,8 @@ const makeInput = (overrides: Partial<YearInReviewInput> = {}): YearInReviewInpu
   books: [],
   goal: null,
   settings: { timezone: "UTC", readingThreshold: READING_THRESHOLD },
+  progress: [],
+  minimumPagesForStreak: 0,
   ...overrides,
 });
 
@@ -133,6 +137,31 @@ describe("buildYearInReview", () => {
     );
 
     expect(result).toMatchObject({ review: { isInProgress: false } });
+  });
+
+  it("reports the year's longest reading streak", () => {
+    const book = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
+    const progress = ["2025-03-01T12:00:00Z", "2025-03-02T12:00:00Z"].map((createdAt, index) =>
+      createFakeReadingProgressWithBook({
+        bookId: book.id,
+        book,
+        createdAt: new Date(createdAt),
+        progress: (index + 1) * 10,
+      }),
+    );
+
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM), progress }));
+
+    expect(result).toMatchObject({
+      review: { stats: { longestStreak: { days: 2, start: "2025-03-01", end: "2025-03-02" } } },
+    });
+  });
+
+  it("leaves the longest streak out when the year has no qualifying reading day", () => {
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM), progress: [] }));
+
+    if (!result.eligible) throw new Error("expected an eligible year");
+    expect(result.review.stats).not.toHaveProperty("longestStreak");
   });
 });
 

@@ -1,9 +1,11 @@
 import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
+import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 import { type AbandonedStat, buildAbandonedStat } from "./abandoned";
 import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
 import { buildHighestRatedStat } from "./highest-rated";
+import { buildLongestStreakStat, type LongestStreakStat } from "./longest-streak";
 
 export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> & RatedBookFields;
 
@@ -22,6 +24,13 @@ export interface YearInReviewInput {
   /** The year's reading goal, or null when the year has no goal row. */
   goal: number | null;
   settings: YearInReviewSettings;
+  /**
+   * All of the reader's logged progress, not only the year's: earlier entries are the baseline for
+   * the pages read on each day of the year.
+   */
+  progress: ReadingProgressWithBook[];
+  /** The reader's minimum-pages-for-streak setting: a day with fewer pages read doesn't extend a streak. */
+  minimumPagesForStreak: number;
 }
 
 export interface GoalResult {
@@ -43,6 +52,8 @@ export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
   /** Absent when no Finished Book is rated. */
   highestRated?: HighestRatedStat;
+  /** Absent when the year has no qualifying reading day. */
+  longestStreak?: LongestStreakStat;
   /** Always present: zero is celebrated rather than skipped. */
   abandoned: AbandonedStat;
 }
@@ -81,6 +92,8 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
   const finishedBooks = getFinishedBooksInYear(input);
   if (finishedBooks.length < MINIMUM_FINISHED_BOOKS) return { eligible: false };
 
+  const longestStreak = buildLongestStreakStat(input);
+
   return {
     eligible: true,
     review: {
@@ -89,6 +102,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
         highestRated: buildHighestRatedStat(finishedBooks),
+        ...(longestStreak && { longestStreak }),
         abandoned: buildAbandonedStat(input.books, input.year, input.settings.timezone),
       },
     },

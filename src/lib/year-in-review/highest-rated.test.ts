@@ -30,6 +30,8 @@ const buildHighestRated = (books: YearInReviewBook[]): HighestRatedStat | undefi
     books: [...makeUnratedFiller(), ...books],
     goal: null,
     settings: { timezone: "UTC", readingThreshold: READING_THRESHOLD },
+    progress: [],
+    minimumPagesForStreak: 0,
   };
   const result = buildYearInReview(input);
   if (!result.eligible) throw new Error("Expected an eligible year");
