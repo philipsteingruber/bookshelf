@@ -7,3 +7,12 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Bookshelf agent docs
+
+- Writing or changing code: `docs/agents/conventions.md` (style, TDD, test structure, commits).
+- Starting in a fresh clone or worktree, or about to touch the database or run a script: `docs/agents/worktrees.md`.
+- Dropping a column or table: `docs/agents/schema-changes.md`.
+- Changing the Calibre/CWA sync (`scripts/sync-calibre.ts`, `scripts/lib/calibre-*`): `docs/agents/calibre-sync.md`.
+- Filing or reading issues: `docs/agents/issue-tracker.md`; triage labels: `docs/agents/triage-labels.md`.
+- Naming domain concepts or exploring an area: `docs/agents/domain.md` (`GLOSSARY.md`, `docs/adr/`).
