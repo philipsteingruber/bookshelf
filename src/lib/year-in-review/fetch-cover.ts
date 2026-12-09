@@ -2,10 +2,9 @@ import "server-only";
 
 import type { Logger } from "pino";
 
-import { detectCoverImageType } from "./cover-image";
+import { detectCoverImageType, isWithinCoverSizeLimit, resolveCoverUrl } from "./cover-image";
 
 const COVER_FETCH_TIMEOUT_MS = 5000;
-const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
 /**
  * Downloads a cover on the server and inlines it as a data URI, so the Summary Card renderer never fetches a
@@ -21,8 +20,8 @@ export const fetchCoverDataUri = async (
   if (!coverUrl) return null;
 
   try {
-    const url = new URL(coverUrl, baseUrl);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const url = resolveCoverUrl(coverUrl, baseUrl);
+    if (!url) return null;
 
     const response = await fetch(url, { signal: AbortSignal.timeout(COVER_FETCH_TIMEOUT_MS) });
     if (!response.ok) {
@@ -31,10 +30,10 @@ export const fetchCoverDataUri = async (
     }
 
     const declaredLength = Number(response.headers.get("content-length") ?? 0);
-    if (declaredLength > MAX_COVER_BYTES) return null;
+    if (!isWithinCoverSizeLimit(declaredLength)) return null;
 
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAX_COVER_BYTES) return null;
+    if (!isWithinCoverSizeLimit(bytes.byteLength)) return null;
 
     const type = detectCoverImageType(bytes);
     if (!type) {
