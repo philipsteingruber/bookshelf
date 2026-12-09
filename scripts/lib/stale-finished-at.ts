@@ -1,4 +1,5 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
+import { statusHasFinishedAt } from "@/lib/book/status-transition";
 
 export interface FinishedAtCandidate {
   id: number;
@@ -10,7 +11,7 @@ export interface FinishedAtCandidate {
 
 /** finishedAt only belongs on READ books; any other book that has one is stale. */
 export function selectStaleFinishedAt<T extends FinishedAtCandidate>(books: T[]): T[] {
-  return books.filter((book) => book.status !== "READ" && book.finishedAt !== null);
+  return books.filter((book) => !statusHasFinishedAt(book.status) && book.finishedAt !== null);
 }
 
 export interface CleanupStaleFinishedAtOptions {

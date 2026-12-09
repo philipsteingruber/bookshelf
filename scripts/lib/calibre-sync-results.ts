@@ -1,4 +1,5 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
+import { statusHasAbandonedAt, statusHasFinishedAt } from "@/lib/book/status-transition";
 
 import { buildCompositeKey } from "./normalizer";
 import { deriveStatus, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
@@ -69,7 +70,7 @@ export interface SyncResults {
 
 // Calibre's DNF flag has no date, so a book that becomes DNF is dated to the sync run (ADR 0001).
 function abandonedAtForStatus(status: ReadStatus | null, syncRunTime: Date): Date | null {
-  return status === "DNF" ? syncRunTime : null;
+  return status !== null && statusHasAbandonedAt(status) ? syncRunTime : null;
 }
 
 // A book the sync creates as DNF is dated to the sync run, like an update to DNF.
@@ -145,7 +146,7 @@ export function computeResults(
         : null;
 
     const newFinishedAt =
-      bookshelfBook.finishedAt === null && effectiveStatus === "READ"
+      bookshelfBook.finishedAt === null && statusHasFinishedAt(effectiveStatus)
         ? new Date()
         : null;
 
