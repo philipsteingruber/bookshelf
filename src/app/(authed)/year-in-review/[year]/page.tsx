@@ -3,9 +3,12 @@
 import { use } from "react";
 
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
+import { skipToken } from "@tanstack/react-query";
+import { CircleAlertIcon } from "lucide-react";
 
 import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import Story from "@/components/year-in-review/story";
 import YearPicker from "@/components/year-in-review/year-picker";
 import { parseReviewYear } from "@/lib/year-in-review/year-in-review";
@@ -16,8 +19,7 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
   const year = parseReviewYear(yearParam);
   const { isSignedIn, isLoaded } = useAuth();
 
-  const reviewQuery = trpc.yearInReview.getReview.useQuery(year ?? 0, {
-    enabled: year != null,
+  const reviewQuery = trpc.yearInReview.getReview.useQuery(year ?? skipToken, {
     retry: (failureCount, error) => error.data?.code !== "NOT_FOUND" && failureCount < 3,
   });
   const yearsQuery = trpc.yearInReview.getEligibleYears.useQuery();
@@ -54,9 +56,10 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
           {review.isInProgress && <span className="text-muted-foreground font-medium"> so far</span>}
         </h1>
         {yearsQuery.isError && (
-          <p role="alert" className="text-destructive text-sm">
-            Couldn&apos;t load other years.
-          </p>
+          <Alert variant="destructive" className="w-auto">
+            <CircleAlertIcon />
+            <AlertTitle>Couldn&apos;t load other years.</AlertTitle>
+          </Alert>
         )}
         {yearsQuery.data && (
           <YearPicker year={review.year} years={yearsQuery.data.years} currentYear={yearsQuery.data.currentYear} />

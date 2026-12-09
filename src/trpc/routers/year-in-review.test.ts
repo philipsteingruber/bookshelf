@@ -26,13 +26,40 @@ describe("yearInReviewRouter", () => {
   });
 
   describe("getReview", () => {
-    it("returns the review of an eligible year", async () => {
+    it("returns the review of the requested year", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
 
       const review = await caller.getReview(2025);
 
-      expect(review).toMatchObject({ year: 2025, isInProgress: false, stats: { booksFinished: { count: 6 } } });
+      expect(review.year).toBe(2025);
+    });
+
+    it("reports the year's Finished Book count", async () => {
+      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+
+      const review = await caller.getReview(2025);
+
+      expect(review.stats.booksFinished.count).toBe(6);
+    });
+
+    it("marks a past year's review as complete", async () => {
+      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+
+      const review = await caller.getReview(2025);
+
+      expect(review.isInProgress).toBe(false);
+    });
+
+    it("marks the current year's review as in progress", async () => {
+      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2026, 6));
+
+      const review = await caller.getReview(2026);
+
+      expect(review.isInProgress).toBe(true);
     });
 
     it("includes the goal result when the year has a goal", async () => {

@@ -1,7 +1,10 @@
 import type { Book } from "@/generated/prisma/client";
-import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-utils";
+import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
 
 export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
+
+/** The fields that decide whether, and in which year, a book is a Finished Book. */
+export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
 
 export interface YearInReviewSettings {
   timezone: string;
@@ -45,18 +48,19 @@ export interface YearInReview {
 
 export type YearInReviewResult = { eligible: false } | { eligible: true; review: YearInReview };
 
-const MINIMUM_FINISHED_BOOKS = 5;
+/** The fewest Finished Books a year needs to have a Year in Review. */
+export const MINIMUM_FINISHED_BOOKS = 5;
 
-type FinishedBook = YearInReviewBook & { finishedAt: Date; pageCount: number };
+type FinishedReviewBook = FinishedBook<YearInReviewBook>;
 
 /** The year a book counts as a Finished Book in, or null when it is not one. */
-const getFinishedYear = (book: YearInReviewBook, settings: YearInReviewSettings): number | null =>
+const getFinishedYear = (book: EligibilityBook, settings: YearInReviewSettings): number | null =>
   isFinishedBook(book, settings.readingThreshold) ? getYearInTimezone(book.finishedAt, settings.timezone) : null;
 
-const getFinishedBooksInYear = ({ books, year, settings }: YearInReviewInput): FinishedBook[] =>
-  books.filter((book): book is FinishedBook => getFinishedYear(book, settings) === year);
+const getFinishedBooksInYear = ({ books, year, settings }: YearInReviewInput): FinishedReviewBook[] =>
+  books.filter((book): book is FinishedReviewBook => getFinishedYear(book, settings) === year);
 
-const buildBooksFinishedStat = (finishedBooks: FinishedBook[], goal: number | null): BooksFinishedStat => {
+const buildBooksFinishedStat = (finishedBooks: FinishedReviewBook[], goal: number | null): BooksFinishedStat => {
   const count = finishedBooks.length;
   return goal == null ? { count } : { count, goal: { target: goal, met: count >= goal } };
 };
@@ -82,7 +86,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
 };
 
 /** Years that have a Year in Review, most recent first. */
-export const listEligibleYears = (books: YearInReviewBook[], settings: YearInReviewSettings): number[] => {
+export const listEligibleYears = (books: EligibilityBook[], settings: YearInReviewSettings): number[] => {
   const countsByYear = new Map<number, number>();
 
   books.forEach((book) => {

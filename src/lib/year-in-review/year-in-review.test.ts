@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import type { YearInReviewBook, YearInReviewInput } from "./year-in-review";
-import { buildYearInReview, listEligibleYears, parseReviewYear } from "./year-in-review";
+import { buildYearInReview, listEligibleYears, MINIMUM_FINISHED_BOOKS, parseReviewYear } from "./year-in-review";
 
 const READING_THRESHOLD = 200;
+const MINIMUM = MINIMUM_FINISHED_BOOKS;
 
 const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook => ({
   id: 1,
@@ -26,99 +27,105 @@ const makeInput = (overrides: Partial<YearInReviewInput> = {}): YearInReviewInpu
 });
 
 describe("buildYearInReview", () => {
-  it("reports a year with fewer than five Finished Books as ineligible", () => {
-    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(4) }));
+  it("reports a year below the minimum Finished Book count as ineligible", () => {
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM - 1) }));
 
     expect(result.eligible).toBe(false);
   });
 
   it("reports the Finished Book count of an eligible year", () => {
-    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(6) }));
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM + 1) }));
 
-    expect(result).toMatchObject({ eligible: true, review: { stats: { booksFinished: { count: 6 } } } });
+    expect(result).toMatchObject({ eligible: true, review: { stats: { booksFinished: { count: MINIMUM + 1 } } } });
   });
 
   it("does not count a book finished in a different year", () => {
-    const books = [...makeFinishedBooks(5), makeBook({ id: 99, finishedAt: new Date("2024-06-15T12:00:00Z") })];
+    const books = [...makeFinishedBooks(MINIMUM), makeBook({ id: 99, finishedAt: new Date("2024-06-15T12:00:00Z") })];
 
     const result = buildYearInReview(makeInput({ books }));
 
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: 5 } } } });
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM } } } });
   });
 
   it("does not count a book with a finish date whose status is not READ", () => {
-    const books = [...makeFinishedBooks(5), makeBook({ id: 99, status: "DNF" })];
+    const books = [...makeFinishedBooks(MINIMUM), makeBook({ id: 99, status: "DNF" })];
 
     const result = buildYearInReview(makeInput({ books }));
 
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: 5 } } } });
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM } } } });
   });
 
   it("does not count a book below the Reading Threshold", () => {
-    const books = [...makeFinishedBooks(5), makeBook({ id: 99, pageCount: READING_THRESHOLD - 1 })];
+    const books = [...makeFinishedBooks(MINIMUM), makeBook({ id: 99, pageCount: READING_THRESHOLD - 1 })];
 
     const result = buildYearInReview(makeInput({ books }));
 
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: 5 } } } });
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM } } } });
   });
 
   it("counts a book exactly at the Reading Threshold", () => {
-    const books = [...makeFinishedBooks(5), makeBook({ id: 99, pageCount: READING_THRESHOLD })];
+    const books = [...makeFinishedBooks(MINIMUM), makeBook({ id: 99, pageCount: READING_THRESHOLD })];
 
     const result = buildYearInReview(makeInput({ books }));
 
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: 6 } } } });
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM + 1 } } } });
   });
 
   it("assigns a book finished on New Year's Eve in the reader's timezone to the earlier year", () => {
     // 02:00 UTC on New Year's Day 2026 is still New Year's Eve 2025 in New York
-    const books = makeFinishedBooks(5, { finishedAt: new Date("2026-01-01T02:00:00Z") });
+    const books = makeFinishedBooks(MINIMUM, { finishedAt: new Date("2026-01-01T02:00:00Z") });
 
     const result = buildYearInReview(
       makeInput({ books, settings: { timezone: "America/New_York", readingThreshold: READING_THRESHOLD } }),
     );
 
-    expect(result).toMatchObject({ eligible: true, review: { stats: { booksFinished: { count: 5 } } } });
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM } } } });
   });
 
   it("does not count a book finished on the previous New Year's Eve in the reader's timezone", () => {
     // 03:00 UTC on New Year's Day 2025 is still New Year's Eve 2024 in New York
-    const books = [...makeFinishedBooks(5), makeBook({ id: 99, finishedAt: new Date("2025-01-01T03:00:00Z") })];
+    const books = [...makeFinishedBooks(MINIMUM), makeBook({ id: 99, finishedAt: new Date("2025-01-01T03:00:00Z") })];
 
     const result = buildYearInReview(
       makeInput({ books, settings: { timezone: "America/New_York", readingThreshold: READING_THRESHOLD } }),
     );
 
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: 5 } } } });
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM } } } });
   });
 
   it("reports the goal as met when the Finished Book count reaches it", () => {
-    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(6), goal: 6 }));
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM), goal: MINIMUM }));
 
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { goal: { target: 6, met: true } } } } });
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { goal: { target: MINIMUM, met: true } } } } });
   });
 
   it("reports the goal as missed when the Finished Book count falls short of it", () => {
-    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(6), goal: 7 }));
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM), goal: MINIMUM + 1 }));
 
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { goal: { target: 7, met: false } } } } });
+    expect(result).toMatchObject({
+      review: { stats: { booksFinished: { goal: { target: MINIMUM + 1, met: false } } } },
+    });
   });
 
   it("leaves the goal result out when the year has no goal", () => {
-    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(6), goal: null }));
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM), goal: null }));
 
     if (!result.eligible) throw new Error("expected an eligible year");
     expect(result.review.stats.booksFinished).not.toHaveProperty("goal");
   });
 
   it("marks the current year in the reader's timezone as in progress", () => {
-    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5), now: new Date("2025-09-01T12:00:00Z") }));
+    const result = buildYearInReview(
+      makeInput({ books: makeFinishedBooks(MINIMUM), now: new Date("2025-09-01T12:00:00Z") }),
+    );
 
     expect(result).toMatchObject({ review: { isInProgress: true } });
   });
 
   it("marks a past year as complete", () => {
-    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5), now: new Date("2026-01-02T12:00:00Z") }));
+    const result = buildYearInReview(
+      makeInput({ books: makeFinishedBooks(MINIMUM), now: new Date("2026-01-02T12:00:00Z") }),
+    );
 
     expect(result).toMatchObject({ review: { isInProgress: false } });
   });
@@ -127,10 +134,10 @@ describe("buildYearInReview", () => {
 describe("listEligibleYears", () => {
   const settings = { timezone: "UTC", readingThreshold: READING_THRESHOLD };
 
-  it("lists only the years with at least five Finished Books", () => {
+  it("lists only the years that reach the minimum Finished Book count", () => {
     const books = [
-      ...makeFinishedBooks(4, { finishedAt: new Date("2024-06-15T12:00:00Z") }),
-      ...makeFinishedBooks(5, { finishedAt: new Date("2025-06-15T12:00:00Z") }),
+      ...makeFinishedBooks(MINIMUM - 1, { finishedAt: new Date("2024-06-15T12:00:00Z") }),
+      ...makeFinishedBooks(MINIMUM, { finishedAt: new Date("2025-06-15T12:00:00Z") }),
     ];
 
     expect(listEligibleYears(books, settings)).toEqual([2025]);
@@ -138,15 +145,15 @@ describe("listEligibleYears", () => {
 
   it("orders the years most recent first", () => {
     const books = [
-      ...makeFinishedBooks(5, { finishedAt: new Date("2023-06-15T12:00:00Z") }),
-      ...makeFinishedBooks(5, { finishedAt: new Date("2025-06-15T12:00:00Z") }),
+      ...makeFinishedBooks(MINIMUM, { finishedAt: new Date("2023-06-15T12:00:00Z") }),
+      ...makeFinishedBooks(MINIMUM, { finishedAt: new Date("2025-06-15T12:00:00Z") }),
     ];
 
     expect(listEligibleYears(books, settings)).toEqual([2025, 2023]);
   });
 
   it("ignores books that are not Finished Books when counting a year", () => {
-    const books = [...makeFinishedBooks(4), makeBook({ id: 99, status: "DNF" })];
+    const books = [...makeFinishedBooks(MINIMUM - 1), makeBook({ id: 99, status: "DNF" })];
 
     expect(listEligibleYears(books, settings)).toEqual([]);
   });

@@ -18,7 +18,7 @@ const Story = ({ review }: StoryProps): React.ReactElement => {
   return (
     <Carousel
       opts={{ loop: false }}
-      className="w-full focus-visible:outline-none"
+      className="focus-visible:ring-ring/50 w-full rounded-xl outline-none focus-visible:ring-[3px]"
       aria-label={`Year in Review ${review.year}`}
       tabIndex={0}
     >
