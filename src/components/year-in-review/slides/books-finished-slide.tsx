@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { withInProgressSuffix } from "@/lib/year-in-review/in-progress-label";
 import type { BooksFinishedStat } from "@/lib/year-in-review/year-in-review";
 
 import SlideFrame from "../slide-frame";
@@ -12,7 +13,7 @@ const BooksFinishedSlide = ({ stat, isInProgress }: BooksFinishedSlideProps): Re
   const { count, goal } = stat;
 
   return (
-    <SlideFrame eyebrow={isInProgress ? "Books finished so far" : "Books finished"}>
+    <SlideFrame eyebrow={withInProgressSuffix("Books finished", isInProgress)}>
       <span className="text-7xl font-bold tabular-nums sm:text-9xl">{count}</span>
       <span className="text-muted-foreground text-lg">{count === 1 ? "book" : "books"}</span>
       {goal && (

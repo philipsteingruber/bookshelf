@@ -1,3 +1,4 @@
+import { withInProgressSuffix } from "@/lib/year-in-review/in-progress-label";
 import type { AbandonedStat } from "@/lib/year-in-review/year-in-review";
 
 import SlideFrame from "../slide-frame";
@@ -10,7 +11,7 @@ interface AbandonedSlideProps {
 /** Always shown: a year with no Abandoned Books is celebrated rather than skipped. */
 const AbandonedSlide = ({ stat, isInProgress }: AbandonedSlideProps): React.ReactElement => {
   const { count } = stat;
-  const eyebrow = isInProgress ? "Books abandoned so far" : "Books abandoned";
+  const eyebrow = withInProgressSuffix("Books abandoned", isInProgress);
 
   if (count === 0) {
     return (

@@ -1,3 +1,4 @@
+import { withInProgressSuffix } from "./in-progress-label";
 import type { BooksFinishedStat, LongestStreakStat, TopAuthorsStat, YearInReview } from "./year-in-review";
 
 export interface SummaryCardCover {
@@ -46,7 +47,7 @@ const formatStreak = ({ days }: LongestStreakStat): string => `${formatNumber(da
 export const buildSummaryCard = ({ year, isInProgress, stats }: YearInReview): SummaryCardContent => {
   const goalResult = formatGoalResult(stats.booksFinished, isInProgress);
   return {
-    yearLabel: isInProgress ? `${year} so far` : `${year}`,
+    yearLabel: withInProgressSuffix(`${year}`, isInProgress),
     booksFinished: formatNumber(stats.booksFinished.count),
     ...(goalResult && { goalResult }),
     pagesRead: formatNumber(stats.pagesRead.total),

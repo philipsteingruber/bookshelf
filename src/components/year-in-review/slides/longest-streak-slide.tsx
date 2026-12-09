@@ -1,5 +1,6 @@
 import { format, parseISO } from "date-fns";
 
+import { withInProgressSuffix } from "@/lib/year-in-review/in-progress-label";
 import type { LongestStreakStat } from "@/lib/year-in-review/year-in-review";
 
 import SlideFrame from "../slide-frame";
@@ -16,7 +17,7 @@ const LongestStreakSlide = ({ stat, isInProgress }: LongestStreakSlideProps): Re
   const { days, start, end } = stat;
 
   return (
-    <SlideFrame eyebrow={isInProgress ? "Longest streak so far" : "Longest streak"}>
+    <SlideFrame eyebrow={withInProgressSuffix("Longest streak", isInProgress)}>
       <span className="text-7xl font-bold tabular-nums sm:text-9xl">{days}</span>
       <span className="text-muted-foreground text-lg">{days === 1 ? "day" : "days"} in a row</span>
       <p className="text-muted-foreground text-sm">

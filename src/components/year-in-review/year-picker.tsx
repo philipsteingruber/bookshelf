@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { IN_PROGRESS_SUFFIX } from "@/lib/year-in-review/in-progress-label";
 
 interface YearPickerProps {
   year: number;
@@ -11,7 +12,7 @@ interface YearPickerProps {
 }
 
 const formatReviewYear = (year: number, currentYear: number): string =>
-  year === currentYear ? `${year} (so far)` : String(year);
+  year === currentYear ? `${year} (${IN_PROGRESS_SUFFIX})` : String(year);
 
 const YearPicker = ({ year, years, currentYear }: YearPickerProps): React.ReactElement => {
   const router = useRouter();

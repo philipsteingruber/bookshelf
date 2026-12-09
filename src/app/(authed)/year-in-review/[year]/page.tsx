@@ -9,6 +9,7 @@ import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
 import Story from "@/components/year-in-review/story";
 import YearPicker from "@/components/year-in-review/year-picker";
+import { IN_PROGRESS_SUFFIX } from "@/lib/year-in-review/in-progress-label";
 import { MINIMUM_FINISHED_BOOKS, parseReviewYear } from "@/lib/year-in-review/year-in-review";
 import { trpc } from "@/trpc/client";
 
@@ -51,7 +52,7 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
       <div className="flex w-full max-w-2xl flex-col items-center justify-between gap-3 sm:flex-row">
         <h1 className="text-2xl font-bold">
           Year in Review {review.year}
-          {review.isInProgress && <span className="text-muted-foreground font-medium"> so far</span>}
+          {review.isInProgress && <span className="text-muted-foreground font-medium"> {IN_PROGRESS_SUFFIX}</span>}
         </h1>
         {yearsQuery.isError && (
           <p role="alert" className="text-destructive text-sm">
