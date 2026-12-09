@@ -18,6 +18,10 @@ import type {
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
 
+/** Calendar month, 1 (January) to 12 (December), in the given timezone. */
+export const getMonthInTimezone = (date: Date, timezone: string): number =>
+  parseInt(formatInTimeZone(date, timezone, "M"), 10);
+
 type FinishableBook = Pick<Book, "status" | "finishedAt" | "pageCount">;
 
 /**

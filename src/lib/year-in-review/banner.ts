@@ -1,6 +1,4 @@
-import { formatInTimeZone } from "date-fns-tz";
-
-import { getYearInTimezone } from "@/lib/reading/reading-stats-utils";
+import { getMonthInTimezone, getYearInTimezone } from "@/lib/reading/reading-stats-utils";
 
 export interface BannerReviewYearInput {
   now: Date;
@@ -13,7 +11,7 @@ const JANUARY = 1;
 
 const getSeasonalReviewYear = (now: Date, timezone: string): number | null => {
   const year = getYearInTimezone(now, timezone);
-  const month = parseInt(formatInTimeZone(now, timezone, "M"), 10);
+  const month = getMonthInTimezone(now, timezone);
   if (month === DECEMBER) return year;
   if (month === JANUARY) return year - 1;
   return null;
