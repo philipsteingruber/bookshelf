@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Image from "next/image";
 
-import { Copy, Download } from "lucide-react";
+import { AlertCircleIcon, Copy, Download } from "lucide-react";
 import { toast } from "sonner";
 
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -58,9 +59,12 @@ const SummaryCardSlide = ({ year }: SummaryCardSlideProps): React.ReactElement =
       <div className="relative aspect-square w-full max-w-sm sm:max-w-md">
         {imageState === "loading" && <Skeleton className="absolute inset-0 rounded-lg" />}
         {imageState === "error" ? (
-          <p role="alert" className="text-destructive flex h-full items-center justify-center text-sm">
-            Couldn&apos;t load the Summary Card.
-          </p>
+          <div className="flex h-full items-center justify-center">
+            <Alert variant="destructive">
+              <AlertCircleIcon />
+              <AlertTitle>Couldn&apos;t load the Summary Card.</AlertTitle>
+            </Alert>
+          </div>
         ) : (
           // unoptimized: the image optimizer fetches without the reader's session, so the card must load directly
           <Image
