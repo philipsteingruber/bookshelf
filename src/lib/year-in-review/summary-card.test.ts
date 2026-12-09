@@ -91,10 +91,16 @@ describe("buildSummaryCard", () => {
     expect(card).not.toHaveProperty("goalResult");
   });
 
-  it("formats Finished Books and Pages Read with thousands separators", () => {
-    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 1200 }, pagesRead: { total: 34567 } }));
+  it("formats the Finished Book count with thousands separators", () => {
+    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 1200 } }));
 
-    expect(card).toMatchObject({ booksFinished: "1,200", pagesRead: "34,567" });
+    expect(card.booksFinished).toBe("1,200");
+  });
+
+  it("formats Pages Read with thousands separators", () => {
+    const card = buildSummaryCard(makeReview({}, { pagesRead: { total: 34567 } }));
+
+    expect(card.pagesRead).toBe("34,567");
   });
 
   it("shows the longest streak in days", () => {

@@ -22,15 +22,22 @@ const makeInput = (
 });
 
 describe("buildLongestStreakStat", () => {
-  it("reports the length and dates of the longest run of consecutive reading days", () => {
-    const progress = [
-      progressAt("2025-03-01T12:00:00Z", 10),
-      progressAt("2025-03-02T12:00:00Z", 20),
-      progressAt("2025-03-03T12:00:00Z", 30),
-      progressAt("2025-03-10T12:00:00Z", 40),
-    ];
+  const threeDayRunThenOneDay = (): ReadingProgressWithBook[] => [
+    progressAt("2025-03-01T12:00:00Z", 10),
+    progressAt("2025-03-02T12:00:00Z", 20),
+    progressAt("2025-03-03T12:00:00Z", 30),
+    progressAt("2025-03-10T12:00:00Z", 40),
+  ];
 
-    expect(buildLongestStreakStat(makeInput(progress))).toEqual({ days: 3, start: "2025-03-01", end: "2025-03-03" });
+  it("reports the length of the longest run of consecutive reading days", () => {
+    expect(buildLongestStreakStat(makeInput(threeDayRunThenOneDay()))?.days).toBe(3);
+  });
+
+  it("reports the first and last dates of the longest run of consecutive reading days", () => {
+    expect(buildLongestStreakStat(makeInput(threeDayRunThenOneDay()))).toMatchObject({
+      start: "2025-03-01",
+      end: "2025-03-03",
+    });
   });
 
   it("counts only the days inside the year of a streak that spans New Year", () => {
