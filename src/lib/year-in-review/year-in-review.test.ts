@@ -21,6 +21,7 @@ const makeInput = (overrides: Partial<YearInReviewInput> = {}): YearInReviewInpu
   year: 2025,
   now: new Date("2026-03-01T12:00:00Z"),
   books: [],
+  progress: [],
   goal: null,
   settings: { timezone: "UTC", readingThreshold: READING_THRESHOLD },
   ...overrides,
@@ -128,6 +129,24 @@ describe("buildYearInReview", () => {
     );
 
     expect(result).toMatchObject({ review: { isInProgress: false } });
+  });
+
+  it("counts Pages Read from books below the Reading Threshold", () => {
+    const books = [
+      ...makeFinishedBooks(MINIMUM),
+      makeBook({ id: 99, status: "READING", pageCount: 100, finishedAt: null }),
+    ];
+    const progress = [{ bookId: 99, progress: 50, createdAt: new Date("2025-04-01T12:00:00Z") }];
+
+    const result = buildYearInReview(makeInput({ books, progress }));
+
+    expect(result).toMatchObject({ review: { stats: { pagesRead: { total: 1550 } } } });
+  });
+
+  it("reports the busiest month by Pages Read", () => {
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM) }));
+
+    expect(result).toMatchObject({ review: { stats: { busiestMonth: { month: 6 } } } });
   });
 });
 

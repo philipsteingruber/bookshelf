@@ -24,13 +24,15 @@ export const loadYearInReviewInput = async (
   db: TransactionClient,
   { userId, year, settings, now = new Date() }: LoadYearInReviewInputOptions,
 ): Promise<YearInReviewInput> => {
-  const [books, readingGoal] = await Promise.all([
+  const [books, progress, readingGoal] = await Promise.all([
     // All of the user's books, not only READ ones: later stats (Pages Read, Abandoned Books) need the rest.
     db.book.findMany({ where: { userId }, select: reviewBookSelect }),
+    // Every year's progress, not only this one's: a book read across two years needs its earlier entries.
+    db.readingProgress.findMany({ where: { userId }, select: { bookId: true, progress: true, createdAt: true } }),
     db.readingGoal.findUnique({ where: { userId_year: { userId, year } } }),
   ]);
 
-  return { year, now, books, goal: readingGoal?.goal ?? null, settings };
+  return { year, now, books, progress, goal: readingGoal?.goal ?? null, settings };
 };
 
 /** Loads the user's books and lists the years that have a Year in Review, most recent first. */

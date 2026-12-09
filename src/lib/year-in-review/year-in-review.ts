@@ -1,7 +1,12 @@
 import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
 
+import type { BusiestMonthStat, PagesReadProgress, PagesReadStat } from "./pages-read";
+import { buildPagesReadStats } from "./pages-read";
+
 export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
+
+export type YearInReviewProgress = PagesReadProgress;
 
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
@@ -15,6 +20,8 @@ export interface YearInReviewInput {
   year: number;
   now: Date;
   books: YearInReviewBook[];
+  /** All of the user's reading-progress entries, across every year (cross-year books need the earlier ones). */
+  progress: YearInReviewProgress[];
   /** The year's reading goal, or null when the year has no goal row. */
   goal: number | null;
   settings: YearInReviewSettings;
@@ -37,6 +44,9 @@ export interface BooksFinishedStat {
  */
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
+  pagesRead: PagesReadStat;
+  /** Absent when nothing was read in the year. */
+  busiestMonth?: BusiestMonthStat;
 }
 
 export interface YearInReview {
@@ -80,6 +90,12 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
+        ...buildPagesReadStats({
+          year: input.year,
+          timezone: input.settings.timezone,
+          books: input.books,
+          progress: input.progress,
+        }),
       },
     },
   };
