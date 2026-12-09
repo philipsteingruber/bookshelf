@@ -30,6 +30,7 @@ export {
   calculateYearlyStats,
   getQualifyingDays,
   getYearInTimezone,
+  isFinishedBook,
   transformProgressHistory,
 } from "./reading-stats-utils";
 export { calculateStreakUpdate, isToday, isYesterday, validateCurrentStreak } from "./streak-utils";
