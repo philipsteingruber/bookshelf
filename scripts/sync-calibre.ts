@@ -14,6 +14,7 @@ import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
 import {
+  abandonedAtForNewBook,
   computeResults,
   type BookUpdate,
   type MetadataUpdate,
@@ -229,6 +230,7 @@ async function applyCreates(
   toCreate: CalibreBookSync[],
   userId: string,
   pageCountMap: Map<number, number>,
+  syncRunTime: Date,
 ): Promise<{ errors: string[]; progressLogged: number }> {
   const errors: string[] = [];
   let progressLogged = 0;
@@ -257,6 +259,7 @@ async function applyCreates(
             progress: initialProgress,
             startedAt: b.datestarted,
             finishedAt: derived === "READ" ? new Date() : null,
+            abandonedAt: abandonedAtForNewBook(b, syncRunTime),
             rating: b.rating !== null ? b.rating / 2 : null,
             userId,
           },
@@ -295,12 +298,24 @@ async function applyCreates(
 
 async function applyBookUpdates(bookUpdates: BookUpdate[]): Promise<string[]> {
   const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt } of bookUpdates) {
+  for (const {
+    bookshelfBook,
+    newStatus,
+    newStartedAt,
+    newFinishedAt,
+    newAbandonedAt,
+  } of bookUpdates) {
     try {
-      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
+      const data: {
+        status?: ReadStatus;
+        startedAt?: Date;
+        finishedAt?: Date;
+        abandonedAt?: Date;
+      } = {};
       if (newStatus !== null) data.status = newStatus;
       if (newStartedAt !== null) data.startedAt = newStartedAt;
       if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
+      if (newAbandonedAt !== null) data.abandonedAt = newAbandonedAt;
 
       await prisma.book.update({ where: { id: bookshelfBook.id }, data });
     } catch (err) {
@@ -493,7 +508,8 @@ async function main(): Promise<void> {
     });
     console.log(`Loaded ${bookshelfBooks.length} books from bookshelf`);
 
-    const results = computeResults(calibreBooks, bookshelfBooks);
+    const syncRunTime = new Date();
+    const results = computeResults(calibreBooks, bookshelfBooks, syncRunTime);
     const pageCountMap = await computePageCounts(results.toCreate);
     printResults(results, apply, pageCountMap);
 
@@ -502,6 +518,7 @@ async function main(): Promise<void> {
         results.toCreate,
         user.id,
         pageCountMap,
+        syncRunTime,
       );
       const updateErrors = await applyBookUpdates(results.bookUpdates);
       const metadataErrors = await applyMetadataUpdates(results.metadataUpdates);
