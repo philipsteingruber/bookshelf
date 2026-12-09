@@ -207,6 +207,24 @@ describe("buildYearInReview", () => {
     expect(result).toMatchObject({ review: { stats: { topAuthors: { authors: ["Le Guin"] } } } });
   });
 
+  it("leaves the highest-rated stat out when no Finished Book is rated", () => {
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM) }));
+
+    if (!result.eligible) throw new Error("expected an eligible year");
+    expect(result.review.stats).not.toHaveProperty("highestRated");
+  });
+
+  it("leaves a rated book below the Reading Threshold out of the highest-rated stat", () => {
+    const books = [
+      ...makeFinishedBooks(MINIMUM, { rating: 4 }),
+      makeBook({ id: 99, rating: 5, pageCount: READING_THRESHOLD - 1 }),
+    ];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { highestRated: { rating: 4 } } } });
+  });
+
   it("reports the year's longest reading streak", () => {
     const book = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
     const progress = ["2025-03-01T12:00:00Z", "2025-03-02T12:00:00Z"].map((createdAt, index) =>

@@ -18,7 +18,7 @@ export interface SummaryCardContent {
   pagesRead: string;
   /** Absent when the year has no qualifying reading day. */
   longestStreak?: string;
-  /** The top five rated Finished Books, best first; empty when no Finished Book is rated. */
+  /** The top-rated Finished Books as the highest-rated stat caps them, best first; empty when none is rated. */
   covers: SummaryCardCover[];
 }
 
@@ -52,7 +52,7 @@ export const buildSummaryCard = ({ year, isInProgress, stats }: YearInReview): S
     booksFinished: formatNumber(stats.booksFinished.count),
     pagesRead: formatNumber(stats.pagesRead.total),
     ...(streakDays != null && { longestStreak: `${formatNumber(streakDays)} ${streakDays === 1 ? "day" : "days"}` }),
-    // Already capped at five and ordered by rating, then most recently finished, by the highest-rated stat
-    covers: (stats.highestRated?.topFive ?? []).map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
+    // Already capped and ordered by rating, then most recently finished, by the highest-rated stat
+    covers: (stats.highestRated?.topRated ?? []).map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
   };
 };

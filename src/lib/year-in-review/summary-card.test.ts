@@ -119,9 +119,11 @@ describe("buildSummaryCard", () => {
     expect(card).not.toHaveProperty("longestStreak");
   });
 
-  it("shows the top five rated books' covers in the order the review ranks them", () => {
-    const topFive = [ratedBook(1, 5), ratedBook(2, 5), ratedBook(3, 4)];
-    const card = buildSummaryCard(makeReview({}, { highestRated: { rating: 5, books: topFive.slice(0, 2), topFive } }));
+  it("shows the top-rated books' covers in the order the review ranks them", () => {
+    const topRated = [ratedBook(1, 5), ratedBook(2, 5), ratedBook(3, 4)];
+    const card = buildSummaryCard(
+      makeReview({}, { highestRated: { rating: 5, books: topRated.slice(0, 2), topRated } }),
+    );
 
     expect(card.covers.map((cover) => cover.id)).toEqual([1, 2, 3]);
   });

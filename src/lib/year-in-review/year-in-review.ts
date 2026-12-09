@@ -107,6 +107,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
   if (finishedBooks.length < MINIMUM_FINISHED_BOOKS) return { eligible: false };
   const bookLength = buildBookLengthStat(finishedBooks);
   const topAuthors = buildTopAuthorsStat(finishedBooks);
+  const highestRated = buildHighestRatedStat(finishedBooks);
 
   const longestStreak = buildLongestStreakStat(input);
 
@@ -120,7 +121,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
         ...buildPagesReadStats(input),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
-        highestRated: buildHighestRatedStat(finishedBooks),
+        ...(highestRated && { highestRated }),
         ...(longestStreak && { longestStreak }),
         abandoned: buildAbandonedStat(input),
       },
