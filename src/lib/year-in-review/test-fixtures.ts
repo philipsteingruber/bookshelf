@@ -1,46 +1,31 @@
-import type { BookGetPayload, BookSelect } from "@/generated/prisma/models/Book";
+import type { baseBookSelect, StatBookFields } from "./stat-module";
+import { statModules, type YearInReviewBook } from "./stats";
+import type { YearInReviewInput } from "./year-in-review";
 
-import type { abandonedStat } from "./abandoned";
-import type { bookLengthStat } from "./book-length";
-import type { highestRatedStat } from "./highest-rated";
-import type { baseBookSelect } from "./stat-module";
-import type { topAuthorsStat } from "./top-authors";
-import type { YearInReviewBook, YearInReviewInput } from "./year-in-review";
-
-/** Test-only factories for `buildYearInReview`, composed from each stat's default book fields. */
+/** Test-only factories for `buildYearInReview`, composed from each stat module's `testDefaults`. */
 
 export const READING_THRESHOLD = 200;
 
-/** The book fields a stat module selects, beyond `baseBookSelect`. */
-type OwnBookFields<TModule extends { bookSelect: BookSelect }> = BookGetPayload<{ select: TModule["bookSelect"] }>;
-
 /** A Finished Book of 2025, at or above `READING_THRESHOLD`. */
-const finishedBookDefaults: BookGetPayload<{ select: typeof baseBookSelect }> = {
+const finishedBookDefaults: StatBookFields<typeof baseBookSelect> = {
   id: 1,
   status: "READ",
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
 };
 
-const creditedAuthorDefaults = [{ author: { id: "author-1", name: "Le Guin" } }];
-
-// One entry per stat that selects book fields. A new stat adds its own; tsc flags makeReviewBook when one is missing.
-const bookLengthDefaults: OwnBookFields<typeof bookLengthStat> = { title: "A Book", authors: creditedAuthorDefaults };
-const topAuthorsDefaults: OwnBookFields<typeof topAuthorsStat> = { authors: creditedAuthorDefaults };
-const highestRatedDefaults: OwnBookFields<typeof highestRatedStat> = {
-  title: "A Book",
-  author: "Le Guin",
-  coverUrl: null,
-  rating: null,
-};
-const abandonedDefaults: OwnBookFields<typeof abandonedStat> = { dnfAt: null };
+/**
+ * Every module's `testDefaults`, merged. Each is checked against its own `bookSelect` by `defineStat`, so
+ * together with `finishedBookDefaults` they cover `YearInReviewBook`; TS can't follow the reduce, hence the cast.
+ */
+const statBookDefaults = statModules.reduce<object>(
+  (defaults, { testDefaults }) => ({ ...defaults, ...testDefaults }),
+  {},
+) as Omit<YearInReviewBook, keyof typeof finishedBookDefaults>;
 
 export const makeReviewBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook => ({
   ...finishedBookDefaults,
-  ...bookLengthDefaults,
-  ...topAuthorsDefaults,
-  ...highestRatedDefaults,
-  ...abandonedDefaults,
+  ...statBookDefaults,
   ...overrides,
 });
 

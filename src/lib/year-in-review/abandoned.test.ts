@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AbandonedReviewBook } from "./abandoned";
 import { buildAbandonedStat } from "./abandoned";
 import { makeFinishedBooks, makeReviewBook, makeReviewInput } from "./test-fixtures";
-import type { YearInReviewBook } from "./year-in-review";
+import type { YearInReviewBook } from "./stats";
 import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
 const makeBook = (overrides: Partial<AbandonedReviewBook> = {}): AbandonedReviewBook => ({
@@ -49,7 +49,7 @@ describe("buildAbandonedStat", () => {
   });
 });
 
-describe("abandonedStat", () => {
+describe("buildYearInReview", () => {
   const abandonedBook = (id: number): YearInReviewBook =>
     makeReviewBook({ id, status: "DNF", finishedAt: null, dnfAt: new Date("2025-03-10T12:00:00Z") });
 

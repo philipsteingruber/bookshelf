@@ -40,7 +40,7 @@ describe("buildBookLengthStat", () => {
   });
 });
 
-describe("bookLengthStat", () => {
+describe("buildYearInReview", () => {
   it("leaves a book below the Reading Threshold out of the shortest Finished Book", () => {
     const books = [
       ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS),

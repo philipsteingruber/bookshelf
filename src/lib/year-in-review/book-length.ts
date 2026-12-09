@@ -1,5 +1,6 @@
-import { creditedAuthorsSelect, type ReviewAuthor, toReviewAuthors } from "./credited-authors";
-import { defineStat } from "./stat-module";
+import { creditedAuthorsSelect, creditedAuthorsTestDefaults, type ReviewAuthor } from "./credited-authors";
+import { defineStat, statIfPresent } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
 
 export interface LengthBook {
   id: number;
@@ -38,15 +39,7 @@ export const buildBookLengthStat = (finishedBooks: LengthBook[]): BookLengthStat
 
 export const bookLengthStat = defineStat({
   bookSelect: { title: true, ...creditedAuthorsSelect },
-  build: ({ finishedBooks }): { bookLength?: BookLengthStat } => {
-    const bookLength = buildBookLengthStat(
-      finishedBooks.map(({ id, title, pageCount, authors }) => ({
-        id,
-        title,
-        pageCount,
-        authors: toReviewAuthors(authors),
-      })),
-    );
-    return bookLength ? { bookLength } : {};
-  },
+  testDefaults: { title: "A Book", ...creditedAuthorsTestDefaults },
+  build: ({ finishedBooks }): Pick<YearInReviewStats, "bookLength"> =>
+    statIfPresent("bookLength", buildBookLengthStat(finishedBooks)),
 });

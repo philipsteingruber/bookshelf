@@ -1,5 +1,6 @@
-import { creditedAuthorsSelect, type ReviewAuthor, toReviewAuthors } from "./credited-authors";
-import { defineStat } from "./stat-module";
+import { creditedAuthorsSelect, creditedAuthorsTestDefaults, type ReviewAuthor } from "./credited-authors";
+import { defineStat, statIfPresent } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
 
 /** A Finished Book with its credited authors (from `BookAuthor`, in credited order). */
 export interface AuthoredBook {
@@ -35,8 +36,7 @@ export const buildTopAuthorsStat = (finishedBooks: AuthoredBook[]): TopAuthorsSt
 
 export const topAuthorsStat = defineStat({
   bookSelect: creditedAuthorsSelect,
-  build: ({ finishedBooks }): { topAuthors?: TopAuthorsStat } => {
-    const topAuthors = buildTopAuthorsStat(finishedBooks.map((book) => ({ authors: toReviewAuthors(book.authors) })));
-    return topAuthors ? { topAuthors } : {};
-  },
+  testDefaults: creditedAuthorsTestDefaults,
+  build: ({ finishedBooks }): Pick<YearInReviewStats, "topAuthors"> =>
+    statIfPresent("topAuthors", buildTopAuthorsStat(finishedBooks)),
 });

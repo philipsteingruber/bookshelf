@@ -1,4 +1,5 @@
 import { defineStat } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
 
 export interface GoalResult {
   target: number;
@@ -18,8 +19,7 @@ export const buildBooksFinishedStat = (finishedBookCount: number, goal: number |
     : { count: finishedBookCount, goal: { target: goal, met: finishedBookCount >= goal } };
 
 export const booksFinishedStat = defineStat({
-  bookSelect: {},
-  build: ({ finishedBooks, goal }): { booksFinished: BooksFinishedStat } => ({
+  build: ({ finishedBooks, goal }): Pick<YearInReviewStats, "booksFinished"> => ({
     booksFinished: buildBooksFinishedStat(finishedBooks.length, goal),
   }),
 });

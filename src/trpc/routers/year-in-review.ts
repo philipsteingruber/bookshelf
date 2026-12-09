@@ -4,7 +4,8 @@ import z from "zod";
 import { performanceLogger } from "@/lib/common/logger";
 import { getYearInTimezone } from "@/lib/reading";
 import { loadEligibleYears, loadYearInReviewInput } from "@/lib/year-in-review/load";
-import type { YearInReview, YearInReviewSettings } from "@/lib/year-in-review/year-in-review";
+import type { YearInReviewSettings } from "@/lib/year-in-review/stat-module";
+import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 import { buildYearInReview } from "@/lib/year-in-review/year-in-review";
 
 import { type AuthedContext, authedProcedure, createTRPCRouter } from "../init";

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AuthoredBook } from "./top-authors";
 import { makeReviewBook, makeReviewInput, READING_THRESHOLD } from "./test-fixtures";
 import { buildTopAuthorsStat } from "./top-authors";
-import type { YearInReviewBook } from "./year-in-review";
+import type { YearInReviewBook } from "./stats";
 import { buildYearInReview } from "./year-in-review";
 
 const bookBy = (...names: string[]): AuthoredBook => ({
@@ -49,11 +49,9 @@ describe("buildTopAuthorsStat", () => {
   });
 });
 
-describe("topAuthorsStat", () => {
+describe("buildYearInReview", () => {
   it("does not credit a top author with a book below the Reading Threshold", () => {
-    const by = (id: string, name: string): Pick<YearInReviewBook, "authors"> => ({
-      authors: [{ author: { id, name } }],
-    });
+    const by = (id: string, name: string): Pick<YearInReviewBook, "authors"> => ({ authors: [{ id, name }] });
     const books = [
       makeReviewBook({ id: 1, ...by("author-1", "Le Guin") }),
       makeReviewBook({ id: 2, ...by("author-1", "Le Guin") }),

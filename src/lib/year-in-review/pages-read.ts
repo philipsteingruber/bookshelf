@@ -5,6 +5,7 @@ import { calculatePagesFromProgress } from "@/lib/book";
 import { getYearInTimezone } from "@/lib/reading";
 
 import { defineStat } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
 
 export type PagesReadBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
 export type PagesReadProgress = Pick<ReadingProgress, "bookId" | "progress" | "createdAt">;
@@ -28,10 +29,7 @@ export interface BusiestMonthStat {
   pages: number;
 }
 
-export interface PagesReadStats {
-  pagesRead: PagesReadStat;
-  busiestMonth?: BusiestMonthStat;
-}
+export type PagesReadStats = Pick<YearInReviewStats, "pagesRead" | "busiestMonth">;
 
 /**
  * Pages read in each calendar month of the year (index 0 = January), in the reader's timezone.
@@ -87,7 +85,4 @@ export const buildPagesReadStats = (input: PagesReadInput): PagesReadStats => {
   return busiestMonth ? { pagesRead: { total }, busiestMonth } : { pagesRead: { total } };
 };
 
-export const pagesReadStat = defineStat({
-  bookSelect: {},
-  build: (input): PagesReadStats => buildPagesReadStats(input),
-});
+export const pagesReadStat = defineStat({ build: buildPagesReadStats });

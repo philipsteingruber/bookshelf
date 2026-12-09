@@ -4,9 +4,6 @@ import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/read
 import type { StatInput, YearInReviewSettings } from "./stat-module";
 import { buildStats, type YearInReviewBook, type YearInReviewStats } from "./stats";
 
-export type { YearInReviewSettings } from "./stat-module";
-export type { YearInReviewBook, YearInReviewStats } from "./stats";
-
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
 

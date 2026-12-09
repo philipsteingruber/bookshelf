@@ -1,7 +1,9 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 
-import type { YearInReviewInput, YearInReviewSettings } from "./year-in-review";
+import { toReviewAuthors } from "./credited-authors";
+import type { YearInReviewSettings } from "./stat-module";
 import { reviewBookSelect } from "./stats";
+import type { YearInReviewInput } from "./year-in-review";
 import { listEligibleYears } from "./year-in-review";
 
 /** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
@@ -45,7 +47,8 @@ export const loadYearInReviewInput = async (
   return {
     year,
     now,
-    books,
+    // Flattened once here so every stat that reads authors gets ReviewAuthor[]
+    books: books.map(({ authors, ...book }) => ({ ...book, authors: toReviewAuthors(authors) })),
     goal: readingGoal?.goal ?? null,
     settings,
     progress,

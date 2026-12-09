@@ -93,7 +93,7 @@ describe("buildLongestStreakStat", () => {
   });
 });
 
-describe("longestStreakStat", () => {
+describe("buildYearInReview", () => {
   it("reports the year's longest reading streak", () => {
     const book = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
     const progress = ["2025-03-01T12:00:00Z", "2025-03-02T12:00:00Z"].map((createdAt, index) =>

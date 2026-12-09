@@ -69,7 +69,7 @@ describe("buildHighestRatedStat", () => {
   });
 });
 
-describe("highestRatedStat", () => {
+describe("buildYearInReview", () => {
   it("leaves the highest-rated stat out when no Finished Book is rated", () => {
     const result = buildYearInReview(makeReviewInput({ books: makeFinishedBooks(MINIMUM_FINISHED_BOOKS) }));
 

@@ -108,12 +108,10 @@ describe("buildPagesReadStats", () => {
   });
 });
 
-describe("pagesReadStat", () => {
-  const MINIMUM = MINIMUM_FINISHED_BOOKS;
-
+describe("buildYearInReview", () => {
   it("counts Pages Read from books below the Reading Threshold", () => {
     const books = [
-      ...makeFinishedBooks(MINIMUM),
+      ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS),
       makeReviewBook({ id: 99, status: "READING", pageCount: 100, finishedAt: null }),
     ];
     const progress = [
@@ -132,7 +130,7 @@ describe("pagesReadStat", () => {
 
   it("credits the unlogged remainder of a READ book below the Reading Threshold to Pages Read", () => {
     const shortBook = { id: 99, pageCount: 100, title: "A Short Book", finishedAt: new Date("2025-04-01T12:00:00Z") };
-    const books = [...makeFinishedBooks(MINIMUM), makeReviewBook(shortBook)];
+    const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook(shortBook)];
     const progress = [
       createFakeReadingProgressWithBook({
         bookId: shortBook.id,
@@ -149,7 +147,7 @@ describe("pagesReadStat", () => {
   });
 
   it("reports the busiest month by Pages Read", () => {
-    const result = buildYearInReview(makeReviewInput({ books: makeFinishedBooks(MINIMUM) }));
+    const result = buildYearInReview(makeReviewInput({ books: makeFinishedBooks(MINIMUM_FINISHED_BOOKS) }));
 
     expect(result).toMatchObject({ review: { stats: { busiestMonth: { month: 6 } } } });
   });
