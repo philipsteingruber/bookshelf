@@ -10,6 +10,7 @@ import {
   cleanupOrphanedSeries,
   createAuthorSort,
   createTitleSort,
+  isStatusTransitionAllowed,
   toOrderBy,
   upsertSeries,
 } from "@/lib/book";
@@ -206,25 +207,33 @@ export const bookRouter = createTRPCRouter({
       ctx.logger.debug({ bookId, newStatus }, "Updating reading status");
       const book = await requireOwnedBook(ctx, bookId);
 
+      if (!isStatusTransitionAllowed(book.status, newStatus)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            "A finished book can't be marked as DNF. Change it to Reading first if it was marked as read by mistake.",
+        });
+      }
+
       const updateData: {
         status: ReadStatus;
         progress?: number;
         startedAt?: Date | null;
-        finishedAt?: Date | null;
+        finishedAt: Date | null;
         abandonedAt: Date | null;
       } = {
         status: newStatus,
+        // finishedAt only exists while a book is READ.
+        finishedAt: newStatus === "READ" ? new Date() : null,
         // ADR 0001: DNF is dated when it happens; leaving DNF un-abandons the book.
         abandonedAt: newStatus === "DNF" ? new Date() : null,
       };
 
       if (newStatus === "READ") {
-        updateData.finishedAt = new Date();
         updateData.progress = 100;
       } else if (newStatus === "TO_READ" || newStatus === "READ_NEXT") {
         updateData.progress = 0;
         updateData.startedAt = null;
-        updateData.finishedAt = null;
       } else if (newStatus === "READING") {
         updateData.startedAt = new Date();
       }

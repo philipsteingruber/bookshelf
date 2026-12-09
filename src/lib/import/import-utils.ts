@@ -1,4 +1,5 @@
 import type { Book } from "@/generated/prisma/client";
+import type { ReadStatus } from "@/generated/prisma/enums";
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 
 export const findConflictingBook = async (
@@ -31,3 +32,9 @@ export const findConflictingBook = async (
 
   return null;
 };
+
+/** finishedAt only exists while a book is READ; any other imported date is dropped. */
+export const importedFinishedAt = (
+  status: ReadStatus,
+  finishedAt: Date | null,
+): Date | null => (status === "READ" ? finishedAt : null);
