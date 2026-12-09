@@ -80,7 +80,7 @@ export const importFromCSV = async (
             where: {
               userId: ctx.currentUser.id,
               title: progress.bookTitle,
-              author: progress.bookTitle,
+              author: progress.bookAuthor,
             },
           });
 
