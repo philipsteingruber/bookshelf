@@ -23,6 +23,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import ReviewBanner from "@/components/year-in-review/review-banner";
 import { useDashBoardData } from "@/hooks/book/use-dashboard-data";
 import { useReadingGoals, useReadingStats } from "@/hooks/reading";
 import { useBreakPoint, useDialogState, useTimezone } from "@/hooks/ui";
@@ -146,6 +147,7 @@ const Page = (): React.ReactElement => {
 
   return (
     <div className="flex h-full w-full flex-col p-4 pl-4 md:pl-8">
+      <ReviewBanner />
       {readingBooksToShowCount > 0 && (
         <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
           <StatusCategoryHeader
