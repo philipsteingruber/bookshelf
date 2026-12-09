@@ -779,24 +779,9 @@ describe("reading-stats-utils", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2024, count: 1 }]);
     });
 
-    it("counts a book once, in the year of its current finishedAt, ignoring leftover earlier finish dates", () => {
-      const book = createFakeBook({
-        finishedAt: new Date("2026-08-01"),
-        previousFinishedAt: [new Date("2025-03-01")],
-        pageCount: 300,
-      });
-
-      const result = calculateYearlyStats([book], 0, "UTC");
-      expect(result).toEqual({
-        booksFinishedByYear: [{ year: 2026, count: 1 }],
-        pagesFinishedByYear: [{ year: 2026, pages: 300 }],
-      });
-    });
-
-    it("does not count a book without a current finishedAt, even when it has leftover earlier finish dates", () => {
+    it("does not count a book without a finishedAt", () => {
       const book = createFakeBook({
         finishedAt: null,
-        previousFinishedAt: [new Date("2025-03-01")],
         pageCount: 300,
       });
 
@@ -998,8 +983,6 @@ describe("reading-stats-utils", () => {
     const book = (overrides = {}) => ({
       pageCount: 300,
       finishedAt: null as Date | null,
-      previousFinishedAt: [] as Date[],
-      rereadAt: null as Date | null,
       ...overrides,
     });
 
@@ -1012,27 +995,12 @@ describe("reading-stats-utils", () => {
       expect(calculatePagesForBook([], book({ finishedAt: new Date("2026-01-01") }))).toBe(300);
     });
 
-    it("credits the full page count once for a finished book, ignoring leftover earlier finish dates", () => {
-      expect(
-        calculatePagesForBook(
-          [],
-          book({
-            finishedAt: new Date("2026-08-01"),
-            previousFinishedAt: [new Date("2026-01-01")],
-          }),
-        ),
-      ).toBe(300);
-    });
-
-    it("credits an unfinished book its highest logged progress, ignoring leftover reread markers", () => {
+    it("credits an unfinished book its highest logged progress when a later entry is lower", () => {
       const entries = [
         { progress: 100, createdAt: new Date("2026-06-01") },
         { progress: 20, createdAt: new Date("2026-07-15") },
       ];
-      const result = calculatePagesForBook(
-        entries as never,
-        book({ finishedAt: null, previousFinishedAt: [new Date("2026-06-01")], rereadAt: new Date("2026-07-01") }),
-      );
+      const result = calculatePagesForBook(entries as never, book({ finishedAt: null }));
       expect(result).toBe(300);
     });
 
