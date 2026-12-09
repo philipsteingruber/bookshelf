@@ -151,7 +151,7 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
   }
 
   if (!apply) {
-    const pad = (n: number) => String(n).padStart(3);
+    const pad = (n: number): string => String(n).padStart(3);
     const renameCount = results.metadataUpdates.filter((u) => u.newTitle !== null || u.newAuthor !== null).length;
     const renameSuffix = renameCount > 0 ? ` (${renameCount} renames)` : "";
     console.log("\n=== Summary ===");
@@ -176,7 +176,7 @@ function printApplySummary(
   ratingErrors: string[],
   progressErrors: string[],
 ): void {
-  const pad = (n: number) => String(n).padStart(3);
+  const pad = (n: number): string => String(n).padStart(3);
   const bookUpdatesWithStatus = results.bookUpdates.filter((u) => u.newStatus !== null);
 
   const renameCount = results.metadataUpdates.filter((u) => u.newTitle !== null || u.newAuthor !== null).length;
@@ -392,7 +392,7 @@ async function applyRatingUpdates(ratingUpdates: RatingUpdate[]): Promise<string
 
 async function applyProgressUpdates(progressUpdates: ProgressUpdate[], userId: string): Promise<string[]> {
   const errors: string[] = [];
-  for (const { calibreBook, bookshelfBook, newProgress } of progressUpdates) {
+  for (const { bookshelfBook, newProgress } of progressUpdates) {
     try {
       await prisma.$transaction(async (tx) => {
         await tx.readingProgress.create({

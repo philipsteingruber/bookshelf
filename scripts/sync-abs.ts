@@ -55,7 +55,7 @@ function printResults(results: AbsSyncResults, apply: boolean): void {
   }
 
   if (!apply) {
-    const pad = (n: number) => String(n).padStart(3);
+    const pad = (n: number): string => String(n).padStart(3);
     console.log("\n=== Summary ===");
     console.log(`Would update status:  ${pad(statusUpdatesWithStatus.length)}`);
     console.log(`Would log progress:   ${pad(results.progressUpdates.length)}`);
@@ -68,7 +68,7 @@ function printResults(results: AbsSyncResults, apply: boolean): void {
 }
 
 function printApplySummary(results: AbsSyncResults, statusErrors: string[], progressErrors: string[]): void {
-  const pad = (n: number) => String(n).padStart(3);
+  const pad = (n: number): string => String(n).padStart(3);
   const statusUpdatesWithStatus = results.statusUpdates.filter((u) => u.newStatus !== null);
   console.log("\n=== Summary ===");
   console.log(`Updated status:       ${pad(statusUpdatesWithStatus.length - statusErrors.length)}`);
