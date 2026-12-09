@@ -569,6 +569,7 @@ describe("userRouter", () => {
   describe("importData", () => {
     const finishedAt = new Date("2025-09-12T19:00:00Z");
     const dnfAt = new Date("2025-10-03T08:00:00Z");
+    const resetAt = new Date("2025-07-15T12:00:00Z");
 
     function csvBookRow(status: ReadStatus): z.input<typeof bookCSVSchema> {
       return {
@@ -589,9 +590,11 @@ describe("userRouter", () => {
         coverUrl: null,
         series: "",
         isbn: "",
+        calibreId: "317",
         startedAt: "2025-08-01T10:00:00.000Z",
         finishedAt: finishedAt.toISOString(),
         dnfAt: dnfAt.toISOString(),
+        resetAt: resetAt.toISOString(),
         createdAt: "2025-08-01T10:00:00.000Z",
         updatedAt: "2025-09-12T19:00:00.000Z",
       };
@@ -697,6 +700,80 @@ describe("userRouter", () => {
       expect(mockDb.book.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ status: "READ", dnfAt: null }),
       });
+    });
+
+    it("keeps a CSV book's calibreId", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: 317 }) });
+    });
+
+    it("keeps a CSV book's resetAt", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt }) });
+    });
+
+    it("imports a null calibreId from a CSV export that predates the column", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      const { calibreId: _calibreId, ...rowWithoutCalibreId } = csvBookRow("READING");
+
+      await caller.importData({ format: "csv", data: { books: [rowWithoutCalibreId] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: null }) });
+    });
+
+    it("imports a null resetAt from a CSV export that predates the column", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      const { resetAt: _resetAt, ...rowWithoutResetAt } = csvBookRow("READING");
+
+      await caller.importData({ format: "csv", data: { books: [rowWithoutResetAt] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt: null }) });
+    });
+
+    it("skips a CSV book whose calibreId already belongs to one of the user's books", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findUnique).mockImplementation((async (args: { where: object }) =>
+        "calibreId_userId" in args.where ? createFakeBook({ calibreId: 317 }) : null) as never);
+
+      const result = await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(result.skipped.books).toBe(1);
+    });
+
+    it("keeps a JSON book's calibreId", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ calibreId: 317 }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: 317 }) });
+    });
+
+    it("keeps a JSON book's resetAt", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ resetAt }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt }) });
+    });
+
+    it("imports a null calibreId from a JSON export that predates the field", async () => {
+      // createFakeBook has no calibreId or resetAt, like an export made before they existed.
+      const mockDb = await importExportedBook(createFakeBook());
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: null }) });
+    });
+
+    it("imports a null resetAt from a JSON export that predates the field", async () => {
+      const mockDb = await importExportedBook(createFakeBook());
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt: null }) });
     });
   });
 });

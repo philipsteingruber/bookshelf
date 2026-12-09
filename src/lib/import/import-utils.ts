@@ -6,11 +6,20 @@ export const findConflictingBook = async (
   tx: TransactionClient,
   userId: string,
   book: {
+    calibreId?: number | null;
     isbn?: string | null;
     series?: string | null;
     seriesIndex?: number | null;
   },
 ): Promise<Book | null> => {
+  // calibreId is unique per user, so a clash would abort the whole import transaction.
+  if (book.calibreId) {
+    const byCalibreId = await tx.book.findUnique({
+      where: { calibreId_userId: { calibreId: book.calibreId, userId } },
+    });
+    if (byCalibreId) return byCalibreId;
+  }
+
   if (book.isbn) {
     const byISBN = await tx.book.findUnique({
       where: { isbn_userId: { isbn: book.isbn, userId } },
