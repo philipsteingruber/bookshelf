@@ -8,7 +8,7 @@ import {
 } from "@/lib/reading/reading-stats-utils";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "abandonedAt">;
 
 export interface YearInReviewSettings {
   timezone: string;
@@ -41,10 +41,16 @@ export interface BooksFinishedStat {
 /** The year's longest run of consecutive qualifying reading days; `start`/`end` are date keys (YYYY-MM-DD). */
 export type LongestStreakStat = StreakRun;
 
+export interface AbandonedStat {
+  /** Zero is a valid stat: the Story celebrates a year with no Abandoned Books instead of skipping it. */
+  count: number;
+}
+
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
   /** Absent when the year has no qualifying reading day. */
   longestStreak?: LongestStreakStat;
+  abandoned: AbandonedStat;
 }
 
 export interface YearInReview {
@@ -90,6 +96,19 @@ const withLongestStreakStat = (input: YearInReviewInput): Pick<YearInReviewStats
   return longestStreak ? { longestStreak } : {};
 };
 
+const buildAbandonedStat = (
+  books: YearInReviewBook[],
+  year: number,
+  settings: YearInReviewSettings,
+): AbandonedStat => ({
+  count: books.filter(
+    (book) =>
+      book.status === "DNF" &&
+      book.abandonedAt != null &&
+      getYearInTimezone(book.abandonedAt, settings.timezone) === year,
+  ).length,
+});
+
 /**
  * Builds the Year in Review for one year from plain data (no I/O).
  * Each stat has its own builder; a stat that lacks data is left out of `stats`, and the Story skips its slide.
@@ -106,6 +125,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
         ...withLongestStreakStat(input),
+        abandoned: buildAbandonedStat(input.books, input.year, input.settings),
       },
     },
   };

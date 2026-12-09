@@ -3,6 +3,7 @@
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
+import AbandonedSlide from "./slides/abandoned-slide";
 import BooksFinishedSlide from "./slides/books-finished-slide";
 import IntroSlide from "./slides/intro-slide";
 import LongestStreakSlide from "./slides/longest-streak-slide";
@@ -27,6 +28,11 @@ const storySlides: StorySlide[] = [
     key: "longest-streak",
     render: ({ stats, isInProgress }) =>
       stats.longestStreak ? <LongestStreakSlide stat={stats.longestStreak} isInProgress={isInProgress} /> : null,
+  },
+  // Always shown, even at zero; keep it after the other stat slides and before the Summary Card.
+  {
+    key: "abandoned",
+    render: ({ stats, isInProgress }) => <AbandonedSlide stat={stats.abandoned} isInProgress={isInProgress} />,
   },
 ];
 
