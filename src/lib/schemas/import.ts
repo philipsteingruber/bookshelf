@@ -44,6 +44,8 @@ export const importJSONSchema = z.object({
       userId: z.cuid(),
       startedAt: z.coerce.date().nullable(),
       finishedAt: z.coerce.date().nullable(),
+      // Optional: exports made before dnfAt was exported don't have it.
+      dnfAt: z.coerce.date().nullable().optional(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),
     }),
@@ -125,6 +127,8 @@ export const bookCSVSchema = z.object({
 
   startedAt: emptyToNullDate,
   finishedAt: emptyToNullDate,
+  // Optional: CSV exports made before dnfAt was exported have no such column.
+  dnfAt: emptyToNullDate.optional(),
 
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),

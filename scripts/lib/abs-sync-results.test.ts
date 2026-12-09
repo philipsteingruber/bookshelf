@@ -176,6 +176,16 @@ describe("computeAbsResults — DNF resume gating", () => {
     expect(statusUpdates[0]!.newStatus).toBe("READING");
   });
 
+  it("clears dnfAt when it resumes a DNF book", () => {
+    const abs = makeAbs({
+      progressPercent: 40,
+      progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(statusUpdates[0]!.clearDnfAt).toBe(true);
+  });
+
   it("does not clear DNF when ABS's progress timestamp predates the DNF decision", () => {
     const abs = makeAbs({
       progressPercent: 40,

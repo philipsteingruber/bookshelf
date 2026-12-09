@@ -311,6 +311,17 @@ describe("computeResults — DNF resume gating", () => {
     expect(bookUpdates[0]!.newStatus).toBe("READ");
   });
 
+  it("clears dnfAt when it resumes a DNF book", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.clearDnfAt).toBe(true);
+  });
+
   it("does not clear DNF when Calibre's progress signal predates the DNF decision", () => {
     const calibre = makeCalibре({
       readStatus: 1,
