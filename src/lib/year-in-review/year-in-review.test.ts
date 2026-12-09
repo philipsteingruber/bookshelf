@@ -159,6 +159,24 @@ describe("buildYearInReview", () => {
     expect(result).toMatchObject({ review: { stats: { pagesRead: { total: 1550 } } } });
   });
 
+  it("credits the unlogged remainder of a READ book below the Reading Threshold to Pages Read", () => {
+    const shortBook = { id: 99, pageCount: 100, title: "A Short Book", finishedAt: new Date("2025-04-01T12:00:00Z") };
+    const books = [...makeFinishedBooks(MINIMUM), makeBook(shortBook)];
+    const progress = [
+      createFakeReadingProgressWithBook({
+        bookId: shortBook.id,
+        book: shortBook,
+        progress: 40,
+        createdAt: new Date("2025-03-01T12:00:00Z"),
+      }),
+    ];
+
+    const result = buildYearInReview(makeInput({ books, progress }));
+
+    // 1500 from the Finished Books, 40 logged and the 60 left unlogged on the short book.
+    expect(result).toMatchObject({ review: { stats: { pagesRead: { total: 1600 } } } });
+  });
+
   it("reports the busiest month by Pages Read", () => {
     const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM) }));
 
