@@ -26,8 +26,8 @@ const reviewBookSelect = {
   rating: true,
 } as const;
 
-/** The reading progress fields Pages Read reads. */
-const reviewProgressSelect = { bookId: true, progress: true, createdAt: true } as const;
+/** The book fields each progress entry carries for the Year in Review builder. */
+const reviewProgressBookSelect = { id: true, pageCount: true, title: true } as const;
 
 export const yearInReviewRouter = createTRPCRouter({
   getReview: authedProcedure
@@ -37,11 +37,15 @@ export const yearInReviewRouter = createTRPCRouter({
 
       const loadTimer = performanceLogger("DB: Load Year in Review data", 1000, ctx.logger);
       loadTimer.start();
-      const [books, progress, readingGoal] = await Promise.all([
+      const [books, readingGoal, progress] = await Promise.all([
         ctx.db.book.findMany({ where: { userId: ctx.currentUser.id }, select: reviewBookSelect }),
-        // All-time, not only the year's: earlier entries are the baseline for the year's Pages Read
-        ctx.db.readingProgress.findMany({ where: { userId: ctx.currentUser.id }, select: reviewProgressSelect }),
         ctx.db.readingGoal.findUnique({ where: { userId_year: { userId: ctx.currentUser.id, year } } }),
+        // All-time, not just the year's: earlier entries are the baseline for Pages Read and each day's streak pages
+        ctx.db.readingProgress.findMany({
+          where: { userId: ctx.currentUser.id },
+          include: { book: { select: reviewProgressBookSelect } },
+          orderBy: { createdAt: "asc" },
+        }),
       ]);
       loadTimer.end({ year, bookCount: books.length, progressCount: progress.length });
 
@@ -49,8 +53,9 @@ export const yearInReviewRouter = createTRPCRouter({
         year,
         now: new Date(),
         books,
-        progress,
         goal: readingGoal?.goal ?? null,
+        progress,
+        minimumPagesForStreak: ctx.currentUser.minimumPagesForStreak,
         settings: getSettings(ctx),
       });
 

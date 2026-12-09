@@ -28,6 +28,7 @@ export {
   calculateStreakDetails,
   calculateWeeklyStats,
   calculateYearlyStats,
+  findLongestStreakRun,
   getQualifyingDays,
   getYearInTimezone,
   isFinishedBook,

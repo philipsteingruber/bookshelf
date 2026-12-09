@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BookWithSeries } from "@/lib/types/book";
-import { createFakeBook, createFakeReadingGoal, createFakeReadingProgress, createMockCaller } from "@/lib/test-utils";
+import type { ReadingProgressWithBook } from "@/lib/types/reading";
+import {
+  createFakeBook,
+  createFakeReadingGoal,
+  createFakeReadingProgressWithBook,
+  createMockCaller,
+} from "@/lib/test-utils";
 import { yearInReviewRouter } from "@/trpc/routers/year-in-review";
 
 const finishedBooksIn = (year: number, count: number): BookWithSeries[] =>
@@ -79,7 +85,8 @@ describe("yearInReviewRouter", () => {
         createFakeBook({ id: 99, status: "READING", pageCount: 100, finishedAt: null }),
       ]);
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        createFakeReadingProgress({
+        createFakeReadingProgressWithBook({
+          book: { id: 99, pageCount: 100, title: "Book" },
           userId: mockUser.id,
           bookId: 99,
           progress: 50,
@@ -89,7 +96,6 @@ describe("yearInReviewRouter", () => {
 
       const review = await caller.getReview(2025);
 
-      // Five finished books of 300 pages each, plus half of the book in progress
       expect(review.stats.pagesRead).toEqual({ total: 1550 });
     });
 
@@ -102,6 +108,24 @@ describe("yearInReviewRouter", () => {
       expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ userId: mockUser.id }) }),
       );
+    });
+
+    it("computes the longest streak from the user's progress and minimum pages for a streak", async () => {
+      const { caller, mockDb, mockUser } = createReviewCaller();
+      mockUser.minimumPagesForStreak = 10;
+      const book = { id: 1, pageCount: 100, title: "Streak Book" };
+      const progressOn = (day: string, progress: number): ReadingProgressWithBook =>
+        createFakeReadingProgressWithBook({ bookId: 1, progress, createdAt: new Date(`${day}T12:00:00Z`), book });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOn("2025-03-01", 20),
+        progressOn("2025-03-02", 25),
+        progressOn("2025-03-03", 45),
+      ]);
+
+      const review = await caller.getReview(2025);
+
+      expect(review.stats.longestStreak).toMatchObject({ days: 1 });
     });
 
     it("rejects an ineligible year as not found", async () => {

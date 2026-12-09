@@ -1,7 +1,14 @@
 import type { Book } from "@/generated/prisma/client";
-import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-utils";
+import type { StreakRun } from "@/lib/reading/reading-stats-utils";
+import {
+  findLongestStreakRun,
+  getQualifyingDays,
+  getYearInTimezone,
+  isFinishedBook,
+} from "@/lib/reading/reading-stats-utils";
+import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
-import type { BusiestMonthStat, PagesReadProgress, PagesReadStat } from "./pages-read";
+import type { BusiestMonthStat, PagesReadStat } from "./pages-read";
 import { buildPagesReadStats } from "./pages-read";
 
 export type YearInReviewBook = Pick<
@@ -18,9 +25,11 @@ export interface YearInReviewInput {
   year: number;
   now: Date;
   books: YearInReviewBook[];
-  /** All of the reader's logged progress, not only the year's: earlier entries are the baseline for Pages Read. */
-  progress: PagesReadProgress[];
+  /** All of the reader's logged progress, not only the year's: earlier entries are the baseline for Pages Read and each day's streak pages. */
+  progress: ReadingProgressWithBook[];
   goal: number | null;
+  /** The reader's minimum-pages-for-streak setting: a day with fewer pages read doesn't extend a streak. */
+  minimumPagesForStreak: number;
   settings: YearInReviewSettings;
 }
 
@@ -34,6 +43,9 @@ export interface BooksFinishedStat {
   /** Absent when the year has no goal row. */
   goal?: GoalResult;
 }
+
+/** The year's longest run of consecutive qualifying reading days; `start`/`end` are date keys (YYYY-MM-DD). */
+export type LongestStreakStat = StreakRun;
 
 export interface AbandonedStat {
   /** Zero is a valid stat: the Story celebrates a year with no Abandoned Books instead of skipping it. */
@@ -81,6 +93,8 @@ export interface YearInReviewStats {
   pagesRead?: PagesReadStat;
   /** Absent when nothing was read in the year. */
   busiestMonth?: BusiestMonthStat;
+  /** Absent when the year has no qualifying reading day. */
+  longestStreak?: LongestStreakStat;
   abandoned: AbandonedStat;
   bookLength?: BookLengthStat;
   /** Absent when no author has more than one Finished Book. */
@@ -115,6 +129,21 @@ const getFinishedBooksInYear = (
 const buildBooksFinishedStat = (finishedBooks: FinishedBook[], goal: number | null): BooksFinishedStat => {
   const count = finishedBooks.length;
   return goal == null ? { count } : { count, goal: { target: goal, met: count >= goal } };
+};
+
+const buildLongestStreakStat = (input: YearInReviewInput): LongestStreakStat | null => {
+  // Qualifying days are computed from all progress so each day's pages are measured against the previous
+  // entry, even one from the year before; only then are they clipped to the year.
+  const qualifyingDays = getQualifyingDays(input.progress, input.minimumPagesForStreak, input.settings.timezone);
+  const yearPrefix = `${input.year}-`;
+  const daysInYear = qualifyingDays.filter((dateKey) => dateKey.startsWith(yearPrefix));
+  return findLongestStreakRun(daysInYear);
+};
+
+/** Spreads into `stats`, leaving the key out entirely when the stat is absent. */
+const withLongestStreakStat = (input: YearInReviewInput): Pick<YearInReviewStats, "longestStreak"> => {
+  const longestStreak = buildLongestStreakStat(input);
+  return longestStreak ? { longestStreak } : {};
 };
 
 const buildAbandonedStat = (
@@ -206,6 +235,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
           books: input.books,
           progress: input.progress,
         }),
+        ...withLongestStreakStat(input),
         abandoned: buildAbandonedStat(input.books, input.year, input.settings),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
