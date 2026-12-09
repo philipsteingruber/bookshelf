@@ -14,7 +14,8 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
   title: "A Book",
-  author: "An Author",
+  author: "Le Guin",
+  authors: [{ id: "author-1", name: "Le Guin" }],
   coverUrl: null,
   rating: null,
   dnfAt: null,
@@ -137,6 +138,30 @@ describe("buildYearInReview", () => {
     );
 
     expect(result).toMatchObject({ review: { isInProgress: false } });
+  });
+
+  it("leaves a book below the Reading Threshold out of the shortest Finished Book", () => {
+    const books = [...makeFinishedBooks(MINIMUM), makeBook({ id: 99, pageCount: READING_THRESHOLD - 1 })];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { bookLength: { shortest: { pageCount: 300 } } } } });
+  });
+
+  it("does not credit a top author with a book below the Reading Threshold", () => {
+    const by = (id: string, name: string): Pick<YearInReviewBook, "authors"> => ({ authors: [{ id, name }] });
+    const books = [
+      makeBook({ id: 1, ...by("author-1", "Le Guin") }),
+      makeBook({ id: 2, ...by("author-1", "Le Guin") }),
+      makeBook({ id: 3, ...by("author-2", "Pratchett") }),
+      makeBook({ id: 4, ...by("author-3", "Banks") }),
+      makeBook({ id: 5, ...by("author-4", "Jemisin") }),
+      makeBook({ id: 6, pageCount: READING_THRESHOLD - 1, ...by("author-2", "Pratchett") }),
+    ];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { topAuthors: { authors: ["Le Guin"] } } } });
   });
 
   it("reports the year's longest reading streak", () => {

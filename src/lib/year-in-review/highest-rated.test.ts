@@ -13,6 +13,7 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   finishedAt: new Date("2025-06-15T12:00:00Z"),
   title: "A Book",
   author: "An Author",
+  authors: [],
   coverUrl: null,
   rating: null,
   dnfAt: null,

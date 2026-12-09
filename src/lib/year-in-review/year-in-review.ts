@@ -3,11 +3,17 @@ import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/read
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 import { type AbandonedStat, buildAbandonedStat } from "./abandoned";
+import { type BookLengthStat, buildBookLengthStat } from "./book-length";
 import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
 import { buildHighestRatedStat } from "./highest-rated";
 import { buildLongestStreakStat, type LongestStreakStat } from "./longest-streak";
+import { buildTopAuthorsStat, type ReviewAuthor, type TopAuthorsStat } from "./top-authors";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> & RatedBookFields;
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> &
+  RatedBookFields & {
+    /** Credited authors from `BookAuthor`, in credited order. */
+    authors: ReviewAuthor[];
+  };
 
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
@@ -50,6 +56,10 @@ export interface BooksFinishedStat {
  */
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
+  /** Absent when there are no Finished Books. */
+  bookLength?: BookLengthStat;
+  /** Absent when no author has more than one Finished Book. */
+  topAuthors?: TopAuthorsStat;
   /** Absent when no Finished Book is rated. */
   highestRated?: HighestRatedStat;
   /** Absent when the year has no qualifying reading day. */
@@ -91,6 +101,8 @@ const buildBooksFinishedStat = (finishedBooks: FinishedReviewBook[], goal: numbe
 export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult => {
   const finishedBooks = getFinishedBooksInYear(input);
   if (finishedBooks.length < MINIMUM_FINISHED_BOOKS) return { eligible: false };
+  const bookLength = buildBookLengthStat(finishedBooks);
+  const topAuthors = buildTopAuthorsStat(finishedBooks);
 
   const longestStreak = buildLongestStreakStat(input);
 
@@ -101,6 +113,8 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
+        ...(bookLength && { bookLength }),
+        ...(topAuthors && { topAuthors }),
         highestRated: buildHighestRatedStat(finishedBooks),
         ...(longestStreak && { longestStreak }),
         abandoned: buildAbandonedStat(input.books, input.year, input.settings.timezone),

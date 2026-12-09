@@ -14,6 +14,8 @@ const reviewBookSelect = {
   coverUrl: true,
   rating: true,
   dnfAt: true,
+  // Top Author counts through BookAuthor (not the `author` display string), in credited order
+  authors: { orderBy: { order: "asc" }, select: { author: { select: { id: true, name: true } } } },
 } as const;
 
 /** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
@@ -51,7 +53,15 @@ export const loadYearInReviewInput = async (
     }),
   ]);
 
-  return { year, now, books, goal: readingGoal?.goal ?? null, settings, progress, minimumPagesForStreak };
+  return {
+    year,
+    now,
+    books: books.map((book) => ({ ...book, authors: book.authors.map(({ author }) => author) })),
+    goal: readingGoal?.goal ?? null,
+    settings,
+    progress,
+    minimumPagesForStreak,
+  };
 };
 
 /** Loads the user's books and lists the years that have a Year in Review, most recent first. */
