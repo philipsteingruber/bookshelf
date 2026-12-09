@@ -211,7 +211,12 @@ export const bookRouter = createTRPCRouter({
         progress?: number;
         startedAt?: Date | null;
         finishedAt?: Date | null;
-      } = { status: newStatus };
+        abandonedAt: Date | null;
+      } = {
+        status: newStatus,
+        // ADR 0001: DNF is dated when it happens; leaving DNF un-abandons the book.
+        abandonedAt: newStatus === "DNF" ? new Date() : null,
+      };
 
       if (newStatus === "READ") {
         updateData.finishedAt = new Date();

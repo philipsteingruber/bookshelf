@@ -1,5 +1,5 @@
 import { subDays } from "date-fns";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
@@ -430,6 +430,66 @@ describe("bookRouter", () => {
       expect(mockDeleteMany).toHaveBeenCalledWith({
         where: { bookId: fakeBook.id },
       });
+    });
+
+    describe("abandonedAt", () => {
+      const now = new Date("2026-03-14T12:00:00Z");
+
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(now);
+      });
+
+      afterEach(() => vi.useRealTimers());
+
+      function mockStatusTransaction(
+        mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+        originalBook: ReturnType<typeof createFakeBook>,
+      ): ReturnType<typeof vi.fn> {
+        const mockUpdate = vi.fn().mockResolvedValue(originalBook);
+        vi.mocked(mockDb.book.findUnique).mockResolvedValue(originalBook);
+        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
+          const fakeTxClient = {
+            readingProgress: {
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+              findFirst: vi.fn().mockResolvedValue(null),
+              create: vi.fn(),
+            },
+            book: { update: mockUpdate },
+          } as unknown as typeof mockDb;
+          return callback(fakeTxClient);
+        });
+        return mockUpdate;
+      }
+
+      it("stamps abandonedAt with the current time when a book is marked DNF", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const book = createFakeBook({ status: "READING", abandonedAt: null });
+        const mockUpdate = mockStatusTransaction(mockDb, book);
+
+        await caller.updateReadingStatus({ bookId: book.id, newStatus: "DNF" });
+
+        expect(mockUpdate).toHaveBeenCalledWith({
+          where: { id: book.id },
+          data: expect.objectContaining({ status: "DNF", abandonedAt: now }),
+        });
+      });
+
+      it.each(["TO_READ", "READ_NEXT", "READING", "READ"] as const)(
+        "clears abandonedAt when a DNF book is moved to %s",
+        async (newStatus) => {
+          const { mockDb, caller } = createMockCaller(bookRouter);
+          const book = createFakeBook({ status: "DNF", abandonedAt: new Date("2025-11-02T09:00:00Z") });
+          const mockUpdate = mockStatusTransaction(mockDb, book);
+
+          await caller.updateReadingStatus({ bookId: book.id, newStatus });
+
+          expect(mockUpdate).toHaveBeenCalledWith({
+            where: { id: book.id },
+            data: expect.objectContaining({ status: newStatus, abandonedAt: null }),
+          });
+        },
+      );
     });
 
     it("should throw error when book not found", async () => {
