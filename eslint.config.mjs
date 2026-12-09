@@ -85,6 +85,7 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "src/components/ui/**",
     "eslint.config.mjs",
+    ".claude/**",
   ]),
 ]);
 
