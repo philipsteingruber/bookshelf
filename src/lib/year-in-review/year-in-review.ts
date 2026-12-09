@@ -117,17 +117,12 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
-        ...buildPagesReadStats({
-          year: input.year,
-          timezone: input.settings.timezone,
-          books: input.books,
-          progress: input.progress,
-        }),
+        ...buildPagesReadStats(input),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
         highestRated: buildHighestRatedStat(finishedBooks),
         ...(longestStreak && { longestStreak }),
-        abandoned: buildAbandonedStat(input.books, input.year, input.settings.timezone),
+        abandoned: buildAbandonedStat(input),
       },
     },
   };

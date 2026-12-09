@@ -19,7 +19,7 @@ const makeProgress = (createdAt: string, progress: number, bookId = 1): PagesRea
 
 const makeInput = (overrides: Partial<PagesReadInput> = {}): PagesReadInput => ({
   year: 2025,
-  timezone: "UTC",
+  settings: { timezone: "UTC" },
   books: [makeBook()],
   progress: [],
   ...overrides,
@@ -90,7 +90,7 @@ describe("buildPagesReadStats", () => {
   it("assigns progress to the year it was logged in within the reader's timezone", () => {
     const progress = [makeProgress("2025-01-01T03:00:00Z", 50)];
 
-    const result = buildPagesReadStats(makeInput({ timezone: "America/New_York", progress }));
+    const result = buildPagesReadStats(makeInput({ settings: { timezone: "America/New_York" }, progress }));
 
     expect(result.pagesRead.total).toBe(0);
   });
@@ -98,7 +98,7 @@ describe("buildPagesReadStats", () => {
   it("assigns progress to the month it was logged in within the reader's timezone", () => {
     const progress = [makeProgress("2025-08-01T02:00:00Z", 50)];
 
-    const result = buildPagesReadStats(makeInput({ timezone: "America/New_York", progress }));
+    const result = buildPagesReadStats(makeInput({ settings: { timezone: "America/New_York" }, progress }));
 
     expect(result.busiestMonth?.month).toBe(7);
   });
