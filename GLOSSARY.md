@@ -25,7 +25,7 @@ A book the reader stopped reading without finishing (DNF), belonging to the year
 _Avoid_: Unfinished book, dropped book
 
 **Pages Read**:
-The pages the reader progressed through within a given year, across every book with progress in that year, finished or not. When a **Finished Book** has unlogged pages left, they count as read on the day it was finished.
+The pages the reader progressed through within a given year, across every book with progress in that year, finished or not. When a book marked read has unlogged pages left, they count as read on the day it was finished, whether or not it meets the **Reading Threshold**.
 _Avoid_: Pages finished
 
 **Reading Threshold**:
