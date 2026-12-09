@@ -1,11 +1,8 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
 
 import { buildCompositeKey, stripSubtitle } from "./normalizer";
-import { deriveAbsStatus, isRereadStart, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
+import { deriveAbsStatus, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
 import type { AbsBookSync } from "./abs-sync-reader";
-
-const REREAD_MIN_PRIOR_PROGRESS = 90;
-const REREAD_DROP_THRESHOLD = 50;
 
 export interface BookshelfBookForAbs {
   id: number;
@@ -17,16 +14,7 @@ export interface BookshelfBookForAbs {
   finishedAt: Date | null;
   dnfAt: Date | null;
   resetAt: Date | null;
-  previousFinishedAt: Date[];
-  rereadAt: Date | null;
   isbn: string | null;
-}
-
-export interface RereadStart {
-  absBook: AbsBookSync;
-  bookshelfBook: BookshelfBookForAbs;
-  newProgress: number;
-  newStartedAt: Date | null;
 }
 
 export interface AbsStatusUpdate {
@@ -53,17 +41,9 @@ export interface AbsSyncResults {
   progressUpdates: AbsProgressUpdate[];
   progressSkips: AbsProgressSkip[];
   notInBookshelf: AbsBookSync[];
-  rereadStarts: RereadStart[];
 }
 
-export function computeAbsResults(
-  absBooks: AbsBookSync[],
-  bookshelfBooks: BookshelfBookForAbs[],
-  thresholds: { minPriorProgress: number; dropThreshold: number } = {
-    minPriorProgress: REREAD_MIN_PRIOR_PROGRESS,
-    dropThreshold: REREAD_DROP_THRESHOLD,
-  },
-): AbsSyncResults {
+export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: BookshelfBookForAbs[]): AbsSyncResults {
   const bookshelfByIsbn = new Map<string, BookshelfBookForAbs>();
   const bookshelfByKey = new Map<string, BookshelfBookForAbs>();
   for (const b of bookshelfBooks) {
@@ -84,7 +64,6 @@ export function computeAbsResults(
     progressUpdates: [],
     progressSkips: [],
     notInBookshelf: [],
-    rereadStarts: [],
   };
 
   for (const absBook of absBooks) {
@@ -103,31 +82,11 @@ export function computeAbsResults(
 
     const derived = deriveAbsStatus(absBook.progressPercent, absBook.isFinished);
 
-    if (
-      isRereadStart(
-        bookshelfBook,
-        derived,
-        absBook.progressPercent,
-        absBook.progressUpdatedAt,
-        thresholds.minPriorProgress,
-        thresholds.dropThreshold,
-      )
-    ) {
-      results.rereadStarts.push({
-        absBook,
-        bookshelfBook,
-        newProgress: absBook.progressPercent,
-        newStartedAt: absBook.startedAt,
-      });
-      continue;
-    }
-
     const newStatus = shouldUpdateStatus(
       bookshelfBook.status,
       derived,
       bookshelfBook.dnfAt,
       bookshelfBook.resetAt,
-      bookshelfBook.rereadAt,
       absBook.progressUpdatedAt,
       absBook.progressPercent,
       bookshelfBook.progress,
@@ -151,7 +110,6 @@ export function computeAbsResults(
         bookshelfBook.progress,
         bookshelfBook.dnfAt,
         bookshelfBook.resetAt,
-        bookshelfBook.rereadAt,
         absBook.progressUpdatedAt,
       )
     ) {
@@ -164,13 +122,6 @@ export function computeAbsResults(
       results.progressSkips.push({ absBook, bookshelfBook });
     }
   }
-
-  const seenRereadIds = new Set<number>();
-  results.rereadStarts = results.rereadStarts.filter((r) => {
-    if (seenRereadIds.has(r.bookshelfBook.id)) return false;
-    seenRereadIds.add(r.bookshelfBook.id);
-    return true;
-  });
 
   return results;
 }

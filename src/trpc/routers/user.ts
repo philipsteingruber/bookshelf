@@ -108,7 +108,7 @@ export const userRouter = createTRPCRouter({
     const books = await ctx.db.book.findMany({
       where: {
         userId: ctx.currentUser.id,
-        OR: [{ finishedAt: { not: null } }, { previousFinishedAt: { isEmpty: false } }],
+        finishedAt: { not: null },
       },
     });
 

@@ -21,9 +21,8 @@ import prisma from "@/lib/prisma";
 // files) while keeping the response bounded — five small fields per row.
 const MAX_BOOKS = 300;
 
-// finishedAt is the current finish date only — a reread clears it (the old
-// one moves to previousFinishedAt), so non-null means "finished, not being
-// reread". Nucleus uses it to tuck long-finished companions away.
+// finishedAt is the book's finish date (null while unfinished). Nucleus uses
+// it to tuck long-finished companions away.
 type RecencyEntry = { id: number; title: string; author: string; lastReadAt: string; finishedAt: string | null };
 
 // Every TO_READ book, read history or not. Most have never been opened, so

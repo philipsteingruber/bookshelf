@@ -38,7 +38,6 @@
     "enrich:tags": "tsx scripts/enrich-tags.ts",
     "maintenance": "tsx scripts/maintenance.ts",
     "find:fuzzy-duplicates": "tsx scripts/find-fuzzy-duplicates.ts",
-    "manage:reread": "tsx scripts/manage-reread.ts",
     "backfill:book-authors": "tsx scripts/backfill-book-authors.ts"
   },
   "dependencies": {
