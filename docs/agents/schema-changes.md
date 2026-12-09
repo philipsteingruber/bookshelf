@@ -4,7 +4,7 @@ The project has no migrations: the maintainer applies `prisma/schema.prisma` to 
 
 ## Rollout order for dropping a column or table
 
-An agent's part ends at step 2 (writing the PR). Steps 3 to 6 are the maintainer's; list them in the PR description so the rollout is visible.
+An agent's part ends at step 2 (writing the PR). Steps 3 to 7 are the maintainer's; list them in the PR description so the rollout is visible.
 
 1. **Make the data visible.** If the column holds anything worth keeping, add a dry-run script (pattern: `scripts/list-reread-data.ts` with its pure logic in `scripts/lib/reread-listing.ts`) that lists or backs up the affected rows. Once the column is gone from the schema the generated client cannot select it, so the script uses raw SQL.
 2. **Remove every use, then the field.** Code stops reading and writing the column, and the field leaves `schema.prisma`, in the same PR.
