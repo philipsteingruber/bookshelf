@@ -3,12 +3,13 @@
 import { use } from "react";
 
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
+import { skipToken } from "@tanstack/react-query";
 
 import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
 import Story from "@/components/year-in-review/story";
 import YearPicker from "@/components/year-in-review/year-picker";
-import { parseReviewYear } from "@/lib/year-in-review/year-in-review";
+import { MINIMUM_FINISHED_BOOKS, parseReviewYear } from "@/lib/year-in-review/year-in-review";
 import { trpc } from "@/trpc/client";
 
 const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactElement => {
@@ -16,8 +17,7 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
   const year = parseReviewYear(yearParam);
   const { isSignedIn, isLoaded } = useAuth();
 
-  const reviewQuery = trpc.yearInReview.getReview.useQuery(year ?? 0, {
-    enabled: year != null,
+  const reviewQuery = trpc.yearInReview.getReview.useQuery(year ?? skipToken, {
     retry: (failureCount, error) => error.data?.code !== "NOT_FOUND" && failureCount < 3,
   });
   const yearsQuery = trpc.yearInReview.getEligibleYears.useQuery();
@@ -31,7 +31,7 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
   if (year == null || reviewQuery.error?.data?.code === "NOT_FOUND") {
     return (
       <ErrorState
-        message="There's no Year in Review for that year. A year needs at least five finished books."
+        message={`There's no Year in Review for that year. A year needs at least ${MINIMUM_FINISHED_BOOKS} finished books.`}
         linkText="Back to your dashboard"
         href="/dashboard"
       />

@@ -112,7 +112,8 @@ export interface YearInReview {
 
 export type YearInReviewResult = { eligible: false } | { eligible: true; review: YearInReview };
 
-const MINIMUM_FINISHED_BOOKS = 5;
+/** A year needs at least this many Finished Books to have a Year in Review. */
+export const MINIMUM_FINISHED_BOOKS = 5;
 
 type FinishedBook = YearInReviewBook & { finishedAt: Date; pageCount: number };
 
