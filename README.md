@@ -274,7 +274,6 @@ pnpm backfill:cover-urls        # Backfill missing cover URLs
 pnpm maintenance                # Run all maintenance tasks (orchestrator with dry-run support)
 pnpm cleanup:covers             # Remove orphaned cover images from Vercel Blob
 pnpm enrich:goodreads-url       # Enrich books with GoodReads URLs
-pnpm consolidate:tags           # Consolidate duplicate Calibre tags
 
 # Development utilities
 pnpm seed:dev                   # Seed a local dev user
