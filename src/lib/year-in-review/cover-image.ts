@@ -1,9 +1,9 @@
 import { BlockList, isIP } from "node:net";
 
 /**
- * Addresses a cover URL must not point at: loopback, private networks, link-local (including the cloud
- * metadata endpoint) and unspecified. This only catches IP literals; a public hostname that resolves to a
- * private address is not caught here.
+ * Addresses a cover must not be fetched from: loopback, private networks, link-local (including the cloud
+ * metadata endpoint) and unspecified, plus every IPv6 form that embeds an IPv4 address (mapped, compatible,
+ * NAT64, 6to4, Teredo), since that address could be any of the former.
  */
 const blockedAddresses = new BlockList();
 blockedAddresses.addSubnet("0.0.0.0", 8, "ipv4");
@@ -13,9 +13,14 @@ blockedAddresses.addSubnet("127.0.0.0", 8, "ipv4");
 blockedAddresses.addSubnet("169.254.0.0", 16, "ipv4");
 blockedAddresses.addSubnet("172.16.0.0", 12, "ipv4");
 blockedAddresses.addSubnet("192.168.0.0", 16, "ipv4");
-blockedAddresses.addAddress("::", "ipv6");
-blockedAddresses.addAddress("::1", "ipv6");
-blockedAddresses.addSubnet("::ffff:0:0", 96, "ipv6");
+// IPv4-compatible (::a.b.c.d), which also covers :: (unspecified) and ::1 (loopback).
+blockedAddresses.addSubnet("::", 96, "ipv6");
+// No rule for IPv4-mapped (::ffff:a.b.c.d): BlockList already checks those against the IPv4 rules above, and a
+// ::ffff:0:0/96 rule would match every IPv4 address, public ones included.
+blockedAddresses.addSubnet("64:ff9b::", 96, "ipv6");
+blockedAddresses.addSubnet("64:ff9b:1::", 48, "ipv6");
+blockedAddresses.addSubnet("2001::", 32, "ipv6");
+blockedAddresses.addSubnet("2002::", 16, "ipv6");
 blockedAddresses.addSubnet("fc00::", 7, "ipv6");
 blockedAddresses.addSubnet("fe80::", 10, "ipv6");
 
@@ -26,6 +31,28 @@ const isBlockedHost = (hostname: string): boolean => {
   const family = isIP(host);
   if (family === 0) return false;
   return blockedAddresses.check(host, family === 4 ? "ipv4" : "ipv6");
+};
+
+/** Resolves a hostname to every address it points at (`dns.promises.lookup(host, { all: true })` in production). */
+export type LookupAddresses = (hostname: string) => Promise<string[]>;
+
+const isBlockedAddress = (address: string): boolean => {
+  const family = isIP(address);
+  return family === 0 || blockedAddresses.check(address, family === 4 ? "ipv4" : "ipv6");
+};
+
+/**
+ * Whether a hostname that passed `parseCoverUrl` is safe to fetch from once resolved: every address it resolves
+ * to must be allowed, so a public name pointing at a private address is caught. A failed or empty lookup is
+ * treated as not allowed.
+ */
+export const resolvesToAllowedAddresses = async (hostname: string, lookup: LookupAddresses): Promise<boolean> => {
+  try {
+    const addresses = await lookup(hostname.replace(/^\[|\]$/g, ""));
+    return addresses.length > 0 && !addresses.some(isBlockedAddress);
+  } catch {
+    return false;
+  }
 };
 
 /** The image formats the Summary Card renderer (Satori, behind `next/og`) can draw from raw bytes. */

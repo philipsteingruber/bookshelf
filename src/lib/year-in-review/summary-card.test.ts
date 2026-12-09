@@ -91,10 +91,16 @@ describe("buildSummaryCard", () => {
     expect(card).not.toHaveProperty("goalResult");
   });
 
-  it("formats Finished Books and Pages Read with thousands separators", () => {
-    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 1200 }, pagesRead: { total: 34567 } }));
+  it("formats the Finished Book count with thousands separators", () => {
+    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 1200 } }));
 
-    expect(card).toMatchObject({ booksFinished: "1,200", pagesRead: "34,567" });
+    expect(card.booksFinished).toBe("1,200");
+  });
+
+  it("formats Pages Read with thousands separators", () => {
+    const card = buildSummaryCard(makeReview({}, { pagesRead: { total: 34567 } }));
+
+    expect(card.pagesRead).toBe("34,567");
   });
 
   it("shows the longest streak in days", () => {
@@ -119,9 +125,11 @@ describe("buildSummaryCard", () => {
     expect(card).not.toHaveProperty("longestStreak");
   });
 
-  it("shows the top five rated books' covers in the order the review ranks them", () => {
-    const topFive = [ratedBook(1, 5), ratedBook(2, 5), ratedBook(3, 4)];
-    const card = buildSummaryCard(makeReview({}, { highestRated: { rating: 5, books: topFive.slice(0, 2), topFive } }));
+  it("shows the top-rated books' covers in the order the review ranks them", () => {
+    const topRated = [ratedBook(1, 5), ratedBook(2, 5), ratedBook(3, 4)];
+    const card = buildSummaryCard(
+      makeReview({}, { highestRated: { rating: 5, books: topRated.slice(0, 2), topRated } }),
+    );
 
     expect(card.covers.map((cover) => cover.id)).toEqual([1, 2, 3]);
   });

@@ -21,8 +21,11 @@ export interface HighestRatedStat {
   rating: number;
   /** Every Finished Book tied at `rating`. */
   books: RatedBook[];
-  /** Up to five rated Finished Books for the Summary Card: highest rating first, then most recently finished. */
-  topFive: RatedBook[];
+  /**
+   * Up to `TOP_RATED_LIMIT` rated Finished Books for the Summary Card: highest rating first, then most
+   * recently finished.
+   */
+  topRated: RatedBook[];
 }
 
 const TOP_RATED_LIMIT = 5;
@@ -44,6 +47,6 @@ export const buildHighestRatedStat = (finishedBooks: RatedCandidate[]): HighestR
   return {
     rating,
     books: ratedBooks.filter((book) => book.rating === rating),
-    topFive: ratedBooks.slice(0, TOP_RATED_LIMIT),
+    topRated: ratedBooks.slice(0, TOP_RATED_LIMIT),
   };
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectCoverImageType, parseCoverUrl } from "./cover-image";
+import { detectCoverImageType, type LookupAddresses, parseCoverUrl, resolvesToAllowedAddresses } from "./cover-image";
 
 describe("parseCoverUrl", () => {
   it("accepts an https cover URL", () => {
@@ -48,6 +48,30 @@ describe("parseCoverUrl", () => {
   it("rejects a URL carrying credentials", () => {
     expect(parseCoverUrl("https://user:secret@covers.example/1.jpg")).toBeNull();
   });
+
+  it("rejects a NAT64 address, which can embed a private IPv4 address", () => {
+    expect(parseCoverUrl("http://[64:ff9b::10.0.0.1]/cover.jpg")).toBeNull();
+  });
+
+  it("rejects an IPv4-mapped IPv6 address of a private network", () => {
+    expect(parseCoverUrl("http://[::ffff:192.168.1.20]/cover.jpg")).toBeNull();
+  });
+
+  it("accepts a public IPv4 address", () => {
+    expect(parseCoverUrl("http://93.184.216.34/cover.jpg")?.hostname).toBe("93.184.216.34");
+  });
+
+  it("rejects an IPv4-compatible IPv6 address", () => {
+    expect(parseCoverUrl("http://[::127.0.0.1]/cover.jpg")).toBeNull();
+  });
+
+  it("rejects a 6to4 address, which embeds an IPv4 address", () => {
+    expect(parseCoverUrl("http://[2002:7f00:1::]/cover.jpg")).toBeNull();
+  });
+
+  it("rejects a Teredo address, which embeds an IPv4 address", () => {
+    expect(parseCoverUrl("http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/cover.jpg")).toBeNull();
+  });
 });
 
 const bytes = (...values: number[]): Uint8Array => new Uint8Array(values);
@@ -76,5 +100,44 @@ describe("detectCoverImageType", () => {
 
   it("rejects a body too short to carry a signature", () => {
     expect(detectCoverImageType(bytes(0xff, 0xd8))).toBeNull();
+  });
+});
+
+const resolvingTo =
+  (...addresses: string[]): LookupAddresses =>
+  async () =>
+    addresses;
+
+describe("resolvesToAllowedAddresses", () => {
+  it("allows a hostname that resolves only to public addresses", async () => {
+    await expect(
+      resolvesToAllowedAddresses("covers.example", resolvingTo("93.184.216.34", "2606:2800:220:1::1")),
+    ).resolves.toBe(true);
+  });
+
+  it("rejects a hostname that resolves to a private-network address", async () => {
+    await expect(resolvesToAllowedAddresses("covers.example", resolvingTo("10.0.0.5"))).resolves.toBe(false);
+  });
+
+  it("rejects a hostname when any one of its addresses is blocked", async () => {
+    await expect(resolvesToAllowedAddresses("covers.example", resolvingTo("93.184.216.34", "127.0.0.1"))).resolves.toBe(
+      false,
+    );
+  });
+
+  it("rejects a hostname that resolves to a NAT64 address", async () => {
+    await expect(resolvesToAllowedAddresses("covers.example", resolvingTo("64:ff9b::a00:1"))).resolves.toBe(false);
+  });
+
+  it("rejects a hostname that resolves to no addresses", async () => {
+    await expect(resolvesToAllowedAddresses("covers.example", resolvingTo())).resolves.toBe(false);
+  });
+
+  it("rejects a hostname whose lookup fails", async () => {
+    const failing: LookupAddresses = async () => {
+      throw new Error("ENOTFOUND");
+    };
+
+    await expect(resolvesToAllowedAddresses("covers.example", failing)).resolves.toBe(false);
   });
 });

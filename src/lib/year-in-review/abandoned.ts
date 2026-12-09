@@ -12,7 +12,13 @@ export interface AbandonedStat {
  * Counts the Abandoned Books of a year: DNF books whose `dnfAt` falls in the year in the reader's
  * timezone (ADR 0001). Undated DNFs belong to no year.
  */
-export const buildAbandonedStat = (books: AbandonedReviewBook[], year: number, timezone: string): AbandonedStat => ({
+interface AbandonedInput {
+  year: number;
+  books: AbandonedReviewBook[];
+  settings: { timezone: string };
+}
+
+export const buildAbandonedStat = ({ year, books, settings: { timezone } }: AbandonedInput): AbandonedStat => ({
   count: books.filter(
     (book) => book.status === "DNF" && book.dnfAt != null && getYearInTimezone(book.dnfAt, timezone) === year,
   ).length,

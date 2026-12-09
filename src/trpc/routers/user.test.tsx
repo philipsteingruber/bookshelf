@@ -775,5 +775,32 @@ describe("userRouter", () => {
 
       expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt: null }) });
     });
+
+    it("looks up an existing book for a CSV progress row by the row's author", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findFirst).mockResolvedValue(null);
+
+      await caller.importData({
+        format: "csv",
+        data: {
+          progress: [
+            {
+              id: "cjld2cjxh0000qzrmn831i7rn",
+              bookId: "1",
+              bookTitle: "The Left Hand of Darkness",
+              bookAuthor: "Ursula K. Le Guin",
+              progress: "40",
+              comments: "",
+              createdAt: "2025-08-01T10:00:00.000Z",
+            },
+          ],
+        },
+      });
+
+      expect(mockDb.book.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({ title: "The Left Hand of Darkness", author: "Ursula K. Le Guin" }),
+      });
+    });
   });
 });

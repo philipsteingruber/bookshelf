@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { computeAuthorFields, syncBookAuthors } from "@/lib/book";
 import prisma from "@/lib/prisma";
 
-import { findAuthorLinkIssues } from "./lib/author-link-check";
+import { backfillBookAuthors } from "./lib/author-link-check";
 
 // One-off check for Year in Review's Top Author stat: every book's BookAuthor
 // links must match its `author` display string (split with the same
@@ -17,7 +17,6 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: { apply: { type: "boolean", default: false } },
   });
-  const apply = values.apply ?? false;
 
   const books = await prisma.book.findMany({
     select: {
@@ -30,65 +29,25 @@ async function main(): Promise<void> {
     orderBy: { id: "asc" },
   });
 
-  const userIdByBookId = new Map(books.map((b) => [b.id, b.userId]));
-  const issues = findAuthorLinkIssues(
-    books.map((b) => ({
-      id: b.id,
-      title: b.title,
-      author: b.author,
-      linkedAuthors: b.authors.map((link) => ({ name: link.author.name, order: link.order })),
+  await backfillBookAuthors({
+    books: books.map((book) => ({
+      id: book.id,
+      title: book.title,
+      author: book.author,
+      userId: book.userId,
+      linkedAuthors: book.authors.map((link) => ({ name: link.author.name, order: link.order })),
     })),
-  );
-
-  if (issues.length === 0) {
-    console.log("All books have BookAuthor links matching their author string.");
-    console.log("MAINTENANCE_RESULT: changes=0");
-    return;
-  }
-
-  const mode = apply ? "APPLYING" : "DRY RUN";
-  const missing = issues.filter((issue) => issue.kind === "missing").length;
-  console.log(`\n=== BookAuthor Link Backfill — ${mode} ===\n`);
-  console.log(`Found ${issues.length} book(s): ${missing} missing links, ${issues.length - missing} mismatched:\n`);
-
-  for (const issue of issues) {
-    console.log(`  • [${issue.bookId}] ${issue.title} — ${issue.kind}`);
-    console.log(`    author string: ${JSON.stringify(issue.expected)}`);
-    console.log(`    linked:        ${JSON.stringify(issue.linked)}`);
-  }
-
-  if (!apply) {
-    console.log("\nRun with --apply to write changes.");
-    console.log(`MAINTENANCE_RESULT: changes=${issues.length}`);
-    return;
-  }
-
-  let succeeded = 0;
-  let failed = 0;
-
-  for (const issue of issues) {
-    const userId = userIdByBookId.get(issue.bookId);
-    if (!userId) {
-      console.error(`  ✗ No user found for [${issue.bookId}] "${issue.title}"`);
-      failed++;
-      continue;
-    }
-    try {
+    apply: values.apply ?? false,
+    log: (line) => console.log(line),
+    logError: (line) => console.error(line),
+    relinkBook: async ({ bookId, userId, authors }) => {
       await prisma.$transaction(async (tx) => {
-        const { author, authorSort } = computeAuthorFields(issue.expected);
-        await tx.book.update({ where: { id: issue.bookId }, data: { author, authorSort } });
-        await syncBookAuthors(tx, issue.expected, issue.bookId, userId);
+        const { author, authorSort } = computeAuthorFields(authors);
+        await tx.book.update({ where: { id: bookId }, data: { author, authorSort } });
+        await syncBookAuthors(tx, authors, bookId, userId);
       });
-      succeeded++;
-    } catch (err) {
-      console.error(
-        `  ✗ Failed to relink [${issue.bookId}] "${issue.title}": ${err instanceof Error ? err.message : String(err)}`,
-      );
-      failed++;
-    }
-  }
-
-  console.log(`\nDone. ${succeeded} relinked, ${failed} failed.`);
+    },
+  });
 }
 
 main()

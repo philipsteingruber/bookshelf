@@ -9,10 +9,12 @@ export type PagesReadProgress = Pick<ReadingProgress, "bookId" | "progress" | "c
 
 export interface PagesReadInput {
   year: number;
-  timezone: string;
   books: PagesReadBook[];
   progress: PagesReadProgress[];
+  settings: { timezone: string };
 }
+
+const MONTHS_IN_YEAR = 12;
 
 export interface PagesReadStat {
   total: number;
@@ -34,10 +36,10 @@ export interface PagesReadStats {
  * Each progress entry credits the pages between it and the book's previous entry, wherever that entry
  * was logged, so a book read across two years credits each year with its own share.
  */
-const calculatePagesByMonth = ({ year, timezone, books, progress }: PagesReadInput): number[] => {
+const calculatePagesByMonth = ({ year, books, progress, settings: { timezone } }: PagesReadInput): number[] => {
   const pageCounts = new Map(books.map((book) => [book.id, book.pageCount]));
   const previousProgressByBook = new Map<number, number>();
-  const pagesByMonth: number[] = Array.from({ length: 12 }, () => 0);
+  const pagesByMonth: number[] = Array.from({ length: MONTHS_IN_YEAR }, () => 0);
 
   // Finishing a book reads it to 100%: pages left after its last logged progress count on the finish date
   const finishEntries: PagesReadProgress[] = books.flatMap((book) =>

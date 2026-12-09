@@ -1,8 +1,16 @@
 import "server-only";
 
+import { lookup } from "node:dns/promises";
+
 import type { Logger } from "pino";
 
-import { detectCoverImageType, MAX_COVER_BYTES, parseCoverUrl } from "./cover-image";
+import {
+  detectCoverImageType,
+  type LookupAddresses,
+  MAX_COVER_BYTES,
+  parseCoverUrl,
+  resolvesToAllowedAddresses,
+} from "./cover-image";
 
 /** The whole download, redirects included, must finish within this. */
 const COVER_FETCH_TIMEOUT_MS = 5000;
@@ -10,10 +18,23 @@ const MAX_REDIRECTS = 3;
 
 class CoverRejectedError extends Error {}
 
-/** Follows redirects by hand so every hop is checked against the same URL rules as the stored cover URL. */
-const fetchWithCheckedRedirects = async (url: URL, signal: AbortSignal): Promise<Response> => {
+const lookupAllAddresses: LookupAddresses = async (hostname) =>
+  (await lookup(hostname, { all: true })).map(({ address }) => address);
+
+/**
+ * Follows redirects by hand so every hop is checked against the same URL rules as the stored cover URL, and
+ * resolves each hop's hostname first so a public name pointing at a private address is refused too.
+ */
+const fetchWithCheckedRedirects = async (
+  url: URL,
+  signal: AbortSignal,
+  lookupAddresses: LookupAddresses,
+): Promise<Response> => {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!(await resolvesToAllowedAddresses(current.hostname, lookupAddresses))) {
+      throw new CoverRejectedError("host resolves to a disallowed address");
+    }
     const response = await fetch(current, { signal, redirect: "manual", headers: { Accept: "image/*" } });
     const location = response.headers.get("location");
     if (response.status < 300 || response.status >= 400 || !location) return response;
@@ -61,7 +82,11 @@ const readCappedBody = async (response: Response): Promise<Uint8Array> => {
  * placeholder, when the cover is missing, disallowed, unreachable, slow, too large, or in a format the renderer
  * can't draw (anything but JPEG, PNG or GIF).
  */
-export const fetchCoverDataUri = async (coverUrl: string | null, logger: Logger): Promise<string | null> => {
+export const fetchCoverDataUri = async (
+  coverUrl: string | null,
+  logger: Logger,
+  lookupAddresses: LookupAddresses = lookupAllAddresses,
+): Promise<string | null> => {
   if (!coverUrl) return null;
 
   const url = parseCoverUrl(coverUrl);
@@ -71,7 +96,7 @@ export const fetchCoverDataUri = async (coverUrl: string | null, logger: Logger)
   }
 
   try {
-    const response = await fetchWithCheckedRedirects(url, AbortSignal.timeout(COVER_FETCH_TIMEOUT_MS));
+    const response = await fetchWithCheckedRedirects(url, AbortSignal.timeout(COVER_FETCH_TIMEOUT_MS), lookupAddresses);
     if (!response.ok) {
       await response.body?.cancel();
       logger.warn({ coverUrl, status: response.status }, "Summary Card cover fetch failed");

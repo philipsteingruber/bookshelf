@@ -72,6 +72,7 @@ export const loadEligibleYears = async (
   settings: YearInReviewSettings,
 ): Promise<number[]> => {
   const books = await db.book.findMany({
+    // Only narrows the rows fetched: isFinishedBook (via listEligibleYears) is the source of truth.
     where: { userId, status: "READ", finishedAt: { not: null } },
     select: eligibilityBookSelect,
   });
