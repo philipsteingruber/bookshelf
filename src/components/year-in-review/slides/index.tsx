@@ -7,6 +7,7 @@ import BusiestMonthSlide from "./busiest-month-slide";
 import HighestRatedSlide from "./highest-rated-slide";
 import IntroSlide from "./intro-slide";
 import LongestStreakSlide from "./longest-streak-slide";
+import SummaryCardSlide from "./summary-card-slide";
 import TopAuthorsSlide from "./top-authors-slide";
 import PagesReadSlide from "./pages-read-slide";
 
@@ -61,5 +62,10 @@ export const storySlides: StorySlide[] = [
     // Always shown, even at zero; keep it last before the Summary Card.
     key: "abandoned",
     render: ({ stats, isInProgress }) => <AbandonedSlide stat={stats.abandoned} isInProgress={isInProgress} />,
+  },
+  {
+    // Always the last slide: the year condensed into one shareable image
+    key: "summary-card",
+    render: ({ year }) => <SummaryCardSlide year={year} />,
   },
 ];
