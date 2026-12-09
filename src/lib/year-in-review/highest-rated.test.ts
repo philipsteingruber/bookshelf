@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { buildHighestRatedStat } from "./highest-rated";
+import { makeFinishedBooks, makeReviewBook, makeReviewInput, READING_THRESHOLD } from "./test-fixtures";
+import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
 type FinishedRatedBook = Parameters<typeof buildHighestRatedStat>[0][number];
 
@@ -64,5 +66,25 @@ describe("buildHighestRatedStat", () => {
     const stat = buildHighestRatedStat([makeBook({ id: 1, rating: 4 }), makeBook({ id: 2, rating: 2 })]);
 
     expect(ids(stat?.topRated ?? [])).toEqual([1, 2]);
+  });
+});
+
+describe("buildYearInReview", () => {
+  it("leaves the highest-rated stat out when no Finished Book is rated", () => {
+    const result = buildYearInReview(makeReviewInput({ books: makeFinishedBooks(MINIMUM_FINISHED_BOOKS) }));
+
+    if (!result.eligible) throw new Error("expected an eligible year");
+    expect(result.review.stats).not.toHaveProperty("highestRated");
+  });
+
+  it("leaves a rated book below the Reading Threshold out of the highest-rated stat", () => {
+    const books = [
+      ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS, { rating: 4 }),
+      makeReviewBook({ id: 99, rating: 5, pageCount: READING_THRESHOLD - 1 }),
+    ];
+
+    const result = buildYearInReview(makeReviewInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { highestRated: { rating: 4 } } } });
   });
 });

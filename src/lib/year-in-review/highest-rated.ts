@@ -1,5 +1,8 @@
 import type { Book } from "@/generated/prisma/client";
 
+import { defineStat, statIfPresent } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
+
 /** The book fields the highest-rated stat reads, on top of what makes a book a Finished Book. */
 export type RatedBookFields = Pick<Book, "id" | "title" | "author" | "coverUrl" | "rating">;
 
@@ -50,3 +53,10 @@ export const buildHighestRatedStat = (finishedBooks: RatedCandidate[]): HighestR
     topRated: ratedBooks.slice(0, TOP_RATED_LIMIT),
   };
 };
+
+export const highestRatedStat = defineStat({
+  bookSelect: { title: true, author: true, coverUrl: true, rating: true },
+  testDefaults: { title: "A Book", author: "Le Guin", coverUrl: null, rating: null },
+  build: ({ finishedBooks }): Pick<YearInReviewStats, "highestRated"> =>
+    statIfPresent("highestRated", buildHighestRatedStat(finishedBooks)),
+});

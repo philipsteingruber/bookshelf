@@ -1,4 +1,6 @@
-import type { ReviewAuthor } from "./top-authors";
+import { creditedAuthorsSelect, creditedAuthorsTestDefaults, type ReviewAuthor } from "./credited-authors";
+import { defineStat, statIfPresent } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
 
 export interface LengthBook {
   id: number;
@@ -34,3 +36,10 @@ export const buildBookLengthStat = (finishedBooks: LengthBook[]): BookLengthStat
   if (!longest || !shortest) return undefined;
   return { longest: toSummary(longest), shortest: toSummary(shortest) };
 };
+
+export const bookLengthStat = defineStat({
+  bookSelect: { title: true, ...creditedAuthorsSelect },
+  testDefaults: { title: "A Book", ...creditedAuthorsTestDefaults },
+  build: ({ finishedBooks }): Pick<YearInReviewStats, "bookLength"> =>
+    statIfPresent("bookLength", buildBookLengthStat(finishedBooks)),
+});

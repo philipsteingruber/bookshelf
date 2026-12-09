@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { RatedBook } from "./highest-rated";
 import { buildSummaryCard } from "./summary-card";
-import type { YearInReview, YearInReviewStats } from "./year-in-review";
+import type { YearInReviewStats } from "./stats";
+import type { YearInReview } from "./year-in-review";
 
 const makeReview = (overrides: Partial<YearInReview> = {}, stats: Partial<YearInReviewStats> = {}): YearInReview => ({
   year: 2025,

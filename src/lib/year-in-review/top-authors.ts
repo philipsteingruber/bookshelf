@@ -1,7 +1,6 @@
-export interface ReviewAuthor {
-  id: string;
-  name: string;
-}
+import { creditedAuthorsSelect, creditedAuthorsTestDefaults, type ReviewAuthor } from "./credited-authors";
+import { defineStat, statIfPresent } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
 
 /** A Finished Book with its credited authors (from `BookAuthor`, in credited order). */
 export interface AuthoredBook {
@@ -34,3 +33,10 @@ export const buildTopAuthorsStat = (finishedBooks: AuthoredBook[]): TopAuthorsSt
     .sort((a, b) => a.localeCompare(b));
   return { authors, bookCount };
 };
+
+export const topAuthorsStat = defineStat({
+  bookSelect: creditedAuthorsSelect,
+  testDefaults: creditedAuthorsTestDefaults,
+  build: ({ finishedBooks }): Pick<YearInReviewStats, "topAuthors"> =>
+    statIfPresent("topAuthors", buildTopAuthorsStat(finishedBooks)),
+});

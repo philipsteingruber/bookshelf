@@ -1,6 +1,9 @@
 import type { Book } from "@/generated/prisma/client";
 import { getYearInTimezone } from "@/lib/reading";
 
+import { defineStat } from "./stat-module";
+import type { YearInReviewStats } from "./stats";
+
 export type AbandonedReviewBook = Pick<Book, "status" | "dnfAt">;
 
 export interface AbandonedStat {
@@ -22,4 +25,10 @@ export const buildAbandonedStat = ({ year, books, settings: { timezone } }: Aban
   count: books.filter(
     (book) => book.status === "DNF" && book.dnfAt != null && getYearInTimezone(book.dnfAt, timezone) === year,
   ).length,
+});
+
+export const abandonedStat = defineStat({
+  bookSelect: { dnfAt: true },
+  testDefaults: { dnfAt: null },
+  build: (input): Pick<YearInReviewStats, "abandoned"> => ({ abandoned: buildAbandonedStat(input) }),
 });

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { LengthBook } from "./book-length";
 import { buildBookLengthStat } from "./book-length";
+import { makeFinishedBooks, makeReviewBook, makeReviewInput, READING_THRESHOLD } from "./test-fixtures";
+import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
 const makeBook = (id: number, pageCount: number, overrides: Partial<LengthBook> = {}): LengthBook => ({
   id,
@@ -35,5 +37,18 @@ describe("buildBookLengthStat", () => {
 
   it("is absent when there are no Finished Books", () => {
     expect(buildBookLengthStat([])).toBeUndefined();
+  });
+});
+
+describe("buildYearInReview", () => {
+  it("leaves a book below the Reading Threshold out of the shortest Finished Book", () => {
+    const books = [
+      ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS),
+      makeReviewBook({ id: 99, pageCount: READING_THRESHOLD - 1 }),
+    ];
+
+    const result = buildYearInReview(makeReviewInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { bookLength: { shortest: { pageCount: 300 } } } } });
   });
 });
