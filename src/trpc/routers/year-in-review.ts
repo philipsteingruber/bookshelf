@@ -14,7 +14,7 @@ const getSettings = (ctx: AuthedContext): YearInReviewSettings => ({
 });
 
 /** The book fields the Year in Review builder reads. */
-const reviewBookSelect = { id: true, status: true, pageCount: true, finishedAt: true } as const;
+const reviewBookSelect = { id: true, status: true, pageCount: true, finishedAt: true, abandonedAt: true } as const;
 
 export const yearInReviewRouter = createTRPCRouter({
   getReview: authedProcedure

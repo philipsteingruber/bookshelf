@@ -10,6 +10,7 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   status: "READ",
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
+  abandonedAt: null,
   ...overrides,
 });
 
@@ -150,6 +151,73 @@ describe("buildYearInReview", () => {
       );
 
       expect(result).toMatchObject({ review: { isInProgress: true } });
+    });
+  });
+  describe("abandoned books", () => {
+    const makeAbandonedBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =>
+      makeBook({
+        id: 100,
+        status: "DNF",
+        finishedAt: null,
+        abandonedAt: new Date("2025-06-15T12:00:00Z"),
+        ...overrides,
+      });
+
+    it("reports zero abandoned books for a year without any", () => {
+      const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5) }));
+
+      expect(result).toMatchObject({ review: { stats: { abandoned: { count: 0 } } } });
+    });
+
+    it("counts a book abandoned during the year", () => {
+      const books = [...makeFinishedBooks(5), makeAbandonedBook()];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { abandoned: { count: 1 } } } });
+    });
+
+    it("does not count a book abandoned in a different year", () => {
+      const books = [...makeFinishedBooks(5), makeAbandonedBook({ abandonedAt: new Date("2024-06-15T12:00:00Z") })];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { abandoned: { count: 0 } } } });
+    });
+
+    it("does not count a DNF without an abandon date", () => {
+      const books = [...makeFinishedBooks(5), makeAbandonedBook({ abandonedAt: null })];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { abandoned: { count: 0 } } } });
+    });
+
+    it("assigns an abandoned book to the year it was abandoned in the reader's timezone", () => {
+      // 03:00 UTC on New Year's Day 2026 is still New Year's Eve 2025 in New York
+      const books = [...makeFinishedBooks(5), makeAbandonedBook({ abandonedAt: new Date("2026-01-01T03:00:00Z") })];
+
+      const result = buildYearInReview(
+        makeInput({ books, settings: { timezone: "America/New_York", readingThreshold: READING_THRESHOLD } }),
+      );
+
+      expect(result).toMatchObject({ review: { stats: { abandoned: { count: 1 } } } });
+    });
+
+    it("does not count an abandoned book with a finish date as a Finished Book", () => {
+      const books = [...makeFinishedBooks(5), makeAbandonedBook({ finishedAt: new Date("2025-06-15T12:00:00Z") })];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { booksFinished: { count: 5 }, abandoned: { count: 1 } } } });
+    });
+
+    it("does not count a book with an abandon date whose status is no longer DNF", () => {
+      const books = [...makeFinishedBooks(5), makeAbandonedBook({ status: "READING" })];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { abandoned: { count: 0 } } } });
     });
   });
 });
