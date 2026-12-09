@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BookWithSeries } from "@/lib/types/book";
-import { createFakeBook, createFakeReadingGoal, createMockCaller } from "@/lib/test-utils";
+import { createFakeBook, createFakeReadingGoal, createFakeReadingProgress, createMockCaller } from "@/lib/test-utils";
 import { yearInReviewRouter } from "@/trpc/routers/year-in-review";
 
 const finishedBooksIn = (year: number, count: number): BookWithSeries[] =>
@@ -13,6 +13,13 @@ const finishedBooksIn = (year: number, count: number): BookWithSeries[] =>
       finishedAt: new Date(`${year}-06-15T12:00:00Z`),
     }),
   );
+
+/** A caller whose user has logged no reading progress unless a test says otherwise. */
+const createReviewCaller = (): ReturnType<typeof createMockCaller<typeof yearInReviewRouter>> => {
+  const mockCaller = createMockCaller(yearInReviewRouter);
+  vi.mocked(mockCaller.mockDb.readingProgress.findMany).mockResolvedValue([]);
+  return mockCaller;
+};
 
 describe("yearInReviewRouter", () => {
   beforeEach(() => {
@@ -26,7 +33,7 @@ describe("yearInReviewRouter", () => {
 
   describe("getReview", () => {
     it("returns the review of an eligible year", async () => {
-      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      const { caller, mockDb } = createReviewCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
 
       const review = await caller.getReview(2025);
@@ -35,7 +42,7 @@ describe("yearInReviewRouter", () => {
     });
 
     it("includes the goal result when the year has a goal", async () => {
-      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      const { caller, mockDb } = createReviewCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
       vi.mocked(mockDb.readingGoal.findUnique).mockResolvedValue(createFakeReadingGoal({ year: 2025, goal: 10 }));
 
@@ -45,7 +52,7 @@ describe("yearInReviewRouter", () => {
     });
 
     it("leaves the goal result out when the year has no goal", async () => {
-      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      const { caller, mockDb } = createReviewCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
       vi.mocked(mockDb.readingGoal.findUnique).mockResolvedValue(null);
 
@@ -55,7 +62,7 @@ describe("yearInReviewRouter", () => {
     });
 
     it("reads only the signed-in user's books", async () => {
-      const { caller, mockDb, mockUser } = createMockCaller(yearInReviewRouter);
+      const { caller, mockDb, mockUser } = createReviewCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
 
       await caller.getReview(2025);
@@ -65,15 +72,47 @@ describe("yearInReviewRouter", () => {
       );
     });
 
+    it("credits the user's logged progress to Pages Read", async () => {
+      const { caller, mockDb, mockUser } = createReviewCaller();
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        ...finishedBooksIn(2025, 5),
+        createFakeBook({ id: 99, status: "READING", pageCount: 100, finishedAt: null }),
+      ]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        createFakeReadingProgress({
+          userId: mockUser.id,
+          bookId: 99,
+          progress: 50,
+          createdAt: new Date("2025-08-01T12:00:00Z"),
+        }),
+      ]);
+
+      const review = await caller.getReview(2025);
+
+      // Five finished books of 300 pages each, plus half of the book in progress
+      expect(review.stats.pagesRead).toEqual({ total: 1550 });
+    });
+
+    it("reads only the signed-in user's reading progress", async () => {
+      const { caller, mockDb, mockUser } = createReviewCaller();
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+
+      await caller.getReview(2025);
+
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ userId: mockUser.id }) }),
+      );
+    });
+
     it("rejects an ineligible year as not found", async () => {
-      const { caller, mockDb } = createMockCaller(yearInReviewRouter);
+      const { caller, mockDb } = createReviewCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 4));
 
       await expect(caller.getReview(2025)).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
 
     it("rejects a year that is not a whole number", async () => {
-      const { caller } = createMockCaller(yearInReviewRouter);
+      const { caller } = createReviewCaller();
 
       await expect(caller.getReview(2025.5)).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });

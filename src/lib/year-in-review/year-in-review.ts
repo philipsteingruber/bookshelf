@@ -1,6 +1,9 @@
 import type { Book } from "@/generated/prisma/client";
 import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-utils";
 
+import type { BusiestMonthStat, PagesReadProgress, PagesReadStat } from "./pages-read";
+import { buildPagesReadStats } from "./pages-read";
+
 export type YearInReviewBook = Pick<
   Book,
   "id" | "status" | "pageCount" | "finishedAt" | "title" | "author" | "coverUrl" | "rating" | "abandonedAt"
@@ -15,6 +18,8 @@ export interface YearInReviewInput {
   year: number;
   now: Date;
   books: YearInReviewBook[];
+  /** All of the reader's logged progress, not only the year's: earlier entries are the baseline for Pages Read. */
+  progress: PagesReadProgress[];
   goal: number | null;
   settings: YearInReviewSettings;
 }
@@ -73,6 +78,9 @@ export interface HighestRatedStat {
 
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
+  pagesRead?: PagesReadStat;
+  /** Absent when nothing was read in the year. */
+  busiestMonth?: BusiestMonthStat;
   abandoned: AbandonedStat;
   bookLength?: BookLengthStat;
   /** Absent when no author has more than one Finished Book. */
@@ -192,6 +200,12 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
+        ...buildPagesReadStats({
+          year: input.year,
+          timezone: input.settings.timezone,
+          books: input.books,
+          progress: input.progress,
+        }),
         abandoned: buildAbandonedStat(input.books, input.year, input.settings),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
