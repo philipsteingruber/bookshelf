@@ -27,19 +27,19 @@ describe("deriveStatus", () => {
     expect(deriveStatus(2, 50, true)).toBe("DNF");
   });
 
-  it("returns READ when read_status=1", () => {
+  it("returns READ when CWA marks the book read", () => {
     expect(deriveStatus(1, null, false)).toBe("READ");
   });
 
-  it("returns READ when koboreadpct=100", () => {
+  it("returns READ when koboreadpct is 100%", () => {
     expect(deriveStatus(0, 100, false)).toBe("READ");
   });
 
-  it("returns READING when read_status=2", () => {
+  it("returns READING when CWA marks the book as reading", () => {
     expect(deriveStatus(2, null, false)).toBe("READING");
   });
 
-  it("returns READING when koboreadpct is between 1 and 99", () => {
+  it("returns READING when koboreadpct is partial", () => {
     expect(deriveStatus(0, 50, false)).toBe("READING");
     expect(deriveStatus(0, 1, false)).toBe("READING");
     expect(deriveStatus(0, 99, false)).toBe("READING");
@@ -211,11 +211,11 @@ describe("deriveAbsStatus", () => {
     expect(deriveAbsStatus(40, true)).toBe("READ");
   });
 
-  it("returns READ when progress is 100 even if isFinished is false", () => {
+  it("returns READ when progress is 100% even if isFinished is false", () => {
     expect(deriveAbsStatus(100, false)).toBe("READ");
   });
 
-  it("returns READING when progress is between 1 and 99 and not finished", () => {
+  it("returns READING when progress is partial and not finished", () => {
     expect(deriveAbsStatus(1, false)).toBe("READING");
     expect(deriveAbsStatus(99, false)).toBe("READING");
   });
@@ -226,7 +226,7 @@ describe("deriveAbsStatus", () => {
 });
 
 describe("normalizeProgressPercent", () => {
-  it("strips float noise left by converting a 0–1 fraction to a percentage", () => {
+  it("strips float noise left by converting a fraction to a percentage", () => {
     expect(normalizeProgressPercent(0.116 * 100)).toBe(11.6);
   });
 

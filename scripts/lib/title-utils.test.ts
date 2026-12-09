@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { titleWords, titlesMatch } from "./title-utils";
 
 describe("titleWords", () => {
-  it("returns only words longer than 2 characters", () => {
+  it("drops short filler words", () => {
     const result = titleWords("A it in Lord");
     expect(result.has("lord")).toBe(true);
     expect(result.has("a")).toBe(false);
@@ -44,7 +44,7 @@ describe("titlesMatch", () => {
     expect(titlesMatch("Gaunt's Ghosts", "Gaunts Ghosts")).toBe(true);
   });
 
-  it("returns false when the only shared words are 2 characters or shorter", () => {
+  it("returns false when the only shared words are short filler words", () => {
     expect(titlesMatch("A is it", "A is it")).toBe(false);
   });
 });

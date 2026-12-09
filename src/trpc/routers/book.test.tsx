@@ -20,7 +20,7 @@ describe("bookRouter", () => {
   describe("createBook", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should create book successfully with valid data", async () => {
+    it("creates book successfully with valid data", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const fakeBookData = {
@@ -39,7 +39,7 @@ describe("bookRouter", () => {
       expect(result.book).toEqual(createdBook);
     });
 
-    it("should detect duplicate series position via P2002 constraint", async () => {
+    it("detects duplicate series position via P2002 constraint", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.series.upsert).mockResolvedValue({
@@ -68,7 +68,7 @@ describe("bookRouter", () => {
       ).rejects.toMatchObject({ code: "CONFLICT" });
     });
 
-    it("should detect duplicate ISBN (same ISBN + user)", async () => {
+    it("detects duplicate ISBN (same ISBN + user)", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const prevBookData = {
@@ -90,7 +90,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should create book with READ status when alreadyRead is true", async () => {
+    it("creates book with READ status when alreadyRead is true", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const finishedAt = new Date("2024-06-01T12:00:00");
@@ -128,7 +128,7 @@ describe("bookRouter", () => {
       expect(createCall.data.rating).toBe(4);
     });
 
-    it("should create book with null startedAt and rating when only finishedAt is provided", async () => {
+    it("creates book with null startedAt and rating when only finishedAt is provided", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const finishedAt = new Date("2024-06-01T12:00:00");
@@ -160,7 +160,7 @@ describe("bookRouter", () => {
       expect(createCall.data.rating).toBeNull();
     });
 
-    it("should not set status when alreadyRead is absent", async () => {
+    it("does not set status when alreadyRead is absent", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const bookData = {
@@ -186,7 +186,7 @@ describe("bookRouter", () => {
   describe("updateReadingStatus", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should update status to READ (and set finishedAt and progress to 100)", async () => {
+    it("updates status to READ with finishedAt set and progress at 100%", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const originalBook = createFakeBook({
@@ -220,7 +220,7 @@ describe("bookRouter", () => {
       expect(result.updatedBook.progress).toEqual(100);
     });
 
-    it("should update status to READING (and set startedAt)", async () => {
+    it("updates status to READING with startedAt set", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const originalBook = createFakeBook({
@@ -255,7 +255,7 @@ describe("bookRouter", () => {
       expect(result.updatedBook.startedAt).toBeInstanceOf(Date);
     });
 
-    it("should create initial 0% ReadingProgress entry when status changes to READING", async () => {
+    it("creates initial 0% ReadingProgress entry when status changes to READING", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ status: "TO_READ" });
@@ -290,7 +290,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should not create duplicate 0% ReadingProgress entry if one already exists", async () => {
+    it("does not create duplicate 0% ReadingProgress entry if one already exists", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ status: "TO_READ" });
@@ -327,7 +327,7 @@ describe("bookRouter", () => {
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it("should update status to TO_READ (resets progress/startedAt/finishedAt)", async () => {
+    it("updates status to TO_READ (resets progress/startedAt/finishedAt)", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const originalBook = createFakeBook({
@@ -365,7 +365,7 @@ describe("bookRouter", () => {
       expect(result.updatedBook.progress).toEqual(0);
     });
 
-    it("should delete all ReadingProgress entries when status changes to TO_READ", async () => {
+    it("deletes all ReadingProgress entries when status changes to TO_READ", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ status: "READING", progress: 50 });
@@ -396,7 +396,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should delete all ReadingProgress entries when status changes to READ_NEXT", async () => {
+    it("deletes all ReadingProgress entries when status changes to READ_NEXT", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ status: "READING", progress: 50 });
@@ -427,7 +427,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should throw error when book not found", async () => {
+    it("throws error when book not found", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
@@ -437,7 +437,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should throw error when user doesn't own book", async () => {
+    it("throws error when user doesn't own book", async () => {
       const fakeOwner = createFakeUser({ id: "1" });
       const fakeRequester = createFakeUser({ id: "2" });
       const { mockDb, caller } = createMockCaller(bookRouter, {
@@ -541,7 +541,7 @@ describe("bookRouter", () => {
   describe("updatePageCount", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should update page count successfully", async () => {
+    it("updates page count successfully", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const originalBookData = { pageCount: 100 };
@@ -565,7 +565,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should throw error when book not found", async () => {
+    it("throws error when book not found", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
@@ -575,7 +575,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should throw an error when user doesn't own book", async () => {
+    it("throws an error when user doesn't own book", async () => {
       const fakeOwner = createFakeUser({ id: "1" });
       const fakeRequester = createFakeUser({ id: "2" });
 
@@ -596,7 +596,7 @@ describe("bookRouter", () => {
   describe("getBook", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should return book when user owns it", async () => {
+    it("returns book when user owns it", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook();
@@ -607,7 +607,7 @@ describe("bookRouter", () => {
 
       expect(result.book).toEqual(fakeBook);
     });
-    it("should throw FORBIDDEN when user doesn't own book", async () => {
+    it("throws FORBIDDEN when user doesn't own book", async () => {
       const fakeOwner = createFakeUser({ id: "1" });
       const fakeRequester = createFakeUser({ id: "2" });
       const { mockDb, caller, mockLogger } = createMockCaller(bookRouter, {
@@ -623,7 +623,7 @@ describe("bookRouter", () => {
       });
       expect(mockLogger.warn).toHaveBeenCalled();
     });
-    it("should throw NOT_FOUND when book doesn't exist", async () => {
+    it("throws NOT_FOUND when book doesn't exist", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
@@ -643,7 +643,7 @@ describe("bookRouter", () => {
 
     beforeEach(() => vi.clearAllMocks());
 
-    it("should return all books when no filters applied", async () => {
+    it("returns all books when no filters applied", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook1Data = {
@@ -666,7 +666,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should filter by status (READING, READ, TO_READ)", async () => {
+    it("filters by status (READING, READ, TO_READ)", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook1 = createFakeBook({ status: "READING" });
@@ -685,7 +685,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should filter by search term", async () => {
+    it("filters by search term", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({
@@ -711,7 +711,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should sort by title ascending", async () => {
+    it("sorts by title ascending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook1 = createFakeBook({ title: "Book 1" });
@@ -733,7 +733,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should sort by title descending", async () => {
+    it("sorts by title descending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook1 = createFakeBook({ title: "Book 1" });
@@ -755,7 +755,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should sort by createdAt ascending", async () => {
+    it("sorts by createdAt ascending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook1 = createFakeBook({ createdAt: subDays(new Date(), 1) });
@@ -777,7 +777,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should sort by createdAt descending", async () => {
+    it("sorts by createdAt descending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook1 = createFakeBook({ createdAt: subDays(new Date(), 1) });
@@ -799,7 +799,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should respect limit parameter", async () => {
+    it("respects limit parameter", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook();
@@ -818,7 +818,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should combine filters and sorting correctly", async () => {
+    it("applies filters together with sorting", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook1 = createFakeBook({ title: "Book 1" });
@@ -849,7 +849,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should return empty array when no matches found", async () => {
+    it("returns empty array when no matches found", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -863,7 +863,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should return totalCount alongside books", async () => {
+    it("returns totalCount alongside books", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook();
@@ -879,7 +879,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should calculate skip from page parameter", async () => {
+    it("calculates skip from page parameter", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook();
@@ -897,7 +897,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should default to skip 0 when no page provided", async () => {
+    it("defaults to skip 0 when no page provided", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -912,7 +912,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should sort by series with multi-column orderBy", async () => {
+    it("sorts by series with multi-column orderBy", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -927,7 +927,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should filter by rating with gte operator", async () => {
+    it("filters by rating with gte operator", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -948,7 +948,7 @@ describe("bookRouter", () => {
   describe("getSeriesList", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should return series data with book counts", async () => {
+    it("returns series data with book counts", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const heresyBooks = [
@@ -988,7 +988,7 @@ describe("bookRouter", () => {
       expect(result.seriesData[1].books).toEqual(gauntBooks);
     });
 
-    it("should return empty array when no series exist", async () => {
+    it("returns empty array when no series exist", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.series.findMany).mockResolvedValue([]);
@@ -998,7 +998,7 @@ describe("bookRouter", () => {
       expect(result.seriesData).toEqual([]);
     });
 
-    it("should limit books per series to 5", async () => {
+    it("limits the books loaded per series", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.series.findMany).mockResolvedValue([]);
@@ -1014,7 +1014,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should only query series for the current user", async () => {
+    it("only queries series for the current user", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.series.findMany).mockResolvedValue([]);
@@ -1032,7 +1032,7 @@ describe("bookRouter", () => {
   describe("getDashBoardBooks", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should return reading books sorted by latest reading progress", async () => {
+    it("returns reading books sorted by latest reading progress", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const progressDate = new Date();
@@ -1062,7 +1062,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should return correct readingBooksCount from count query", async () => {
+    it("returns readingBooksCount from the count query", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -1078,7 +1078,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should return read next books ordered by updatedAt desc", async () => {
+    it("returns read next books ordered by updatedAt desc", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const readNextBook = createFakeBook({
@@ -1094,7 +1094,7 @@ describe("bookRouter", () => {
       expect(result.readNextBooks).toEqual([readNextBook]);
     });
 
-    it("should return correct readNextBooksCount from count query", async () => {
+    it("returns readNextBooksCount from the count query", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -1105,7 +1105,7 @@ describe("bookRouter", () => {
       expect(result.readNextBooksCount).toEqual(15);
     });
 
-    it("should return recently finished books within 2 weeks", async () => {
+    it("returns books finished within the recent window", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const recentBook = createFakeBook({
@@ -1131,7 +1131,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should scope all queries to current user", async () => {
+    it("scopes all queries to current user", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -1166,7 +1166,7 @@ describe("bookRouter", () => {
       vi.clearAllMocks();
     });
 
-    it("should delete book successfully when user owns it", async () => {
+    it("deletes book successfully when user owns it", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook();
@@ -1181,7 +1181,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should delete associated cover image from Vercel Blob when book has cover", async () => {
+    it("deletes associated cover image from Vercel Blob when book has cover", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const coverUrl = "https://test.public.blob.vercel-storage.com/covers/123";
@@ -1195,7 +1195,7 @@ describe("bookRouter", () => {
       expect(mockDel).toHaveBeenCalledWith(coverUrl);
     });
 
-    it("should throw NOT_FOUND when book doesn't exist", async () => {
+    it("throws NOT_FOUND when book doesn't exist", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
@@ -1205,7 +1205,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should throw FORBIDDEN when user doesn't own book", async () => {
+    it("throws FORBIDDEN when user doesn't own book", async () => {
       const { mockDb, caller, mockLogger } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
@@ -1221,7 +1221,7 @@ describe("bookRouter", () => {
   describe("updateBook", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should update book fields successfully", async () => {
+    it("updates book fields successfully", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({
@@ -1250,7 +1250,7 @@ describe("bookRouter", () => {
       expect(result.book.pageCount).toEqual(updateData.pageCount);
     });
 
-    it("should recalculate titleSort when title is updated", async () => {
+    it("recalculates titleSort when title is updated", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({
@@ -1282,7 +1282,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should recalculate authorSort when author is updated", async () => {
+    it("recalculates authorSort when author is updated", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({
@@ -1314,7 +1314,7 @@ describe("bookRouter", () => {
       );
     });
 
-    it("should detect duplicate series position via P2002 constraint", async () => {
+    it("detects duplicate series position via P2002 constraint", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ id: 1, seriesId: "series-id-1", seriesIndex: 1 });
@@ -1339,7 +1339,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should detect duplicate ISBN (excluding self)", async () => {
+    it("detects duplicate ISBN (excluding self)", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({
@@ -1366,7 +1366,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should delete old cover from Vercel Blob when cover URL changes", async () => {
+    it("deletes old cover from Vercel Blob when cover URL changes", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const oldCoverUrl = "https://test.public.blob.vercel-storage.com/covers/old";
@@ -1387,7 +1387,7 @@ describe("bookRouter", () => {
       expect(mockDel).toHaveBeenCalledWith(oldCoverUrl);
     });
 
-    it("should throw NOT_FOUND when book doesn't exist", async () => {
+    it("throws NOT_FOUND when book doesn't exist", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
@@ -1402,7 +1402,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should throw FORBIDDEN when user doesn't own book", async () => {
+    it("throws FORBIDDEN when user doesn't own book", async () => {
       const { mockDb, caller, mockLogger } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
@@ -1422,7 +1422,7 @@ describe("bookRouter", () => {
   });
 
   describe("updateRating", () => {
-    it("should set a rating successfully", async () => {
+    it("sets a rating successfully", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const book = createFakeBook({ id: 1, userId: "test-user-123", rating: null });
@@ -1440,7 +1440,7 @@ describe("bookRouter", () => {
       expect(result.book.rating).toBe(4);
     });
 
-    it("should clear a rating by setting null", async () => {
+    it("clears a rating by setting null", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const book = createFakeBook({ id: 1, userId: "test-user-123", rating: 4 });
@@ -1458,7 +1458,7 @@ describe("bookRouter", () => {
       expect(result.book.rating).toBeNull();
     });
 
-    it("should throw FORBIDDEN when book belongs to another user", async () => {
+    it("throws FORBIDDEN when book belongs to another user", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const book = createFakeBook({ id: 1, userId: "other-user-456" });
@@ -1467,7 +1467,7 @@ describe("bookRouter", () => {
       await expect(caller.updateRating({ bookId: 1, rating: 3 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
 
-    it("should throw NOT_FOUND when book does not exist", async () => {
+    it("throws NOT_FOUND when book does not exist", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
@@ -1475,13 +1475,13 @@ describe("bookRouter", () => {
       await expect(caller.updateRating({ bookId: 999, rating: 3 })).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
 
-    it("should reject a rating below 1", async () => {
+    it("rejects a rating below the minimum", async () => {
       const { caller } = createMockCaller(bookRouter);
 
       await expect(caller.updateRating({ bookId: 1, rating: 0 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
-    it("should reject a rating above 5", async () => {
+    it("rejects a rating above the maximum", async () => {
       const { caller } = createMockCaller(bookRouter);
 
       await expect(caller.updateRating({ bookId: 1, rating: 6 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
@@ -1491,7 +1491,7 @@ describe("bookRouter", () => {
   describe("Edge Cases", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("should handle books with special characters in title/author", async () => {
+    it("handles books with special characters in title/author", async () => {
       const { caller, mockDb } = createMockCaller(bookRouter);
 
       const specialCharacterBook = {
@@ -1517,7 +1517,7 @@ describe("bookRouter", () => {
       });
     });
 
-    it("should handle concurrent updates to same book (transaction safety)", async () => {
+    it("handles concurrent updates to same book (transaction safety)", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ status: "READING", progress: 50 });

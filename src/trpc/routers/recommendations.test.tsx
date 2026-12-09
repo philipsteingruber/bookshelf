@@ -121,7 +121,7 @@ describe("recommendationsRouter", () => {
 
     // --- Recommendation path ---
 
-    it("routes to recommendation path and returns 5 enriched books", async () => {
+    it("returns enriched book recommendations for a recommendation request", async () => {
       const { caller } = createMockCaller(recommendationsRouter, { mockDb });
       mockMessagesCreate
         .mockResolvedValueOnce(makeClassifyResponse("recommendation"))
@@ -222,7 +222,7 @@ describe("recommendationsRouter", () => {
 
     // --- Question path ---
 
-    it("routes to answer path and returns text with no books", async () => {
+    it("answers a question without books when the answer names none", async () => {
       const { caller } = createMockCaller(recommendationsRouter, { mockDb });
       mockMessagesCreate
         .mockResolvedValueOnce(makeClassifyResponse("question"))
@@ -240,7 +240,7 @@ describe("recommendationsRouter", () => {
       expect(result.books).toHaveLength(0);
     });
 
-    it("routes to answer path and returns text with 1-3 enriched books", async () => {
+    it("answers a question with the enriched books the answer names", async () => {
       const { caller } = createMockCaller(recommendationsRouter, { mockDb });
       mockMessagesCreate
         .mockResolvedValueOnce(makeClassifyResponse("question"))

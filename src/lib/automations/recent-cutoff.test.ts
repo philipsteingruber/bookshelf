@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { getRecentCutoff, isRecentWindow } from "./recent-cutoff";
 
 describe("getRecentCutoff", () => {
+  // eslint-disable-next-line vitest/valid-title -- "24h" is the window's identifier, not a magic number
   it("returns the instant exactly a day before now for the 24h window", () => {
     const now = new Date("2026-10-26T15:30:00Z");
 

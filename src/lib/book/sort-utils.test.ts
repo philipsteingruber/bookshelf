@@ -13,7 +13,7 @@ describe("toOrderBy", () => {
     expect(toOrderBy("author", "desc")).toEqual({ authorSort: "desc" });
   });
 
-  it("returns 3-field relation sort array for series", () => {
+  it("sorts series by series name, then series index, then title", () => {
     expect(toOrderBy("series", "asc")).toEqual([
       { series: { nameSort: "asc" } },
       { seriesIndex: "asc" },
@@ -27,7 +27,7 @@ describe("toOrderBy", () => {
     ]);
   });
 
-  it("returns 2-field nulls-last array for finishedAt", () => {
+  it("sorts finishedAt with nulls last, then by title", () => {
     expect(toOrderBy("finishedAt", "desc")).toEqual([
       { finishedAt: { sort: "desc", nulls: "last" } },
       { titleSort: "asc" },

@@ -65,6 +65,7 @@ describe("parseCoverUrl", () => {
     expect(parseCoverUrl("http://[::127.0.0.1]/cover.jpg")).toBeNull();
   });
 
+  // eslint-disable-next-line vitest/valid-title -- "6to4" is the name of an IPv6 transition mechanism
   it("rejects a 6to4 address, which embeds an IPv4 address", () => {
     expect(parseCoverUrl("http://[2002:7f00:1::]/cover.jpg")).toBeNull();
   });

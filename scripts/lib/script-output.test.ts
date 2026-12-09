@@ -24,7 +24,7 @@ describe("parseMaintenanceChanges", () => {
     expect(parseMaintenanceChanges("")).toBeNull();
   });
 
-  it("ignores surrounding output and finds the result line", () => {
+  it("finds the result line amid surrounding output", () => {
     const output = "Processing 10 books…\nAll done.\nMAINTENANCE_RESULT: changes=2\n";
     expect(parseMaintenanceChanges(output)).toBe(2);
   });

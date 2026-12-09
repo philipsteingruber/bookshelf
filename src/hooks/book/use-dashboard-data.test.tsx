@@ -28,7 +28,7 @@ describe("useDashBoardData", () => {
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(createMockUseQueryReturn({ data: undefined }));
   });
 
-  it("should return empty arrays when data is undefined", () => {
+  it("returns empty arrays when data is undefined", () => {
     const { result } = renderHook(() => useDashBoardData());
 
     expect(result.current.readingBooks).toEqual([]);
@@ -38,7 +38,7 @@ describe("useDashBoardData", () => {
     expect(result.current.readNextBooksCount).toBe(0);
   });
 
-  it("should return reading books from data", () => {
+  it("returns reading books from data", () => {
     const fakeReadingBooks = [
       createFakeBook({ id: 1, title: "Reading Book 1" }),
       createFakeBook({ id: 2, title: "Reading Book 2" }),
@@ -62,7 +62,7 @@ describe("useDashBoardData", () => {
     expect(result.current.readingBooksCount).toBe(5);
   });
 
-  it("should return read next books from data", () => {
+  it("returns read next books from data", () => {
     const fakeReadNextBooks = [createFakeBook({ id: 3, title: "Read Next Book 1" })];
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
@@ -83,7 +83,7 @@ describe("useDashBoardData", () => {
     expect(result.current.readNextBooksCount).toBe(3);
   });
 
-  it("should return recently read books from data", () => {
+  it("returns recently read books from data", () => {
     const fakeRecentlyReadBooks = [createFakeBook({ id: 4, title: "Recently Read Book" })];
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
@@ -103,7 +103,7 @@ describe("useDashBoardData", () => {
     expect(result.current.recentlyReadBooks).toEqual(fakeRecentlyReadBooks);
   });
 
-  it("should pass through isPending from query", () => {
+  it("passes through isPending from query", () => {
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
       createMockUseQueryReturn({
         data: undefined,
@@ -116,7 +116,7 @@ describe("useDashBoardData", () => {
     expect(result.current.isPending).toBe(true);
   });
 
-  it("should pass through isError and error from query", () => {
+  it("passes through the query's error state", () => {
     const mockError = new Error("Test error");
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(

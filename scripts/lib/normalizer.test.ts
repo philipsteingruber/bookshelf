@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import { buildCompositeKey, normalizeAuthor, normalizeTitle, stripSubtitle } from "./normalizer";
 
 describe("normalizeTitle", () => {
-  it("lowercases and trims", () => {
-    expect(normalizeTitle("  Blood Pact  ")).toBe("blood pact");
+  it("lowercases the title", () => {
+    expect(normalizeTitle("Blood Pact")).toBe("blood pact");
+  });
+
+  it("trims surrounding whitespace", () => {
+    expect(normalizeTitle("  blood pact  ")).toBe("blood pact");
   });
 
   it("strips leading 'The '", () => {
@@ -65,8 +69,12 @@ describe("stripSubtitle", () => {
 });
 
 describe("normalizeAuthor", () => {
-  it("lowercases and trims", () => {
-    expect(normalizeAuthor("  Dan Abnett  ")).toBe("dan abnett");
+  it("lowercases the author", () => {
+    expect(normalizeAuthor("Dan Abnett")).toBe("dan abnett");
+  });
+
+  it("trims surrounding whitespace", () => {
+    expect(normalizeAuthor("  dan abnett  ")).toBe("dan abnett");
   });
 
   it("preserves punctuation", () => {

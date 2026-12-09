@@ -124,12 +124,18 @@ describe("computeAbsResults — status", () => {
     expect(statusUpdates[0]!.newStatus).toBe("READING");
   });
 
-  it("upgrades to READ and uses ABS's finishedAt timestamp when available", () => {
+  it("upgrades a finished book to READ", () => {
+    const abs = makeAbs({ isFinished: true, progressPercent: 100 });
+    const bookshelf = makeBookshelf({ status: "READING" });
+    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(statusUpdates[0]!.newStatus).toBe("READ");
+  });
+
+  it("uses ABS's finishedAt timestamp for the READ upgrade when available", () => {
     const finishedAt = new Date("2026-01-01T00:00:00Z");
     const abs = makeAbs({ isFinished: true, progressPercent: 100, finishedAt });
     const bookshelf = makeBookshelf({ status: "READING" });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
-    expect(statusUpdates[0]!.newStatus).toBe("READ");
     expect(statusUpdates[0]!.newFinishedAt).toEqual(finishedAt);
   });
 

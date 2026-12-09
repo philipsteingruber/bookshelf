@@ -53,11 +53,11 @@ describe("extractYear", () => {
     expect(extractYear(null)).toBeNull();
   });
 
-  it("returns null for a year below 1000", () => {
+  it("returns null for a year with fewer than four digits", () => {
     expect(extractYear("0999-01-01")).toBeNull();
   });
 
-  it("accepts a year of exactly 1000", () => {
+  it("accepts the earliest four-digit year", () => {
     expect(extractYear("1000-01-01")).toBe(1000);
   });
 });

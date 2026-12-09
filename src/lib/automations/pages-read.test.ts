@@ -31,7 +31,7 @@ describe("computePagesRead", () => {
     expect(result.days[0].pages).toBe(20);
   });
 
-  it("counts nothing for a drop and measures the next increase from the lower value", () => {
+  it("counts a drop as nothing, measuring the next increase from the lower value", () => {
     const rows = [
       row({ progress: 80, createdAt: new Date("2025-12-30T12:00:00Z") }),
       row({ progress: 0, createdAt: new Date("2026-01-01T12:00:00Z") }),

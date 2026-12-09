@@ -5,13 +5,13 @@ import { useDialogState } from "./use-dialog-state";
 
 describe("useDialogState", () => {
   describe("Initial state and basic operations", () => {
-    it("should return isOpen as false initially", () => {
+    it("returns isOpen as false initially", () => {
       const { result } = renderHook(() => useDialogState());
 
       expect(result.current.isOpen).toBe(false);
     });
 
-    it("should update isOpen when setIsOpen is called directly", () => {
+    it("updates isOpen when setIsOpen is called directly", () => {
       const { result } = renderHook(() => useDialogState());
 
       act(() => {
@@ -27,7 +27,7 @@ describe("useDialogState", () => {
       expect(result.current.isOpen).toBe(false);
     });
 
-    it("should open dialog when handleOpenChange is called with true", () => {
+    it("opens dialog when handleOpenChange is called with true", () => {
       const { result } = renderHook(() => useDialogState());
 
       act(() => {
@@ -37,7 +37,7 @@ describe("useDialogState", () => {
       expect(result.current.isOpen).toBe(true);
     });
 
-    it("should close dialog when handleOpenChange is called with false", () => {
+    it("closes dialog when handleOpenChange is called with false", () => {
       const { result } = renderHook(() => useDialogState());
 
       // First open the dialog
@@ -57,7 +57,7 @@ describe("useDialogState", () => {
   });
 
   describe("onClose callback", () => {
-    it("should call onClose callback when dialog closes", () => {
+    it("calls onClose callback when dialog closes", () => {
       const onClose = vi.fn();
       const { result } = renderHook(() => useDialogState({ onClose }));
 
@@ -76,7 +76,7 @@ describe("useDialogState", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it("should not call onClose callback when dialog opens", () => {
+    it("does not call onClose callback when dialog opens", () => {
       const onClose = vi.fn();
       const { result } = renderHook(() => useDialogState({ onClose }));
 
@@ -89,7 +89,7 @@ describe("useDialogState", () => {
   });
 
   describe("preventClose option", () => {
-    it("should prevent closing when preventClose is true", () => {
+    it("prevents closing when preventClose is true", () => {
       const { result } = renderHook(() => useDialogState({ preventClose: true }));
 
       // Open the dialog
@@ -107,7 +107,7 @@ describe("useDialogState", () => {
       expect(result.current.isOpen).toBe(true);
     });
 
-    it("should allow opening even when preventClose is true", () => {
+    it("allows opening even when preventClose is true", () => {
       const { result } = renderHook(() => useDialogState({ preventClose: true }));
 
       act(() => {
@@ -117,7 +117,7 @@ describe("useDialogState", () => {
       expect(result.current.isOpen).toBe(true);
     });
 
-    it("should allow closing when preventClose is false (default behavior)", () => {
+    it("allows closing when preventClose is false (default behavior)", () => {
       const { result } = renderHook(() => useDialogState());
 
       // Open the dialog

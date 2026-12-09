@@ -14,79 +14,79 @@ import {
 
 describe("bookUtils", () => {
   describe("parseReadStatus", () => {
-    it("should return 'To Read' for TO_READ", () => {
+    it("returns 'To Read' for TO_READ", () => {
       expect(parseReadStatus(ReadStatus.TO_READ)).toEqual("To Read");
     });
 
-    it("should return 'Reading' for READING", () => {
+    it("returns 'Reading' for READING", () => {
       expect(parseReadStatus(ReadStatus.READING)).toEqual("Reading");
     });
 
-    it("should return 'Finished' for READ", () => {
+    it("returns 'Finished' for READ", () => {
       expect(parseReadStatus(ReadStatus.READ)).toEqual("Finished");
     });
 
-    it("should return 'DNF' for DNF", () => {
+    it("returns 'DNF' for DNF", () => {
       expect(parseReadStatus(ReadStatus.DNF)).toEqual("DNF");
     });
 
-    it("should return 'Read Next' for READ_NEXT", () => {
+    it("returns 'Read Next' for READ_NEXT", () => {
       expect(parseReadStatus(ReadStatus.READ_NEXT)).toEqual("Read Next");
     });
   });
 
   describe("getStatusButtonStyle", () => {
-    it("should return orange gradient for TO_READ", () => {
+    it("returns orange gradient for TO_READ", () => {
       expect(getStatusButtonStyle(ReadStatus.TO_READ)).toContain("orange");
     });
 
-    it("should return blue gradient for READING", () => {
+    it("returns blue gradient for READING", () => {
       expect(getStatusButtonStyle(ReadStatus.READING)).toContain("blue");
     });
 
-    it("should return green gradient for READ", () => {
+    it("returns green gradient for READ", () => {
       expect(getStatusButtonStyle(ReadStatus.READ)).toContain("green");
     });
 
-    it("should return red gradient for DNF", () => {
+    it("returns red gradient for DNF", () => {
       expect(getStatusButtonStyle(ReadStatus.DNF)).toContain("red");
     });
 
-    it("should return purple gradient for READ_NEXT", () => {
+    it("returns purple gradient for READ_NEXT", () => {
       expect(getStatusButtonStyle(ReadStatus.READ_NEXT)).toContain("purple");
     });
   });
 
   describe("createTitleSort", () => {
-    it("should move 'The' to the end", () => {
+    it("moves 'The' to the end", () => {
       expect(createTitleSort("The Book")).toEqual("Book, The");
     });
 
-    it("should handle lowercase 'the'", () => {
+    it("handles lowercase 'the'", () => {
       expect(createTitleSort("the Book")).toEqual("Book, The");
     });
 
-    it("should return unchanged if no 'The' prefix", () => {
+    it("returns unchanged if no 'The' prefix", () => {
       const title = "Book";
       expect(createTitleSort(title)).toEqual(title);
     });
 
-    it("should handle single word title 'The' correctly", () => {
+    it("leaves the single-word title 'The' unchanged", () => {
       const title = "The";
       expect(createTitleSort(title)).toEqual(title);
     });
   });
 
   describe("createAuthorSort", () => {
-    it("should reformat 'First Last' -> 'Last, First'", () => {
+    it("reformats 'First Last' -> 'Last, First'", () => {
       expect(createAuthorSort("First Last")).toEqual("Last, First");
     });
 
-    it("should handle single name authors", () => {
+    it("handles single name authors", () => {
       expect(createAuthorSort("SingleName")).toEqual("SingleName");
     });
 
-    it("should handle multi-part surnames", () => {
+    it("handles multi-part surnames", () => {
       expect(createAuthorSort("First Van Last")).toEqual("Van Last, First");
     });
   });
@@ -146,19 +146,19 @@ describe("bookUtils", () => {
   });
 
   describe("formatSeriesIndex", () => {
-    it("should return integer as-is for whole numbers", () => {
+    it("returns integer as-is for whole numbers", () => {
       expect(formatSeriesIndex(1)).toEqual(1);
     });
 
-    it("should return decimal as-is for non-whole numbers", () => {
+    it("returns decimal as-is for non-whole numbers", () => {
       expect(formatSeriesIndex(1.5)).toEqual(1.5);
     });
 
-    it("should return 0 as-is", () => {
+    it("returns 0 as-is", () => {
       expect(formatSeriesIndex(0)).toEqual(0);
     });
 
-    it("should preserve single decimal place values", () => {
+    it("preserves single decimal place values", () => {
       expect(formatSeriesIndex(3.1)).toEqual(3.1);
     });
   });
