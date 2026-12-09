@@ -26,6 +26,7 @@ export const yearInReviewRouter = createTRPCRouter({
         userId: ctx.currentUser.id,
         year,
         settings: getSettings(ctx),
+        minimumPagesForStreak: ctx.currentUser.minimumPagesForStreak,
       });
       loadTimer.end({ year, bookCount: input.books.length });
 
