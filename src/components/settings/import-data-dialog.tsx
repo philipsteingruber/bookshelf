@@ -25,32 +25,27 @@ import { Spinner } from "@/components/ui/spinner";
 import { useDialogState } from "@/hooks/ui";
 import { handleTRPCError } from "@/lib/common";
 import { parseCSVFile } from "@/lib/import";
-import {
-  bookCSVSchema,
-  goalCSVSchema,
-  progressCSVSchema,
-} from "@/lib/schemas/import";
+import { bookCSVSchema, goalCSVSchema, progressCSVSchema } from "@/lib/schemas/import";
 import type { CSVImportData, ImportFormat, ImportResults } from "@/lib/types";
 import { trpc } from "@/trpc/client";
 
 const ImportDataDialog = (): React.ReactElement => {
   const trpcUtils = trpc.useUtils();
 
-  const { mutateAsync: importData, isPending: isImportingData } =
-    trpc.user.importData.useMutation({
-      onSuccess: () => {
-        toast.success("Successfully imported data");
-        setIsOpen(false);
-        trpcUtils.book.getDashBoardBooks.invalidate();
-        trpcUtils.user.getUserStats.invalidate();
-        trpcUtils.user.getReadingGoal.invalidate();
-        trpcUtils.user.getReadingGoalHistory.invalidate();
-        trpcUtils.readingProgress.getRecentReadingProgress.invalidate();
-      },
-      onError: (error) => {
-        handleTRPCError(error);
-      },
-    });
+  const { mutateAsync: importData, isPending: isImportingData } = trpc.user.importData.useMutation({
+    onSuccess: () => {
+      toast.success("Successfully imported data");
+      setIsOpen(false);
+      trpcUtils.book.getDashBoardBooks.invalidate();
+      trpcUtils.user.getUserStats.invalidate();
+      trpcUtils.user.getReadingGoal.invalidate();
+      trpcUtils.user.getReadingGoalHistory.invalidate();
+      trpcUtils.readingProgress.getRecentReadingProgress.invalidate();
+    },
+    onError: (error) => {
+      handleTRPCError(error);
+    },
+  });
   const { isOpen, setIsOpen, handleOpenChange } = useDialogState({
     preventClose: isImportingData,
   });
@@ -123,9 +118,8 @@ const ImportDataDialog = (): React.ReactElement => {
         <DialogHeader>
           <DialogTitle>Import Data</DialogTitle>
           <DialogDescription>
-            Import your data to keep going where you left off. You can import
-            your Books, Progress and/or Goals. Your data can be import from
-            either JSON or CSV format.
+            Import your data to keep going where you left off. You can import your Books, Progress and/or Goals. Your
+            data can be import from either JSON or CSV format.
           </DialogDescription>
         </DialogHeader>
         <Separator className="my-2" />
@@ -135,27 +129,15 @@ const ImportDataDialog = (): React.ReactElement => {
               <FieldLegend>
                 <span className="text-sm">Import Format</span>
               </FieldLegend>
-              <RadioGroup
-                defaultValue="json"
-                onValueChange={(v) => handleFormatChange(v as ImportFormat)}
-              >
+              <RadioGroup defaultValue="json" onValueChange={(v) => handleFormatChange(v as ImportFormat)}>
                 <div className="flex items-center gap-x-2">
-                  <RadioGroupItem
-                    value="json"
-                    id="json"
-                    className="cursor-pointer"
-                  />
+                  <RadioGroupItem value="json" id="json" className="cursor-pointer" />
                   <Label htmlFor="json" className="cursor-pointer">
                     JSON
                   </Label>
                 </div>
                 <div className="flex items-center gap-x-2">
-                  <RadioGroupItem
-                    value="csv"
-                    id="csv"
-                    className="cursor-pointer"
-                    disabled
-                  />
+                  <RadioGroupItem value="csv" id="csv" className="cursor-pointer" disabled />
                   <Label htmlFor="csv" className="cursor-not-allowed">
                     CSV
                   </Label>
@@ -184,10 +166,7 @@ const ImportDataDialog = (): React.ReactElement => {
               </DialogClose>
               <Button
                 disabled={
-                  isImportingData ||
-                  (format === "json"
-                    ? files.length !== 1
-                    : files.length === 0 || files.length > 3)
+                  isImportingData || (format === "json" ? files.length !== 1 : files.length === 0 || files.length > 3)
                 }
                 onClick={handleFileUpload}
               >

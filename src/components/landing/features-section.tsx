@@ -1,10 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import {
-  HistoryIcon,
-  ImageIcon,
-  ImportIcon,
-  TrendingUpIcon,
-} from "lucide-react";
+import { HistoryIcon, ImageIcon, ImportIcon, TrendingUpIcon } from "lucide-react";
 
 interface Feature {
   Icon: LucideIcon;
@@ -15,8 +10,7 @@ const features: Feature[] = [
   {
     Icon: ImageIcon,
     title: "Book Management with Cover Images",
-    description:
-      "View your library using a sortable/filterable view with full resolution cover images",
+    description: "View your library using a sortable/filterable view with full resolution cover images",
   },
   {
     Icon: TrendingUpIcon,
@@ -31,8 +25,7 @@ const features: Feature[] = [
   {
     Icon: HistoryIcon,
     title: "Look Back on Your Past Progress",
-    description:
-      "Keep your library organized and keep track of which books you've read, and when",
+    description: "Keep your library organized and keep track of which books you've read, and when",
   },
 ];
 

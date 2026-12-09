@@ -14,10 +14,7 @@ const parseDateKey = (dateKey: string): Date => {
  * old recalculateUserStreaks function, ensuring both create and delete produce
  * identical, consistent results.
  */
-export const recalculateAllUserStats = async (
-  db: TransactionClient | PrismaClient,
-  user: User,
-): Promise<void> => {
+export const recalculateAllUserStats = async (db: TransactionClient | PrismaClient, user: User): Promise<void> => {
   const allProgress = await db.readingProgress.findMany({
     where: { userId: user.id },
     include: {
@@ -63,5 +60,4 @@ export const recalculateAllUserStats = async (
       totalActiveDays: overallStats.activeDays,
     },
   });
-
 };

@@ -57,10 +57,7 @@ async function absFetch<T>(baseUrl: string, token: string, path: string): Promis
   return (await res.json()) as T;
 }
 
-export async function fetchAbsMediaProgress(
-  baseUrl: string,
-  token: string,
-): Promise<AbsMediaProgress[]> {
+export async function fetchAbsMediaProgress(baseUrl: string, token: string): Promise<AbsMediaProgress[]> {
   const me = await absFetch<AbsMeResponse>(baseUrl, token, "/api/me");
   return me.mediaProgress;
 }
@@ -91,9 +88,7 @@ export async function resolveBookLibraryId(baseUrl: string, token: string): Prom
   }
   if (bookLibraries.length > 1) {
     const names = bookLibraries.map((l) => `${l.name} (${l.id})`).join(", ");
-    throw new Error(
-      `Multiple ABS book libraries found — pass --library-id explicitly. Candidates: ${names}`,
-    );
+    throw new Error(`Multiple ABS book libraries found — pass --library-id explicitly. Candidates: ${names}`);
   }
   return bookLibraries[0].id;
 }

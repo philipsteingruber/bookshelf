@@ -39,9 +39,7 @@ const getYesterdayKey = (timezone: string): string => {
  * @param history - Array of reading progress entries (must be in chronological order)
  * @returns Transformed array with progressSinceLast calculated for each entry
  */
-export function transformProgressHistory(
-  history: ReadingProgress[],
-): ReadingProgressWithProgressSinceLast[] {
+export function transformProgressHistory(history: ReadingProgress[]): ReadingProgressWithProgressSinceLast[] {
   const transformed: ReadingProgressWithProgressSinceLast[] = [];
   let lastProgress = 0;
 
@@ -130,17 +128,12 @@ const calculatePagesPerDay = (
       // Compare using the date key to ensure timezone consistency
       const entriesBeforeDay = allBookEntries
         .filter((e) => {
-          const entryDateKey = formatInTimeZone(
-            e.createdAt,
-            timezone,
-            "yyyy-MM-dd",
-          );
+          const entryDateKey = formatInTimeZone(e.createdAt, timezone, "yyyy-MM-dd");
           return entryDateKey < dateKey;
         })
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-      const baseline =
-        entriesBeforeDay.length > 0 ? entriesBeforeDay[0].progress : 0;
+      const baseline = entriesBeforeDay.length > 0 ? entriesBeforeDay[0].progress : 0;
 
       // Find this day's max progress
       const dayMaxProgress = Math.max(...entries.map((e) => e.progress));
@@ -150,10 +143,7 @@ const calculatePagesPerDay = (
       // for that day.
       const progressGain = Math.max(0, dayMaxProgress - baseline);
 
-      totalPagesForDay += calculatePagesFromProgress(
-        progressGain,
-        entries[0].book.pageCount,
-      );
+      totalPagesForDay += calculatePagesFromProgress(progressGain, entries[0].book.pageCount);
     });
 
     pagesPerDay.set(dateKey, totalPagesForDay);
@@ -249,10 +239,7 @@ export const calculateWeeklyStats = (
     allEntriesByBook.set(entry.bookId, [...bookEntries, entry]);
   });
 
-  const calculateWeekPages = (
-    weekEntries: ReadingProgressWithBook[],
-    weekStartKey: string,
-  ): number => {
+  const calculateWeekPages = (weekEntries: ReadingProgressWithBook[], weekStartKey: string): number => {
     // Group week entries by book
     const weekByBook = new Map<number, ReadingProgressWithBook[]>();
     weekEntries.forEach((entry) => {
@@ -269,39 +256,25 @@ export const calculateWeeklyStats = (
         .filter((e) => {
           const entryZoned = toZonedTime(e.createdAt, timezone);
           const entryWeekStart = startOfWeek(entryZoned, { weekStartsOn: 1 });
-          const entryWeekKey = formatInTimeZone(
-            entryWeekStart,
-            timezone,
-            "yyyy-MM-dd",
-          );
+          const entryWeekKey = formatInTimeZone(entryWeekStart, timezone, "yyyy-MM-dd");
           return entryWeekKey < weekStartKey;
         })
         .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
-      const baseline =
-        entriesBeforeWeek.length > 0 ? entriesBeforeWeek[0].progress : 0;
+      const baseline = entriesBeforeWeek.length > 0 ? entriesBeforeWeek[0].progress : 0;
 
       // Find this week's max progress
       const weekMaxProgress = Math.max(...entries.map((e) => e.progress));
       const progressGain = Math.max(0, weekMaxProgress - baseline);
 
-      weekPages += calculatePagesFromProgress(
-        progressGain,
-        entries[0].book.pageCount,
-      );
+      weekPages += calculatePagesFromProgress(progressGain, entries[0].book.pageCount);
     });
 
     return weekPages;
   };
 
-  const pagesThisWeek = calculateWeekPages(
-    progressByWeek.get(thisWeekKey) || [],
-    thisWeekKey,
-  );
-  const pagesLastWeek = calculateWeekPages(
-    progressByWeek.get(lastWeekKey) || [],
-    lastWeekKey,
-  );
+  const pagesThisWeek = calculateWeekPages(progressByWeek.get(thisWeekKey) || [], thisWeekKey);
+  const pagesLastWeek = calculateWeekPages(progressByWeek.get(lastWeekKey) || [], lastWeekKey);
 
   return {
     pagesThisWeek,
@@ -381,8 +354,7 @@ export const calculateOverallStats = (
     totalPagesRead += calculatePagesForBook(entries, entries[0]!.book);
   });
 
-  const averagePagesPerWeek =
-    weeksActive > 0 ? Math.round(totalPagesRead / weeksActive) : 0;
+  const averagePagesPerWeek = weeksActive > 0 ? Math.round(totalPagesRead / weeksActive) : 0;
 
   return { activeDays, totalPagesRead, averagePagesPerWeek, weeksActive };
 };
@@ -438,11 +410,7 @@ export const calculateStreakDetails = (
     };
   }
 
-  const activeDateKeys = getQualifyingDays(
-    progress,
-    minimumPagesForStreak,
-    timezone,
-  );
+  const activeDateKeys = getQualifyingDays(progress, minimumPagesForStreak, timezone);
 
   if (activeDateKeys.length === 0) {
     return {
@@ -484,10 +452,7 @@ export const calculateStreakDetails = (
     streakStart = parseDateKey(lastActiveDateKey);
 
     for (let i = activeDateKeys.length - 2; i >= 0; i--) {
-      const daysDiff = daysBetweenKeys(
-        activeDateKeys[i],
-        activeDateKeys[i + 1],
-      );
+      const daysDiff = daysBetweenKeys(activeDateKeys[i], activeDateKeys[i + 1]);
 
       if (daysDiff === 1) {
         currentStreak++;

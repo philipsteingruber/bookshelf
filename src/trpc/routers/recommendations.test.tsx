@@ -30,7 +30,9 @@ const DEFAULT_BOOKS = [
   { title: "Book E", author: "Author E", reason: "Reason E", type: "risky" },
 ];
 
-const makeClassifyResponse = (intent: "recommendation" | "question"): { content: { type: string; id: string; name: string; input: { intent: "recommendation" | "question" } }[] } => ({
+const makeClassifyResponse = (
+  intent: "recommendation" | "question",
+): { content: { type: string; id: string; name: string; input: { intent: "recommendation" | "question" } }[] } => ({
   content: [
     {
       type: "tool_use",
@@ -41,7 +43,16 @@ const makeClassifyResponse = (intent: "recommendation" | "question"): { content:
   ],
 });
 
-const makeRecommendResponse = (books = DEFAULT_BOOKS): { content: { type: string; id: string; name: string; input: { blurb: string; books: { title: string; author: string; reason: string; type: string }[] } }[] } => ({
+const makeRecommendResponse = (
+  books = DEFAULT_BOOKS,
+): {
+  content: {
+    type: string;
+    id: string;
+    name: string;
+    input: { blurb: string; books: { title: string; author: string; reason: string; type: string }[] };
+  }[];
+} => ({
   content: [
     {
       type: "tool_use",
@@ -52,7 +63,17 @@ const makeRecommendResponse = (books = DEFAULT_BOOKS): { content: { type: string
   ],
 });
 
-const makeAnswerResponse = (text: string, books: { title: string; author: string; reason: string }[] = []): { content: { type: string; id: string; name: string; input: { text: string; books: { title: string; author: string; reason: string }[] } }[] } => ({
+const makeAnswerResponse = (
+  text: string,
+  books: { title: string; author: string; reason: string }[] = [],
+): {
+  content: {
+    type: string;
+    id: string;
+    name: string;
+    input: { text: string; books: { title: string; author: string; reason: string }[] };
+  }[];
+} => ({
   content: [
     {
       type: "tool_use",
@@ -63,7 +84,10 @@ const makeAnswerResponse = (text: string, books: { title: string; author: string
   ],
 });
 
-const makeGoogleBooksJson = (thumbnail?: string, pageCount?: number): { items: { volumeInfo: { imageLinks?: { thumbnail: string }; pageCount?: number } }[] } => ({
+const makeGoogleBooksJson = (
+  thumbnail?: string,
+  pageCount?: number,
+): { items: { volumeInfo: { imageLinks?: { thumbnail: string }; pageCount?: number } }[] } => ({
   items:
     thumbnail || pageCount
       ? [

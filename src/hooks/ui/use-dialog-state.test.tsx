@@ -90,9 +90,7 @@ describe("useDialogState", () => {
 
   describe("preventClose option", () => {
     it("should prevent closing when preventClose is true", () => {
-      const { result } = renderHook(() =>
-        useDialogState({ preventClose: true }),
-      );
+      const { result } = renderHook(() => useDialogState({ preventClose: true }));
 
       // Open the dialog
       act(() => {
@@ -110,9 +108,7 @@ describe("useDialogState", () => {
     });
 
     it("should allow opening even when preventClose is true", () => {
-      const { result } = renderHook(() =>
-        useDialogState({ preventClose: true }),
-      );
+      const { result } = renderHook(() => useDialogState({ preventClose: true }));
 
       act(() => {
         result.current.handleOpenChange(true);

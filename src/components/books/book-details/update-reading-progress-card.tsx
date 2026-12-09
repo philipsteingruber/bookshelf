@@ -6,53 +6,40 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { Book } from "@/generated/prisma/client";
 import { useProgressValidation } from "@/hooks/book";
 import { trpc } from "@/trpc/client";
 
-const UpdateReadingProgressCard = ({
-  book,
-}: {
-  book: Book;
-}): React.ReactElement => {
+const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement => {
   const { pageCount, progress } = book;
   const utils = trpc.useUtils();
 
-  const [selectedProgressType, setSelectedProgressType] = useState<
-    "%" | "pages"
-  >("%");
+  const [selectedProgressType, setSelectedProgressType] = useState<"%" | "pages">("%");
   const [enteredComments, setEnteredComments] = useState<string>("");
-  const { mutate: updateReadingProgress, isPending } =
-    trpc.readingProgress.createReadingProgressInstance.useMutation({
-      onSuccess: (data) => {
-        utils.book.getBook.invalidate(book.id);
-        utils.readingProgress.getProgressHistory.invalidate();
-        utils.book.getBooks.invalidate({
-          sortBy: "updatedAt",
-          sortDirection: "desc",
-        });
-        utils.readingProgress.getAllReadingProgress.invalidate();
-        utils.book.getDashBoardBooks.invalidate();
+  const { mutate: updateReadingProgress, isPending } = trpc.readingProgress.createReadingProgressInstance.useMutation({
+    onSuccess: (data) => {
+      utils.book.getBook.invalidate(book.id);
+      utils.readingProgress.getProgressHistory.invalidate();
+      utils.book.getBooks.invalidate({
+        sortBy: "updatedAt",
+        sortDirection: "desc",
+      });
+      utils.readingProgress.getAllReadingProgress.invalidate();
+      utils.book.getDashBoardBooks.invalidate();
 
-        if (data.updatedBook.status === "READ") {
-          const trpcUtils = trpc.useUtils();
-          trpcUtils.user.getReadingGoal.invalidate();
-        }
+      if (data.updatedBook.status === "READ") {
+        const trpcUtils = trpc.useUtils();
+        trpcUtils.user.getReadingGoal.invalidate();
+      }
 
-        resetProgressInput();
-        setEnteredComments("");
-        toast.success("Successfully updated reading progress.");
-      },
-    });
+      resetProgressInput();
+      setEnteredComments("");
+      toast.success("Successfully updated reading progress.");
+    },
+  });
   const {
     inputValue: progressValue,
     error: progressValidationError,
@@ -93,16 +80,16 @@ const UpdateReadingProgressCard = ({
               <Label htmlFor="progressType">Progress Type</Label>
               <Select
                 value={selectedProgressType}
-                onValueChange={(value) =>
-                  setSelectedProgressType(value as "%" | "pages")
-                }
+                onValueChange={(value) => setSelectedProgressType(value as "%" | "pages")}
               >
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent position="popper">
                   <SelectItem value="%">%</SelectItem>
-                  <SelectItem value="pages" disabled={!pageCount}>pages</SelectItem>
+                  <SelectItem value="pages" disabled={!pageCount}>
+                    pages
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>

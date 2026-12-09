@@ -1,8 +1,4 @@
-import type {
-  ReadingGoal,
-  ReadingProgress,
-  UserStats,
-} from "@/generated/prisma/client";
+import type { ReadingGoal, ReadingProgress, UserStats } from "@/generated/prisma/client";
 import type { BookGetPayload } from "@/generated/prisma/models/Book";
 
 export type ReadingProgressForExport = ReadingProgress & {
@@ -14,10 +10,9 @@ export type ReadingProgressForExport = ReadingProgress & {
  * plain `series: string | null` name so the export format stays unchanged
  * and remains compatible with existing import files.
  */
-export type BookForExport = Omit<
-  BookGetPayload<{ include: { series: true } }>,
-  "series" | "seriesId"
-> & { series: string | null };
+export type BookForExport = Omit<BookGetPayload<{ include: { series: true } }>, "series" | "seriesId"> & {
+  series: string | null;
+};
 
 export interface ExportData {
   user: {

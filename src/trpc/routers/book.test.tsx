@@ -5,12 +5,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import { createAuthorSort, createTitleSort } from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
-import {
-  createFakeBook,
-  createFakeReadingProgress,
-  createFakeUser,
-  createMockCaller,
-} from "@/lib/test-utils";
+import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
 
 import { bookRouter } from "./book";
 
@@ -437,9 +432,7 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
 
-      await expect(
-        caller.updateReadingStatus({ bookId: 999, newStatus: "READ" }),
-      ).rejects.toMatchObject({
+      await expect(caller.updateReadingStatus({ bookId: 999, newStatus: "READ" })).rejects.toMatchObject({
         code: "NOT_FOUND",
       });
     });
@@ -495,9 +488,9 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
 
-      await expect(
-        caller.updatePageCount({ bookId: 1, newPageCount: 100 }),
-      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(caller.updatePageCount({ bookId: 1, newPageCount: 100 })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
     });
 
     it("should throw an error when user doesn't own book", async () => {
@@ -512,9 +505,9 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
 
-      await expect(
-        caller.updatePageCount({ bookId: fakeBook.id, newPageCount: 100 }),
-      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(caller.updatePageCount({ bookId: fakeBook.id, newPageCount: 100 })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
       expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
@@ -847,11 +840,7 @@ describe("bookRouter", () => {
 
       expect(mockDb.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: [
-            { series: { nameSort: "asc" } },
-            { seriesIndex: "asc" },
-            { titleSort: "asc" },
-          ],
+          orderBy: [{ series: { nameSort: "asc" } }, { seriesIndex: "asc" }, { titleSort: "asc" }],
         }),
       );
     });
@@ -885,10 +874,7 @@ describe("bookRouter", () => {
         createFakeBook({ id: 2, seriesIndex: 2 }),
         createFakeBook({ id: 3, seriesIndex: 3 }),
       ];
-      const gauntBooks = [
-        createFakeBook({ id: 4, seriesIndex: 1 }),
-        createFakeBook({ id: 5, seriesIndex: 2 }),
-      ];
+      const gauntBooks = [createFakeBook({ id: 4, seriesIndex: 1 }), createFakeBook({ id: 5, seriesIndex: 2 })];
 
       vi.mocked(mockDb.series.findMany).mockResolvedValue([
         {
@@ -1396,9 +1382,7 @@ describe("bookRouter", () => {
       const book = createFakeBook({ id: 1, userId: "other-user-456" });
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(book);
 
-      await expect(
-        caller.updateRating({ bookId: 1, rating: 3 }),
-      ).rejects.toMatchObject({ code: "FORBIDDEN" });
+      await expect(caller.updateRating({ bookId: 1, rating: 3 })).rejects.toMatchObject({ code: "FORBIDDEN" });
     });
 
     it("should throw NOT_FOUND when book does not exist", async () => {
@@ -1406,25 +1390,19 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
 
-      await expect(
-        caller.updateRating({ bookId: 999, rating: 3 }),
-      ).rejects.toMatchObject({ code: "NOT_FOUND" });
+      await expect(caller.updateRating({ bookId: 999, rating: 3 })).rejects.toMatchObject({ code: "NOT_FOUND" });
     });
 
     it("should reject a rating below 1", async () => {
       const { caller } = createMockCaller(bookRouter);
 
-      await expect(
-        caller.updateRating({ bookId: 1, rating: 0 }),
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(caller.updateRating({ bookId: 1, rating: 0 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
 
     it("should reject a rating above 5", async () => {
       const { caller } = createMockCaller(bookRouter);
 
-      await expect(
-        caller.updateRating({ bookId: 1, rating: 6 }),
-      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      await expect(caller.updateRating({ bookId: 1, rating: 6 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
   });
 

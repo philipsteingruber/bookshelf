@@ -35,9 +35,7 @@ describe("useBooks", () => {
     vi.setSystemTime(mockDate);
     vi.clearAllMocks();
     // Reset mock to default empty state
-    vi.mocked(trpc.book.getBooks.useQuery).mockReturnValue(
-      createMockUseQueryReturn({ data: { books: [] } }),
-    );
+    vi.mocked(trpc.book.getBooks.useQuery).mockReturnValue(createMockUseQueryReturn({ data: { books: [] } }));
   });
   afterEach(() => {
     vi.useRealTimers();

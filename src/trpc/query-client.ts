@@ -1,7 +1,4 @@
-import {
-  defaultShouldDehydrateQuery,
-  QueryClient,
-} from "@tanstack/react-query";
+import { defaultShouldDehydrateQuery, QueryClient } from "@tanstack/react-query";
 import type { TRPCError } from "@trpc/server";
 import superjson from "superjson";
 
@@ -13,11 +10,7 @@ export function makeQueryClient(): QueryClient {
         retry: (failureCount, error) => {
           const err = error as TRPCError;
           // Don't retry on UNAUTHORIZED, FORBIDDEN or NOT_FOUND errors
-          if (
-            err.code === "UNAUTHORIZED" ||
-            err.code === "FORBIDDEN" ||
-            err.code === "NOT_FOUND"
-          ) {
+          if (err.code === "UNAUTHORIZED" || err.code === "FORBIDDEN" || err.code === "NOT_FOUND") {
             return false;
           }
           // Default retry behavior (3 retries)
@@ -28,9 +21,7 @@ export function makeQueryClient(): QueryClient {
       },
       dehydrate: {
         serializeData: superjson.serialize,
-        shouldDehydrateQuery: (query) =>
-          defaultShouldDehydrateQuery(query) ||
-          query.state.status === "pending",
+        shouldDehydrateQuery: (query) => defaultShouldDehydrateQuery(query) || query.state.status === "pending",
       },
       hydrate: {
         deserializeData: superjson.deserialize,

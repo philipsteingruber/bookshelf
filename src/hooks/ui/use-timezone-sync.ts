@@ -12,13 +12,10 @@ import { trpc } from "@/trpc/client";
  */
 export const useTimezoneSync = (): void => {
   const hasSynced = useRef(false);
-  const { data: timezoneData, isLoading } = trpc.user.getTimezone.useQuery(
-    undefined,
-    {
-      staleTime: Infinity,
-      refetchOnWindowFocus: false,
-    },
-  );
+  const { data: timezoneData, isLoading } = trpc.user.getTimezone.useQuery(undefined, {
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
   const { mutate: setTimezone } = trpc.user.setTimezone.useMutation();
 
   useEffect(() => {

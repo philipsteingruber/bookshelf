@@ -6,12 +6,7 @@ import { getDayOfYear, getDaysInYear } from "date-fns";
 import { toast } from "sonner";
 
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
-import {
-  buildGoalHistory,
-  calculateReadingGoalStats,
-  checkGoalCelebration,
-  enrichGoalHistory,
-} from "@/lib/reading";
+import { buildGoalHistory, calculateReadingGoalStats, checkGoalCelebration, enrichGoalHistory } from "@/lib/reading";
 import type { EnrichedGoalHistoryEntry } from "@/lib/types";
 import { trpc } from "@/trpc/client";
 
@@ -54,13 +49,12 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
     isError: isReadingGoalHistoryError,
   } = trpc.user.getReadingGoalHistory.useQuery();
 
-  const { mutateAsync: setReadingGoalAsync, isPending: isSettingGoal } =
-    trpc.user.setReadingGoal.useMutation({
-      onSuccess: () => {
-        trpcUtils.user.getReadingGoal.invalidate();
-        trpcUtils.user.getReadingGoalHistory.invalidate();
-      },
-    });
+  const { mutateAsync: setReadingGoalAsync, isPending: isSettingGoal } = trpc.user.setReadingGoal.useMutation({
+    onSuccess: () => {
+      trpcUtils.user.getReadingGoal.invalidate();
+      trpcUtils.user.getReadingGoalHistory.invalidate();
+    },
+  });
   const setReadingGoal = useCallback(
     async (newGoal: number): Promise<void> => {
       await setReadingGoalAsync(newGoal);
@@ -82,12 +76,10 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
   );
 
   const readingGoal = readingGoalData?.readingGoal?.goal ?? null;
-  const defaultReadingThreshold =
-    readingGoalData?.defaultReadingThreshold ?? READING_GOAL_DEFAULT_THRESHOLD;
+  const defaultReadingThreshold = readingGoalData?.defaultReadingThreshold ?? READING_GOAL_DEFAULT_THRESHOLD;
   const readingGoalHistory = readingGoalHistoryData?.readingGoalHistory ?? null;
 
-  const { data, isPending: isCalculatingYearlyStats } =
-    trpc.user.getYearlyBookStats.useQuery();
+  const { data, isPending: isCalculatingYearlyStats } = trpc.user.getYearlyBookStats.useQuery();
   const booksFinishedByYear = data?.booksFinishedByYear;
   const pagesFinishedByYear = data?.pagesFinishedByYear;
 
@@ -101,10 +93,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
     [readingGoalHistory, booksFinishedByYear, pagesFinishedByYear],
   );
 
-  const enrichedGoalHistory = useMemo(
-    () => enrichGoalHistory(goalHistory),
-    [goalHistory],
-  );
+  const enrichedGoalHistory = useMemo(() => enrichGoalHistory(goalHistory), [goalHistory]);
 
   const {
     currentGoal,
@@ -125,8 +114,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
     const dayOfYear = getDayOfYear(now);
     const daysInYear = getDaysInYear(now);
 
-    const pagesThisYear =
-      pagesFinishedByYear?.find((p) => p.year === currentYear)?.pages ?? 0;
+    const pagesThisYear = pagesFinishedByYear?.find((p) => p.year === currentYear)?.pages ?? 0;
 
     return {
       pagesReadThisYear: pagesThisYear,
@@ -137,10 +125,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
 
   useEffect(() => {
     checkGoalCelebration({
-      isLoading:
-        fetchingReadingGoal ||
-        fetchingReadingGoalHistory ||
-        isCalculatingYearlyStats,
+      isLoading: fetchingReadingGoal || fetchingReadingGoalHistory || isCalculatingYearlyStats,
       booksReadThisYear,
       currentGoal,
       onCelebrate: (goal) => {
@@ -151,13 +136,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
         });
       },
     });
-  }, [
-    booksReadThisYear,
-    currentGoal,
-    fetchingReadingGoal,
-    fetchingReadingGoalHistory,
-    isCalculatingYearlyStats,
-  ]);
+  }, [booksReadThisYear, currentGoal, fetchingReadingGoal, fetchingReadingGoalHistory, isCalculatingYearlyStats]);
 
   return {
     currentGoal,
@@ -180,10 +159,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
     setThreshold,
     isSettingThreshold,
 
-    isPending:
-      fetchingReadingGoal ||
-      fetchingReadingGoalHistory ||
-      isCalculatingYearlyStats,
+    isPending: fetchingReadingGoal || fetchingReadingGoalHistory || isCalculatingYearlyStats,
     isError: isReadingGoalError || isReadingGoalHistoryError,
   };
 };

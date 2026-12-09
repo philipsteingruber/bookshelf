@@ -4,12 +4,12 @@
 services:
   # PostgreSQL database service
   postgres:
-    image: postgres:16-alpine  # Lightweight PostgreSQL 16 image
+    image: postgres:16-alpine # Lightweight PostgreSQL 16 image
     container_name: bookshelf-postgres-dev
-    restart: unless-stopped  # Automatically restart unless manually stopped
+    restart: unless-stopped # Automatically restart unless manually stopped
 
     ports:
-      - "5432:5432"  # Expose PostgreSQL on localhost:5432
+      - "5432:5432" # Expose PostgreSQL on localhost:5432
 
     environment:
       # Database credentials (these are for LOCAL DEV ONLY - not sensitive)

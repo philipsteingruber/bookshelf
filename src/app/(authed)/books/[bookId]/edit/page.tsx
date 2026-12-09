@@ -10,11 +10,7 @@ import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
 import { useBook } from "@/hooks/book";
 
-const Page = ({
-  params,
-}: {
-  params: Promise<{ bookId: string }>;
-}): React.ReactElement => {
+const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
   const { bookId } = use(params);
 
   const { book, error, isNotFound, isPending, isForbidden } = useBook(bookId);

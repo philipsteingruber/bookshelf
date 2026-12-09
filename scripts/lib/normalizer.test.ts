@@ -48,9 +48,7 @@ describe("normalizeTitle", () => {
 
 describe("stripSubtitle", () => {
   it("strips a colon-separated subtitle", () => {
-    expect(stripSubtitle("Hoops & Heartstrings: A Rivals-to-Lovers Sapphic Romance")).toBe(
-      "Hoops & Heartstrings",
-    );
+    expect(stripSubtitle("Hoops & Heartstrings: A Rivals-to-Lovers Sapphic Romance")).toBe("Hoops & Heartstrings");
   });
 
   it("strips an em-dash-separated subtitle", () => {
@@ -82,9 +80,7 @@ describe("normalizeAuthor", () => {
 
 describe("buildCompositeKey", () => {
   it("builds key without series", () => {
-    expect(buildCompositeKey("Blood Pact", "Dan Abnett", null, null)).toBe(
-      "blood pact|dan abnett",
-    );
+    expect(buildCompositeKey("Blood Pact", "Dan Abnett", null, null)).toBe("blood pact|dan abnett");
   });
 
   it("builds key with series", () => {
@@ -94,21 +90,17 @@ describe("buildCompositeKey", () => {
   });
 
   it("strips leading article from title but not from series name", () => {
-    expect(
-      buildCompositeKey("A Thousand Sons", "Graham McNeill", "The Horus Heresy", 12),
-    ).toBe("thousand sons|graham mcneill|the horus heresy|12");
+    expect(buildCompositeKey("A Thousand Sons", "Graham McNeill", "The Horus Heresy", 12)).toBe(
+      "thousand sons|graham mcneill|the horus heresy|12",
+    );
   });
 
   it("falls back to title+author key when series name is null", () => {
-    expect(buildCompositeKey("Circe", "Madeline Miller", null, 1)).toBe(
-      "circe|madeline miller",
-    );
+    expect(buildCompositeKey("Circe", "Madeline Miller", null, 1)).toBe("circe|madeline miller");
   });
 
   it("falls back to title+author key when series index is null", () => {
-    expect(buildCompositeKey("Circe", "Madeline Miller", "Some Series", null)).toBe(
-      "circe|madeline miller",
-    );
+    expect(buildCompositeKey("Circe", "Madeline Miller", "Some Series", null)).toBe("circe|madeline miller");
   });
 
   it("matches titles that differ only by curly vs. straight apostrophe", () => {

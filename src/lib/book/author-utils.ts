@@ -45,9 +45,7 @@ export async function syncBookAuthors(
 
   // An author who was linked before this call but isn't in the new list
   // (e.g. corrected out of a mis-parsed name) may now have zero books left.
-  const droppedAuthorIds = previouslyLinked
-    .map((link) => link.authorId)
-    .filter((id) => !authorIds.includes(id));
+  const droppedAuthorIds = previouslyLinked.map((link) => link.authorId).filter((id) => !authorIds.includes(id));
   await cleanupOrphanedAuthors(db, droppedAuthorIds);
 }
 
@@ -55,10 +53,7 @@ export async function syncBookAuthors(
  * Deletes any of the given Author rows that no longer have a linked book.
  * Call after removing a book's author links or deleting a book.
  */
-export async function cleanupOrphanedAuthors(
-  db: TransactionClient,
-  authorIds: string[],
-): Promise<void> {
+export async function cleanupOrphanedAuthors(db: TransactionClient, authorIds: string[]): Promise<void> {
   for (const authorId of authorIds) {
     const bookCount = await db.bookAuthor.count({ where: { authorId } });
     if (bookCount === 0) {

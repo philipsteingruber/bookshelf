@@ -4,27 +4,25 @@ import { extractErrorMessage, normaliseGoodreadsUrl } from "./calibre-constants"
 
 describe("normaliseGoodreadsUrl", () => {
   it("strips a query-string slug from a Goodreads URL", () => {
-    expect(
-      normaliseGoodreadsUrl("https://www.goodreads.com/book/show/12345.Some_Book_Title"),
-    ).toBe("https://www.goodreads.com/book/show/12345");
+    expect(normaliseGoodreadsUrl("https://www.goodreads.com/book/show/12345.Some_Book_Title")).toBe(
+      "https://www.goodreads.com/book/show/12345",
+    );
   });
 
   it("strips a hash from a Goodreads URL", () => {
-    expect(
-      normaliseGoodreadsUrl("https://www.goodreads.com/book/show/12345#reviews"),
-    ).toBe("https://www.goodreads.com/book/show/12345");
+    expect(normaliseGoodreadsUrl("https://www.goodreads.com/book/show/12345#reviews")).toBe(
+      "https://www.goodreads.com/book/show/12345",
+    );
   });
 
   it("returns the URL unchanged when it is already normalised", () => {
-    expect(
-      normaliseGoodreadsUrl("https://www.goodreads.com/book/show/12345"),
-    ).toBe("https://www.goodreads.com/book/show/12345");
+    expect(normaliseGoodreadsUrl("https://www.goodreads.com/book/show/12345")).toBe(
+      "https://www.goodreads.com/book/show/12345",
+    );
   });
 
   it("does not alter the numeric ID", () => {
-    const result = normaliseGoodreadsUrl(
-      "https://www.goodreads.com/book/show/99999.Foo",
-    );
+    const result = normaliseGoodreadsUrl("https://www.goodreads.com/book/show/99999.Foo");
     expect(result).toContain("99999");
     expect(result).not.toContain("Foo");
   });

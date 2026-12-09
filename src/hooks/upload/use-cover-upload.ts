@@ -13,9 +13,7 @@ interface UseCoverUploadResult {
   isUploading: boolean;
 }
 
-export function useCoverUpload(
-  options: UseCoverUploadOptions = {},
-): UseCoverUploadResult {
+export function useCoverUpload(options: UseCoverUploadOptions = {}): UseCoverUploadResult {
   const [isUploading, setIsUploading] = useState(false);
 
   const startUpload = async (file: File): Promise<{ url: string } | null> => {

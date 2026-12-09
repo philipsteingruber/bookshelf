@@ -56,9 +56,7 @@ export const parseCSV = (csvContent: string): string[][] => {
   return rows;
 };
 
-export const csvToObjects = <T extends Record<string, string>>(
-  rows: string[][],
-): T[] => {
+export const csvToObjects = <T extends Record<string, string>>(rows: string[][]): T[] => {
   if (rows.length === 0) {
     return [];
   }
@@ -75,9 +73,7 @@ export const csvToObjects = <T extends Record<string, string>>(
   });
 };
 
-export const parseCSVFile = <T extends Record<string, string>>(
-  csvContent: string,
-): T[] => {
+export const parseCSVFile = <T extends Record<string, string>>(csvContent: string): T[] => {
   const rows = parseCSV(csvContent);
   return csvToObjects<T>(rows);
 };

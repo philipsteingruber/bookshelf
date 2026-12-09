@@ -5,14 +5,7 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogFooter,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -30,43 +23,31 @@ interface ReadingStatusDialogProps {
   book: Book;
 }
 
-const ReadingStatusDialog = ({
-  book,
-}: ReadingStatusDialogProps): React.ReactElement => {
-  const statusOptions: ReadStatus[] = [
-    "TO_READ",
-    "READ_NEXT",
-    "READING",
-    "READ",
-    "DNF",
-  ];
+const ReadingStatusDialog = ({ book }: ReadingStatusDialogProps): React.ReactElement => {
+  const statusOptions: ReadStatus[] = ["TO_READ", "READ_NEXT", "READING", "READ", "DNF"];
 
   const [selectedStatus, setSelectedStatus] = useState<ReadStatus>(book.status);
   const [pageCountInput, setPageCountInput] = useState("");
-  const [localRating, setLocalRating] = useState<number | null>(
-    book.rating ?? null,
-  );
+  const [localRating, setLocalRating] = useState<number | null>(book.rating ?? null);
 
   const trpcUtils = trpc.useUtils();
-  const { mutate: updateStatus, isPending: isUpdatingStatus } =
-    trpc.book.updateReadingStatus.useMutation({
-      onSuccess: (data) => {
-        toast.success("Status updated successfully", {
-          description: `${data.updatedBook.title} - ${data.updatedBook.author}`,
-        });
-        setIsReadingStatusDialogOpen(false);
-        trpcUtils.book.getBook.invalidate(book.id);
-        trpcUtils.book.getBooks.invalidate();
-        trpcUtils.book.getDashBoardBooks.invalidate();
-        if (data.updatedBook.status === "READ") {
-          trpcUtils.user.getReadingGoal.invalidate();
-        }
-      },
-    });
-  const { mutate: updatePageCount, isPending: isUpdatingPageCount } =
-    trpc.book.updatePageCount.useMutation({
-      onSuccess: () => trpcUtils.book.getBook.invalidate(book.id),
-    });
+  const { mutate: updateStatus, isPending: isUpdatingStatus } = trpc.book.updateReadingStatus.useMutation({
+    onSuccess: (data) => {
+      toast.success("Status updated successfully", {
+        description: `${data.updatedBook.title} - ${data.updatedBook.author}`,
+      });
+      setIsReadingStatusDialogOpen(false);
+      trpcUtils.book.getBook.invalidate(book.id);
+      trpcUtils.book.getBooks.invalidate();
+      trpcUtils.book.getDashBoardBooks.invalidate();
+      if (data.updatedBook.status === "READ") {
+        trpcUtils.user.getReadingGoal.invalidate();
+      }
+    },
+  });
+  const { mutate: updatePageCount, isPending: isUpdatingPageCount } = trpc.book.updatePageCount.useMutation({
+    onSuccess: () => trpcUtils.book.getBook.invalidate(book.id),
+  });
   const { mutate: updateRating } = trpc.book.updateRating.useMutation({
     onSuccess: () => trpcUtils.book.getBook.invalidate(book.id),
   });
@@ -90,12 +71,7 @@ const ReadingStatusDialog = ({
       }}
     >
       <DialogTrigger asChild>
-        <Button
-          className={cn(
-            getStatusButtonStyle(book.status),
-            "h-8 w-full cursor-pointer rounded-md",
-          )}
-        >
+        <Button className={cn(getStatusButtonStyle(book.status), "h-8 w-full cursor-pointer rounded-md")}>
           {parseReadStatus(book.status)}
         </Button>
       </DialogTrigger>
@@ -104,17 +80,10 @@ const ReadingStatusDialog = ({
           Change Reading Status
           <Separator className="my-6" />
         </DialogTitle>
-        <RadioGroup
-          defaultValue={book.status}
-          onValueChange={(val) => setSelectedStatus(val as ReadStatus)}
-        >
+        <RadioGroup defaultValue={book.status} onValueChange={(val) => setSelectedStatus(val as ReadStatus)}>
           {statusOptions.map((status, index) => (
             <div className="flex items-center gap-x-2" key={status}>
-              <RadioGroupItem
-                value={status}
-                id={"r" + index}
-                className="cursor-pointer"
-              />
+              <RadioGroupItem value={status} id={"r" + index} className="cursor-pointer" />
               <Label htmlFor={"r" + index} className="cursor-pointer">
                 {parseReadStatus(status)}
               </Label>

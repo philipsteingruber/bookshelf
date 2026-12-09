@@ -136,13 +136,10 @@ export function computeAbsResults(
       : null;
     const effectiveStatus = newStatus ?? bookshelfBook.status;
 
-    const newStartedAt =
-      bookshelfBook.startedAt === null && absBook.startedAt !== null ? absBook.startedAt : null;
+    const newStartedAt = bookshelfBook.startedAt === null && absBook.startedAt !== null ? absBook.startedAt : null;
 
     const newFinishedAt =
-      bookshelfBook.finishedAt === null && effectiveStatus === "READ"
-        ? (absBook.finishedAt ?? new Date())
-        : null;
+      bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? (absBook.finishedAt ?? new Date()) : null;
 
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.statusUpdates.push({ absBook, bookshelfBook, newStatus, newStartedAt, newFinishedAt });

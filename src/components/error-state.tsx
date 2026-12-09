@@ -1,10 +1,5 @@
 import type { TRPC_ERROR_CODE_KEY } from "@trpc/server";
-import {
-  SearchAlertIcon,
-  ShieldBan,
-  ShieldXIcon,
-  WifiOffIcon,
-} from "lucide-react";
+import { SearchAlertIcon, ShieldBan, ShieldXIcon, WifiOffIcon } from "lucide-react";
 
 import BaseState from "./base-state";
 

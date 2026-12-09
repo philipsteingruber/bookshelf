@@ -16,9 +16,7 @@ describe("stripHtml", () => {
   });
 
   it("decodes common HTML entities", () => {
-    expect(stripHtml("a &amp; b &lt; c &gt; d &quot;e&quot; f&#39;s")).toBe(
-      `a & b < c > d "e" f's`,
-    );
+    expect(stripHtml("a &amp; b &lt; c &gt; d &quot;e&quot; f&#39;s")).toBe(`a & b < c > d "e" f's`);
   });
 
   it("collapses multiple spaces on the same line into one", () => {

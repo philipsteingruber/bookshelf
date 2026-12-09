@@ -93,18 +93,9 @@ export const importJSONSchema = z.object({
   exportDate: z.string().min(1),
 });
 
-const emptyToNullNumber = z.preprocess(
-  (v) => (v === "" ? null : v),
-  z.coerce.number().nullable(),
-);
-const emptyToNullString = z.preprocess(
-  (v) => (v === "" ? null : v),
-  z.string().nullable(),
-);
-const emptyToNullDate = z.preprocess(
-  (v) => (v === "" ? null : v),
-  z.coerce.date().nullable(),
-);
+const emptyToNullNumber = z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nullable());
+const emptyToNullString = z.preprocess((v) => (v === "" ? null : v), z.string().nullable());
+const emptyToNullDate = z.preprocess((v) => (v === "" ? null : v), z.coerce.date().nullable());
 
 export const bookCSVSchema = z.object({
   id: z.string(),
@@ -144,10 +135,7 @@ export const bookCSVSchema = z.object({
     (v) => (typeof v === "string" && v.length > 0 ? v.split(",") : []),
     z.array(z.coerce.date()),
   ),
-  rereadAt: z.preprocess(
-    (v) => (v === "" || v === undefined ? null : v),
-    z.coerce.date().nullable(),
-  ),
+  rereadAt: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.date().nullable()),
 
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),

@@ -41,9 +41,7 @@ export const readingProgressRouter = createTRPCRouter({
         throw new TRPCError({ code: "BAD_REQUEST" });
       }
 
-      const progress =
-        input.newProgress ??
-        Math.floor(((input.newPagesRead ?? 0) / (book.pageCount ?? 1)) * 100);
+      const progress = input.newProgress ?? Math.floor(((input.newPagesRead ?? 0) / (book.pageCount ?? 1)) * 100);
 
       if (progress < 0 || progress > 100) {
         ctx.logger.warn(
@@ -115,10 +113,7 @@ export const readingProgressRouter = createTRPCRouter({
         readingProgressTimer.end({ success: true });
       } catch (error) {
         readingProgressTimer.end({ success: false });
-        ctx.logger.error(
-          { bookId: input.bookId, progress, error },
-          "Failed to create reading progress/update book",
-        );
+        ctx.logger.error({ bookId: input.bookId, progress, error }, "Failed to create reading progress/update book");
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to update reading progress",
@@ -144,35 +139,25 @@ export const readingProgressRouter = createTRPCRouter({
         updatedBook: result.updatedBook,
       };
     }),
-  getProgressHistory: authedProcedure
-    .input(z.int().min(1))
-    .query(async ({ ctx, input: bookId }) => {
-      ctx.logger.debug({ bookId }, "Getting reading progress history");
-      await requireOwnedBook(ctx, bookId);
+  getProgressHistory: authedProcedure.input(z.int().min(1)).query(async ({ ctx, input: bookId }) => {
+    ctx.logger.debug({ bookId }, "Getting reading progress history");
+    await requireOwnedBook(ctx, bookId);
 
-      const fetchReadingProgressHistoryTimer = performanceLogger(
-        "DB: Fetch reading progress history",
-        1000,
-        ctx.logger,
-      );
+    const fetchReadingProgressHistoryTimer = performanceLogger("DB: Fetch reading progress history", 1000, ctx.logger);
 
-      fetchReadingProgressHistoryTimer.start();
-      const readingProgressHistory = await ctx.db.readingProgress.findMany({
-        where: { bookId, userId: ctx.currentUser.id },
-        orderBy: { createdAt: "asc" },
-      });
-      fetchReadingProgressHistoryTimer.end({ bookId });
+    fetchReadingProgressHistoryTimer.start();
+    const readingProgressHistory = await ctx.db.readingProgress.findMany({
+      where: { bookId, userId: ctx.currentUser.id },
+      orderBy: { createdAt: "asc" },
+    });
+    fetchReadingProgressHistoryTimer.end({ bookId });
 
-      return { readingProgressHistory };
-    }),
+    return { readingProgressHistory };
+  }),
   getAllReadingProgress: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Fetching all reading progress for stats calculation");
 
-    const fetchAllProgressTimer = performanceLogger(
-      "DB: Fetch all reading progress",
-      1000,
-      ctx.logger,
-    );
+    const fetchAllProgressTimer = performanceLogger("DB: Fetch all reading progress", 1000, ctx.logger);
 
     fetchAllProgressTimer.start();
     const allProgress = await ctx.db.readingProgress.findMany({
@@ -195,10 +180,7 @@ export const readingProgressRouter = createTRPCRouter({
   deleteReadingProgressInstance: authedProcedure
     .input(z.string().min(1))
     .mutation(async ({ input: readingProgressId, ctx }) => {
-      ctx.logger.debug(
-        { readingProgressId },
-        "Deleting reading progress instance",
-      );
+      ctx.logger.debug({ readingProgressId }, "Deleting reading progress instance");
 
       const readingProgressToDelete = await requireOwnedReadingProgress(ctx, readingProgressId);
 
@@ -244,10 +226,7 @@ export const readingProgressRouter = createTRPCRouter({
         deleteReadingProgressTransactionTimer.end({ success: true });
       } catch (error) {
         deleteReadingProgressTransactionTimer.end({ success: false });
-        ctx.logger.error(
-          { error, readingProgressId: readingProgressToDelete.id },
-          "Failed to delete reading progress",
-        );
+        ctx.logger.error({ error, readingProgressId: readingProgressToDelete.id }, "Failed to delete reading progress");
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to delete reading progress",
@@ -300,31 +279,26 @@ export const readingProgressRouter = createTRPCRouter({
       );
 
       fetchConstraintsTimer.start();
-      const previousReadingProgressInstance =
-        await ctx.db.readingProgress.findFirst({
-          where: {
-            bookId: readingProgress.bookId,
-            createdAt: { lt: readingProgress.createdAt },
-          },
-          orderBy: { createdAt: "desc" },
-        });
-      const nextReadingProgressInstance =
-        await ctx.db.readingProgress.findFirst({
-          where: {
-            bookId: readingProgress.bookId,
-            createdAt: { gt: readingProgress.createdAt },
-          },
-          orderBy: { createdAt: "asc" },
-        });
+      const previousReadingProgressInstance = await ctx.db.readingProgress.findFirst({
+        where: {
+          bookId: readingProgress.bookId,
+          createdAt: { lt: readingProgress.createdAt },
+        },
+        orderBy: { createdAt: "desc" },
+      });
+      const nextReadingProgressInstance = await ctx.db.readingProgress.findFirst({
+        where: {
+          bookId: readingProgress.bookId,
+          createdAt: { gt: readingProgress.createdAt },
+        },
+        orderBy: { createdAt: "asc" },
+      });
       fetchConstraintsTimer.end({
         hasPreviousEntry: !!previousReadingProgressInstance,
         hasNextEntry: !!nextReadingProgressInstance,
       });
 
-      if (
-        previousReadingProgressInstance &&
-        input.newProgress <= previousReadingProgressInstance.progress
-      ) {
+      if (previousReadingProgressInstance && input.newProgress <= previousReadingProgressInstance.progress) {
         ctx.logger.warn(
           {
             progressId: input.progressId,
@@ -336,10 +310,7 @@ export const readingProgressRouter = createTRPCRouter({
         );
         throw new TRPCError({ code: "BAD_REQUEST" });
       }
-      if (
-        nextReadingProgressInstance &&
-        input.newProgress >= nextReadingProgressInstance.progress
-      ) {
+      if (nextReadingProgressInstance && input.newProgress >= nextReadingProgressInstance.progress) {
         ctx.logger.warn(
           {
             progressId: input.progressId,
@@ -370,10 +341,7 @@ export const readingProgressRouter = createTRPCRouter({
       updateProgressTimer.start();
       const updatedProgress = await ctx.db.$transaction(async (tx) => {
         try {
-          ctx.logger.debug(
-            { progressId: input.progressId },
-            "Updating reading progress entry",
-          );
+          ctx.logger.debug({ progressId: input.progressId }, "Updating reading progress entry");
 
           const updatedProgress = await tx.readingProgress.update({
             where: { id: input.progressId },
@@ -438,9 +406,7 @@ export const readingProgressRouter = createTRPCRouter({
     }),
 
   getRecentReadingProgress: authedProcedure
-    .input(
-      z.object({ sinceDays: z.number().int().positive().max(90).default(14) }),
-    )
+    .input(z.object({ sinceDays: z.number().int().positive().max(90).default(14) }))
     .query(async ({ ctx, input }) => {
       const sinceDate = subDays(new Date(), input.sinceDays);
 

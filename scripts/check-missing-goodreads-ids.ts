@@ -29,9 +29,7 @@ async function main(): Promise<void> {
     if (missing.length > 0) {
       for (const book of missing) {
         const series =
-          book.seriesName !== null && book.seriesIndex !== null
-            ? ` [${book.seriesName} #${book.seriesIndex}]`
-            : "";
+          book.seriesName !== null && book.seriesIndex !== null ? ` [${book.seriesName} #${book.seriesIndex}]` : "";
         console.log(`  • [${book.id}] ${book.title} — ${book.author}${series}`);
       }
     }

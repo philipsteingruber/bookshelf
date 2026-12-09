@@ -6,10 +6,7 @@ import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 
 import type { User } from "@/generated/prisma/client";
-import {
-  createLoggerWithContext,
-  performanceLogger,
-} from "@/lib/common/logger";
+import { createLoggerWithContext, performanceLogger } from "@/lib/common/logger";
 import prisma from "@/lib/prisma";
 
 export const createTRPCContext = cache(async () => {
@@ -39,11 +36,7 @@ const isAuthed = t.middleware(async ({ next, ctx }) => {
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }
 
-  const fetchUserTimer = performanceLogger(
-    "DB: Fetch user for auth check",
-    2000,
-    ctx.logger,
-  );
+  const fetchUserTimer = performanceLogger("DB: Fetch user for auth check", 2000, ctx.logger);
 
   fetchUserTimer.start();
   const currentUser = await ctx.db.user.findUnique({
@@ -52,17 +45,11 @@ const isAuthed = t.middleware(async ({ next, ctx }) => {
   fetchUserTimer.end({ clerkId: ctx.auth.userId });
 
   if (!currentUser) {
-    ctx.logger.warn(
-      { clerkId: ctx.auth.userId },
-      "User not found in database despite valid Clerk auth",
-    );
+    ctx.logger.warn({ clerkId: ctx.auth.userId }, "User not found in database despite valid Clerk auth");
     throw new TRPCError({ code: "UNAUTHORIZED" });
   }
 
-  ctx.logger.debug(
-    { userId: currentUser.id },
-    "User authenticated successfully",
-  );
+  ctx.logger.debug({ userId: currentUser.id }, "User authenticated successfully");
 
   return next({
     ctx: {

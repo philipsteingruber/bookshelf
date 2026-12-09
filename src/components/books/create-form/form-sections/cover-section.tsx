@@ -62,9 +62,7 @@ const CoverSection = ({
   }, [urlInput]);
 
   const { imageError: urlImageError, handleImageError: handleUrlImageError } = useImageError(urlPreviewUrl);
-  const { imageError: uploadImageError, handleImageError: handleUploadImageError } = useImageError(
-    existingUrl ?? null,
-  );
+  const { imageError: uploadImageError, handleImageError: handleUploadImageError } = useImageError(existingUrl ?? null);
 
   const onDrop = useCallback(
     (acceptedFiles: File[]) => {
@@ -112,11 +110,14 @@ const CoverSection = ({
     },
   });
 
-  const handleTabChange = useCallback((_value: string): void => {
-    onCoverChange({ type: "unchanged" });
-    setUrlInput("");
-    setUrlError(null);
-  }, [onCoverChange]);
+  const handleTabChange = useCallback(
+    (_value: string): void => {
+      onCoverChange({ type: "unchanged" });
+      setUrlInput("");
+      setUrlError(null);
+    },
+    [onCoverChange],
+  );
 
   const handleUrlBlur = useCallback((): void => {
     if (!urlInput) {
@@ -130,11 +131,14 @@ const CoverSection = ({
     }
   }, [urlInput]);
 
-  const handleUrlChange = useCallback((e: React.ChangeEvent<HTMLInputElement>): void => {
-    const val = e.target.value;
-    setUrlInput(val);
-    onCoverChange(val ? { type: "url", url: val } : { type: "unchanged" });
-  }, [onCoverChange]);
+  const handleUrlChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>): void => {
+      const val = e.target.value;
+      setUrlInput(val);
+      onCoverChange(val ? { type: "url", url: val } : { type: "unchanged" });
+    },
+    [onCoverChange],
+  );
 
   return (
     <div className="mt-4 flex flex-col items-start gap-y-2">

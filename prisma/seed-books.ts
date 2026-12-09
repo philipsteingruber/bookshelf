@@ -43,8 +43,7 @@ async function main(): Promise<void> {
       titleSort: createTitleSort("The Emperor's Legion"),
       author: "Chris Wraight",
       authorSort: createAuthorSort("Chris Wraight"),
-      coverUrl:
-        "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsGxT1OC7MdJ8au0yQEAo49FghKzSClwL37nVI",
+      coverUrl: "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsGxT1OC7MdJ8au0yQEAo49FghKzSClwL37nVI",
       status: "READ",
       finishedAt: new Date(),
       userId,
@@ -56,8 +55,7 @@ async function main(): Promise<void> {
       author: "Robert Rath",
       titleSort: createTitleSort("Fall of Cadia"),
       authorSort: createAuthorSort("Robert Rath"),
-      coverUrl:
-        "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFs1cPP3X7EWGPOTyF9lVqnN3ADvkZab40p8gHw",
+      coverUrl: "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFs1cPP3X7EWGPOTyF9lVqnN3ADvkZab40p8gHw",
       status: "READING",
       userId,
       summary: `Cadia. This proud world stood defiant for centuries – a bulwark against the forces of Chaos residing in the Eye of Terror. All of this would change when it was targeted for destruction by Abaddon the Despoiler as part of his Thirteenth Black Crusade. 
@@ -79,8 +77,7 @@ This is the story of Abaddon’s greatest conquest. This is Cadia’s last stand
       authorSort: createAuthorSort("Dan Abnett"),
       series: "Eisenhorn",
       seriesIndex: 1,
-      coverUrl:
-        "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsRfNa7VehVOyJQ0rx12BHfwbkLXWdYRp6M7Zl",
+      coverUrl: "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsRfNa7VehVOyJQ0rx12BHfwbkLXWdYRp6M7Zl",
       status: "TO_READ",
       userId,
       publishedYear: 2001,
@@ -90,8 +87,7 @@ This is the story of Abaddon’s greatest conquest. This is Cadia’s last stand
       author: "Mitchel Scanlon",
       titleSort: createTitleSort("Fifteen Hours"),
       authorSort: createAuthorSort("Mitchel Scanlon"),
-      coverUrl:
-        "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsCQnYcm5VaXmAYWNIgH6yhQDnE8jJ9l0M35xF",
+      coverUrl: "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsCQnYcm5VaXmAYWNIgH6yhQDnE8jJ9l0M35xF",
       status: "DNF",
       userId,
       publishedYear: 2005,
@@ -101,8 +97,7 @@ This is the story of Abaddon’s greatest conquest. This is Cadia’s last stand
       author: "Dan Abnett",
       titleSort: createTitleSort("Saturnine"),
       authorSort: createAuthorSort("Dan Abnett"),
-      coverUrl:
-        "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFslNH6m4uKLk6dZ5wYsF780N2Mujbpgoae9Vcl",
+      coverUrl: "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFslNH6m4uKLk6dZ5wYsF780N2Mujbpgoae9Vcl",
       userId,
       series: "Siege of Terra",
       seriesIndex: 4,
@@ -121,8 +116,7 @@ The Traitor Host of Horus Lupercal tightens its iron grip on the Palace of Terra
       author: "Chris Wraight",
       titleSort: createTitleSort("The Regent's Shadow"),
       authorSort: createAuthorSort("Chris Wraight"),
-      coverUrl:
-        "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsuOiWtLSxdZhnOMqtCP37QJcDvmFGTbzje0KH",
+      coverUrl: "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsuOiWtLSxdZhnOMqtCP37QJcDvmFGTbzje0KH",
       status: "READ_NEXT",
       userId,
       publishedYear: 2020,
@@ -133,8 +127,7 @@ The Traitor Host of Horus Lupercal tightens its iron grip on the Palace of Terra
       author: "Guy Haley",
       titleSort: createTitleSort("Darkness in the Blood"),
       authorSort: createAuthorSort("Guy Haley"),
-      coverUrl:
-        "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsmdrtkrg2UTRVFNzLP9ESulI5jboesfMhHypd",
+      coverUrl: "https://3k01dt1q3i.ufs.sh/f/yX6XxGcalfFsmdrtkrg2UTRVFNzLP9ESulI5jboesfMhHypd",
       userId,
       publishedYear: 2019,
     },

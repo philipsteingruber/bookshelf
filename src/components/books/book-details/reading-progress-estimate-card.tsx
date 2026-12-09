@@ -51,13 +51,10 @@ export const ReadingProgressEstimateCard = ({
           <div className="border-border border-t pt-2">
             <p className="text-muted-foreground text-sm">Estimated Finish</p>
             <p className="text-foreground text-lg font-semibold">
-              {formatEstimatedDate(
-                addDays(new Date(), Math.round(daysRemaining)),
-              )}
+              {formatEstimatedDate(addDays(new Date(), Math.round(daysRemaining)))}
             </p>
             <p className="text-muted-foreground text-sm">
-              ({daysRemaining.toFixed(1)} {daysRemaining === 1 ? "day" : "days"}{" "}
-              remaining)
+              ({daysRemaining.toFixed(1)} {daysRemaining === 1 ? "day" : "days"} remaining)
             </p>
           </div>
         )}
@@ -65,17 +62,13 @@ export const ReadingProgressEstimateCard = ({
         {/* Finished state */}
         {isFinished && (
           <div className="border-border border-t pt-2">
-            <p className="text-foreground text-lg font-semibold">
-              Book completed!
-            </p>
+            <p className="text-foreground text-lg font-semibold">Book completed!</p>
           </div>
         )}
 
         {/* No progress state */}
         {!canEstimate && !isFinished && (
-          <p className="text-muted-foreground pt-2 text-sm italic">
-            Keep reading to see your estimated finish date
-          </p>
+          <p className="text-muted-foreground pt-2 text-sm italic">Keep reading to see your estimated finish date</p>
         )}
       </CardContent>
     </Card>

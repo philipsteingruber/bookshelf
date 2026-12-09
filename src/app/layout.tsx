@@ -14,33 +14,18 @@ export const metadata: Metadata = {
   description: "NextJS based reading tracker",
 };
 
-const Layout = ({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.ReactElement => {
+const Layout = ({ children }: { children: React.ReactNode }): React.ReactElement => {
   return (
     <ClerkProvider>
       <TRPCProvider>
-        <html
-          lang="en"
-          suppressHydrationWarning
-          style={{ scrollbarGutter: "stable" }}
-        >
-          <body
-            className={`flex h-full w-full flex-col overflow-y-scroll antialiased`}
-            suppressHydrationWarning
-          >
-            <ThemeProvider
-                attribute="class"
-                defaultTheme="system"
-                enableSystem
-              >
-                <SidebarProvider className="h-full w-full" style={{ "--sidebar-width": "13rem" } as React.CSSProperties}>
-                  <NuqsAdapter>{children}</NuqsAdapter>
-                </SidebarProvider>
-              </ThemeProvider>
-              <Toaster />
+        <html lang="en" suppressHydrationWarning style={{ scrollbarGutter: "stable" }}>
+          <body className={`flex h-full w-full flex-col overflow-y-scroll antialiased`} suppressHydrationWarning>
+            <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+              <SidebarProvider className="h-full w-full" style={{ "--sidebar-width": "13rem" } as React.CSSProperties}>
+                <NuqsAdapter>{children}</NuqsAdapter>
+              </SidebarProvider>
+            </ThemeProvider>
+            <Toaster />
           </body>
         </html>
       </TRPCProvider>

@@ -5,23 +5,14 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Home, RefreshCwIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface ErrorFallbackProps {
   error: Error;
   resetError: () => void;
 }
 
-const ErrorFallback = ({
-  error,
-  resetError,
-}: ErrorFallbackProps): React.ReactElement => {
+const ErrorFallback = ({ error, resetError }: ErrorFallbackProps): React.ReactElement => {
   const router = useRouter();
 
   return (
@@ -30,19 +21,15 @@ const ErrorFallback = ({
         <CardContent className="gap-y-4">
           <CardHeader>
             <div className="flex items-center gap-x-2">
-              <AlertCircle className="text-destructive size-5" />{" "}
-              <CardTitle>Something went wrong</CardTitle>
+              <AlertCircle className="text-destructive size-5" /> <CardTitle>Something went wrong</CardTitle>
             </div>
           </CardHeader>
           <p className="text-muted-foreground text-sm">
-            We encountered an unexpected error. Don&apos;t worry, your data is
-            safe.
+            We encountered an unexpected error. Don&apos;t worry, your data is safe.
           </p>
           {process.env.NODE_ENV === "development" && (
             <details className="rounded border p-2 text-xs">
-              <summary className="cursor-pointer font-medium">
-                Error details
-              </summary>
+              <summary className="cursor-pointer font-medium">Error details</summary>
               <pre className="mt-2 overflow-auto wrap-break-word whitespace-pre-wrap">
                 {error.message}
                 {"\n\n"}

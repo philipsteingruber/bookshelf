@@ -30,8 +30,7 @@ const OL_SEARCH = "https://openlibrary.org/search.json";
 const GB_SEARCH = "https://www.googleapis.com/books/v1/volumes";
 const OL_DELAY_MS = 500;
 const GB_DELAY_MS = 300;
-const OL_USER_AGENT =
-  "bookshelf-enrich-tags/1.0 (personal library enrichment script; philip.steingruber@gmail.com)";
+const OL_USER_AGENT = "bookshelf-enrich-tags/1.0 (personal library enrichment script; philip.steingruber@gmail.com)";
 const MAX_OL_SUBJECTS = 50;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -146,9 +145,7 @@ async function fetchOlSubjects(book: CalibreBook, errors: string[]): Promise<str
 
   if (isbn) {
     try {
-      const doc = await fetchOlDoc(
-        new URLSearchParams({ isbn, limit: "1", fields: "title,subject" }),
-      );
+      const doc = await fetchOlDoc(new URLSearchParams({ isbn, limit: "1", fields: "title,subject" }));
       await sleep(OL_DELAY_MS);
       if (doc?.subject?.length) return doc.subject.slice(0, MAX_OL_SUBJECTS);
     } catch (err) {
@@ -164,7 +161,10 @@ async function fetchOlSubjects(book: CalibreBook, errors: string[]): Promise<str
       fields: "title,subject",
     };
     if (book.author !== "Unknown") {
-      const lastName = book.author.split(/[\s,|]+/).filter(Boolean).at(-1);
+      const lastName = book.author
+        .split(/[\s,|]+/)
+        .filter(Boolean)
+        .at(-1);
       if (lastName) params.author = lastName;
     }
     const doc = await fetchOlDoc(new URLSearchParams(params));
@@ -216,11 +216,7 @@ async function fetchGbSubjects(book: CalibreBook, errors: string[]): Promise<str
 
 // ─── Claude ───────────────────────────────────────────────────────────────────
 
-async function classifyWithClaude(
-  book: CalibreBook,
-  apiSubjects: string[],
-  errors: string[],
-): Promise<CanonicalTag[]> {
+async function classifyWithClaude(book: CalibreBook, apiSubjects: string[], errors: string[]): Promise<CanonicalTag[]> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) return [];
 
@@ -301,13 +297,13 @@ function readAllBooks(calibreDbPath: string): CalibreBook[] {
          ORDER BY b.title`,
       )
       .all() as Array<{
-        id: number;
-        title: string;
-        author: string;
-        isbn: string | null;
-        series: string | null;
-        description: string | null;
-      }>;
+      id: number;
+      title: string;
+      author: string;
+      isbn: string | null;
+      series: string | null;
+      description: string | null;
+    }>;
 
     const tagLinks = db
       .prepare(
@@ -349,9 +345,7 @@ function writeTags(calibreDbPath: string, entries: WriteEntry[]): WriteStatus {
   try {
     const findTag = db.prepare(`SELECT id FROM tags WHERE name = ?`);
     const insertTag = db.prepare(`INSERT INTO tags (name, link) VALUES (?, '')`);
-    const checkLink = db.prepare(
-      `SELECT COUNT(*) AS count FROM books_tags_link WHERE book = ? AND tag = ?`,
-    );
+    const checkLink = db.prepare(`SELECT COUNT(*) AS count FROM books_tags_link WHERE book = ? AND tag = ?`);
     const insertLink = db.prepare(`INSERT INTO books_tags_link (book, tag) VALUES (?, ?)`);
 
     for (const entry of applicable) {
@@ -392,8 +386,7 @@ async function enrichBook(book: CalibreBook): Promise<EnrichResult> {
   const processingErrors: string[] = [];
 
   const olSubjects = await fetchOlSubjects(book, processingErrors);
-  const apiSubjects =
-    olSubjects.length > 0 ? olSubjects : await fetchGbSubjects(book, processingErrors);
+  const apiSubjects = olSubjects.length > 0 ? olSubjects : await fetchGbSubjects(book, processingErrors);
 
   const proposedTags = sanitizeTags(await classifyWithClaude(book, apiSubjects, processingErrors));
 
@@ -479,21 +472,15 @@ function printResults(results: EnrichResult[], mode: RunMode): void {
   const changes = toAdd.length + toUncategorize.length;
   console.log("=== Summary ===");
   console.log(`Books processed:      ${pad(results.length)}`);
-  console.log(
-    `${applying ? "Tags added:           " : "Would add tags:       "}${pad(toAdd.length)}`,
-  );
-  console.log(
-    `${applying ? "Uncategorized:        " : "Would uncategorize:   "}${pad(toUncategorize.length)}`,
-  );
+  console.log(`${applying ? "Tags added:           " : "Would add tags:       "}${pad(toAdd.length)}`);
+  console.log(`${applying ? "Uncategorized:        " : "Would uncategorize:   "}${pad(toUncategorize.length)}`);
   console.log(`Already complete:     ${pad(complete.length)}`);
   console.log(`No results found:     ${pad(noResults.length)}`);
   if (withApiErrors.length > 0) console.log(`With API errors:      ${pad(withApiErrors.length)}`);
   if (failed.length > 0) console.log(`Failed:               ${pad(failed.length)}`);
 
   if (mode === "dry-run" && changes > 0) {
-    console.log(
-      "\nRun with --stage to save a plan, then --apply-plan to apply without re-querying.",
-    );
+    console.log("\nRun with --stage to save a plan, then --apply-plan to apply without re-querying.");
     console.log("Or run with --apply to query and apply in one step.");
   }
   if (mode === "staging") {
@@ -511,9 +498,7 @@ async function applyFromPlan(calibreDbPath: string, force: boolean): Promise<voi
   const ageMs = Date.now() - new Date(plan.generatedAt).getTime();
   if (ageMs > PLAN_STALE_MS && !force) {
     const ageMinutes = Math.round(ageMs / 60_000);
-    console.error(
-      `Error: Plan is ${ageMinutes} minute${ageMinutes === 1 ? "" : "s"} old (limit: 60 minutes).`,
-    );
+    console.error(`Error: Plan is ${ageMinutes} minute${ageMinutes === 1 ? "" : "s"} old (limit: 60 minutes).`);
     console.error("Re-run --stage to generate a fresh plan, or add --force to apply anyway.");
     process.exit(1);
   }
@@ -526,9 +511,7 @@ async function applyFromPlan(calibreDbPath: string, force: boolean): Promise<voi
 
   if (toAdd.length === 0 && toUncategorize.length === 0) {
     console.log("Plan has no actionable changes — nothing to write.");
-    const toCache = plan.results
-      .filter((e) => e.status !== "error")
-      .map((e) => e.calibreId);
+    const toCache = plan.results.filter((e) => e.status !== "error").map((e) => e.calibreId);
     appendToCache(toCache);
     unlinkSync(PLAN_FILE);
     console.log("Cache updated and plan removed.");
@@ -688,9 +671,7 @@ ENVIRONMENT VARIABLES
     }
 
     if (skippedCount > 0) {
-      console.log(
-        `Skipping ${skippedCount} already-processed book${skippedCount === 1 ? "" : "s"}`,
-      );
+      console.log(`Skipping ${skippedCount} already-processed book${skippedCount === 1 ? "" : "s"}`);
     }
     console.log(`Processing ${books.length} book${books.length === 1 ? "" : "s"}…\n`);
 
@@ -747,9 +728,7 @@ ENVIRONMENT VARIABLES
         .map((r) => r.book.calibreId);
       appendToCache(toCache);
       if (toCache.length > 0) {
-        console.log(
-          `Cached ${toCache.length} processed book${toCache.length === 1 ? "" : "s"}.`,
-        );
+        console.log(`Cached ${toCache.length} processed book${toCache.length === 1 ? "" : "s"}.`);
       }
 
       if (writeErrors.length > 0) {

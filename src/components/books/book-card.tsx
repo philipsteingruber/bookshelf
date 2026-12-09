@@ -75,19 +75,24 @@ const BookCard = ({
                 showStatusButton && "h-[25px]",
               )}
             >
-              {book.series?.name && book.seriesIndex ? `${book.series.name} #${formatSeriesIndex(book.seriesIndex)}` : "\u00A0"}
+              {book.series?.name && book.seriesIndex
+                ? `${book.series.name} #${formatSeriesIndex(book.seriesIndex)}`
+                : "\u00A0"}
             </p>
             {showRating && (
               <div className="h-[20px]">
-                {book.rating !== null && (
-                  <StarRating value={book.rating} onChange={() => {}} readOnly />
-                )}
+                {book.rating !== null && <StarRating value={book.rating} onChange={() => {}} readOnly />}
               </div>
             )}
             {showStatusButton && (
               <div className="flex items-center justify-between">
                 <ReadStatusButton book={book} />
-                <span className={cn("text-muted-foreground pr-2 font-serif text-sm font-light", !book.pageCount && "invisible")}>
+                <span
+                  className={cn(
+                    "text-muted-foreground pr-2 font-serif text-sm font-light",
+                    !book.pageCount && "invisible",
+                  )}
+                >
                   {book.pageCount} pages
                 </span>
               </div>

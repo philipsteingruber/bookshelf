@@ -127,9 +127,7 @@ function printCriteria(): void {
 
 function printBook(book: RatedBook, index: number, total: number): void {
   const series =
-    book.seriesName !== null && book.seriesIndex !== null
-      ? ` [${book.seriesName} #${book.seriesIndex}]`
-      : "";
+    book.seriesName !== null && book.seriesIndex !== null ? ` [${book.seriesName} #${book.seriesIndex}]` : "";
   console.log(`\n[${index + 1}/${total}] ${book.title} — ${book.author}${series}`);
   console.log(`  Current: ${starsLabel(book.currentRating)}`);
 }
@@ -217,9 +215,7 @@ async function runSession(books: RatedBook[], processed: Set<number>): Promise<v
   }
 
   console.log(
-    `\n${toReview.length} book(s) to review` +
-      (processed.size > 0 ? ` (${processed.size} already done)` : "") +
-      ".",
+    `\n${toReview.length} book(s) to review` + (processed.size > 0 ? ` (${processed.size} already done)` : "") + ".",
   );
 
   for (let i = 0; i < toReview.length; i++) {
@@ -282,13 +278,10 @@ async function main(): Promise<void> {
     },
   });
 
-  const userEmail =
-    (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
+  const userEmail = (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
 
   if (!userEmail) {
-    console.error(
-      "Error: No user specified. Set CALIBRE_SYNC_USER_EMAIL in .env or pass --user-email",
-    );
+    console.error("Error: No user specified. Set CALIBRE_SYNC_USER_EMAIL in .env or pass --user-email");
     process.exit(1);
   }
 

@@ -1,8 +1,6 @@
 import type { BreakPoint } from "@/hooks/ui/use-breakpoint";
 
-export const getDashboardMaxReadingBooksCount = (
-  breakPoint: BreakPoint,
-): number => {
+export const getDashboardMaxReadingBooksCount = (breakPoint: BreakPoint): number => {
   switch (breakPoint) {
     case "sm":
       return 2;
@@ -16,9 +14,7 @@ export const getDashboardMaxReadingBooksCount = (
       return 3;
   }
 };
-export const getDashboardMaxReadNextBooksCount = (
-  breakPoint: BreakPoint,
-): number => {
+export const getDashboardMaxReadNextBooksCount = (breakPoint: BreakPoint): number => {
   switch (breakPoint) {
     case "sm":
       return 2;
@@ -32,9 +28,7 @@ export const getDashboardMaxReadNextBooksCount = (
       return 5;
   }
 };
-export const getDashboardRecentlyReadBooksCount = (
-  breakPoint: BreakPoint,
-): number => {
+export const getDashboardRecentlyReadBooksCount = (breakPoint: BreakPoint): number => {
   switch (breakPoint) {
     case "sm":
       return 1;

@@ -7,11 +7,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -49,18 +45,17 @@ const GoodreadsImportPanel = ({
     }
   }, [isImportPanelOpen, onPanelClose]);
 
-  const { mutate: importFromGoodReads, isPending: isImportingFromGoodReads } =
-    trpc.goodReads.scrape.useMutation({
-      onSuccess: (data) => {
-        onImportSuccess(data);
-        setInputUrl("");
-        setIsImportPanelOpen(false);
-        toast.success("Successfully imported from GoodReads!");
-      },
-      onError: (error) => {
-        handleTRPCError(error);
-      },
-    });
+  const { mutate: importFromGoodReads, isPending: isImportingFromGoodReads } = trpc.goodReads.scrape.useMutation({
+    onSuccess: (data) => {
+      onImportSuccess(data);
+      setInputUrl("");
+      setIsImportPanelOpen(false);
+      toast.success("Successfully imported from GoodReads!");
+    },
+    onError: (error) => {
+      handleTRPCError(error);
+    },
+  });
 
   useEffect(() => {
     onLoadingChange(isImportingFromGoodReads);
@@ -81,31 +76,16 @@ const GoodreadsImportPanel = ({
     <Collapsible
       open={isImportPanelOpen}
       onOpenChange={setIsImportPanelOpen}
-      className={cn(
-        "mt-6 mb-2 flex w-full flex-col items-center justify-center text-center",
-        className,
-      )}
+      className={cn("mt-6 mb-2 flex w-full flex-col items-center justify-center text-center", className)}
     >
       <div className="flex items-center justify-between gap-x-4">
         <CollapsibleTrigger asChild>
           <div className="flex cursor-pointer items-center justify-between gap-x-4">
-            <span
-              className={
-                isImportPanelOpen
-                  ? "text-muted-foreground transition-colors"
-                  : ""
-              }
-            >
+            <span className={isImportPanelOpen ? "text-muted-foreground transition-colors" : ""}>
               Want to get started with data from GoodReads?
             </span>
             <Button>
-              <ChevronDown
-                className={
-                  isImportPanelOpen
-                    ? "rotate-180 transition-transform"
-                    : "transition-transform"
-                }
-              />
+              <ChevronDown className={isImportPanelOpen ? "rotate-180 transition-transform" : "transition-transform"} />
             </Button>
           </div>
         </CollapsibleTrigger>
@@ -133,9 +113,7 @@ const GoodreadsImportPanel = ({
                 }
               }}
             />
-            {urlError && (
-              <span className="text-xs text-red-500">{urlError}</span>
-            )}
+            {urlError && <span className="text-xs text-red-500">{urlError}</span>}
           </div>
           <Button
             className="mt-[22px]"

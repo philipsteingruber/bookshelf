@@ -12,14 +12,7 @@ import { BasicInfoSection } from "@/components/books/create-form/form-sections/b
 import CoverSection, { type CoverValue } from "@/components/books/create-form/form-sections/cover-section";
 import { OptionalInfoSection } from "@/components/books/create-form/form-sections/optional-info-section";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { handleTRPCError, handleUploadError } from "@/lib/common";
@@ -41,18 +34,17 @@ export const EditBookForm = ({ book }: { book: BookWithSeries }): React.ReactEle
 
   const router = useRouter();
   const trpcUtils = trpc.useUtils();
-  const { mutate: updateBook, isPending: isUpdatingBook } =
-    trpc.book.updateBook.useMutation({
-      onSuccess: (data) => {
-        toast.success(`Successfully updated ${data.book.title}`);
-        trpcUtils.book.getBook.invalidate();
-        trpcUtils.book.getBooks.invalidate();
-        router.push(`/books/${book.id}`);
-      },
-      onError: (error) => {
-        handleTRPCError(error);
-      },
-    });
+  const { mutate: updateBook, isPending: isUpdatingBook } = trpc.book.updateBook.useMutation({
+    onSuccess: (data) => {
+      toast.success(`Successfully updated ${data.book.title}`);
+      trpcUtils.book.getBook.invalidate();
+      trpcUtils.book.getBooks.invalidate();
+      router.push(`/books/${book.id}`);
+    },
+    onError: (error) => {
+      handleTRPCError(error);
+    },
+  });
 
   const form = useForm<z.infer<typeof createFormSchema>>({
     resolver: zodResolver(createFormSchema),
@@ -69,9 +61,7 @@ export const EditBookForm = ({ book }: { book: BookWithSeries }): React.ReactEle
     },
   });
 
-  const onSubmit = async (
-    data: z.infer<typeof createFormSchema>,
-  ): Promise<void> => {
+  const onSubmit = async (data: z.infer<typeof createFormSchema>): Promise<void> => {
     let coverUrl: string | undefined;
 
     if (coverValue.type === "file") {
@@ -117,21 +107,11 @@ export const EditBookForm = ({ book }: { book: BookWithSeries }): React.ReactEle
         <CardContent>
           <CardHeader className="mb-2">
             <CardTitle>{`Edit book (${book.title})`}</CardTitle>
-            <CardDescription>
-              Update any fields you wish to change.
-            </CardDescription>
+            <CardDescription>Update any fields you wish to change.</CardDescription>
           </CardHeader>
-          <form
-            id="edit-book-form"
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="flex flex-col gap-y-4"
-          >
+          <form id="edit-book-form" onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-y-4">
             <Separator className="my-2" />
-            <BasicInfoSection
-              form={form}
-              idPrefix="edit"
-              disabled={isUpdatingBook || isUploading}
-            />
+            <BasicInfoSection form={form} idPrefix="edit" disabled={isUpdatingBook || isUploading} />
             <Separator className="my-2" />
             <OptionalInfoSection
               form={form}

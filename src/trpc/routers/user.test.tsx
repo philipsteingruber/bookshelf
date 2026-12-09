@@ -108,9 +108,7 @@ describe("userRouter", () => {
 
       const result = await caller.getReadingGoal();
 
-      expect(result.defaultReadingThreshold).toEqual(
-        mockUser.defaultReadingThreshold,
-      );
+      expect(result.defaultReadingThreshold).toEqual(mockUser.defaultReadingThreshold);
     });
   });
 
@@ -242,9 +240,7 @@ describe("userRouter", () => {
 
       const result = await caller.getYearlyBookStats();
 
-      expect(result.booksFinishedByYear).toEqual([
-        { year: 2025, count: 1 },
-      ]);
+      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
     it("should return empty array when no finished books exist", async () => {
@@ -282,9 +278,7 @@ describe("userRouter", () => {
       const result = await caller.getYearlyBookStats();
 
       // 150 >= 100 threshold, 50 < 100 threshold
-      expect(result.booksFinishedByYear).toEqual([
-        { year: 2025, count: 1 },
-      ]);
+      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
     it("should only query finished or previously-finished books for current user", async () => {
@@ -459,9 +453,7 @@ describe("userRouter", () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(
-        createFakeUserStats({ userId: mockUser.id }),
-      );
+      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setStreakThreshold(50);
 
@@ -491,9 +483,7 @@ describe("userRouter", () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(
-        createFakeUserStats({ userId: mockUser.id }),
-      );
+      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       const result = await caller.setStreakThreshold(0);
 
@@ -508,9 +498,7 @@ describe("userRouter", () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(
-        createFakeUserStats({ userId: mockUser.id }),
-      );
+      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setStreakThreshold(30);
 
@@ -523,9 +511,7 @@ describe("userRouter", () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(
-        createFakeUserStats({ userId: mockUser.id }),
-      );
+      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       const result = await caller.setStreakThreshold(100);
 
@@ -539,9 +525,7 @@ describe("userRouter", () => {
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(
-        createFakeUserStats({ userId: mockUser.id }),
-      );
+      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setTimezone("America/New_York");
 
@@ -565,9 +549,7 @@ describe("userRouter", () => {
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(
-        createFakeUserStats({ userId: mockUser.id }),
-      );
+      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setTimezone("Europe/Paris");
 
@@ -588,9 +570,7 @@ describe("userRouter", () => {
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(
-        createFakeUserStats({ userId: mockUser.id }),
-      );
+      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       const result = await caller.setTimezone("Asia/Tokyo");
 

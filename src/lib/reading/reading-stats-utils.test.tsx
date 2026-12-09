@@ -2,18 +2,8 @@ import { startOfDay, subDays, subYears } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
-import {
-  createFakeBook,
-  createFakeReadingProgress,
-  createFakeReadingProgressWithBook,
-} from "@/lib/test-utils";
-import type {
-  DailyStats,
-  OverallStats,
-  ReadingStats,
-  StreakDetails,
-  WeeklyStats,
-} from "@/lib/types";
+import { createFakeBook, createFakeReadingProgress, createFakeReadingProgressWithBook } from "@/lib/test-utils";
+import type { DailyStats, OverallStats, ReadingStats, StreakDetails, WeeklyStats } from "@/lib/types";
 
 import {
   calculateDailyStats,
@@ -114,18 +104,12 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateStreakDetails([
-        firstReadingProgress,
-        secondReadingProgress,
-        thirdReadingProgress,
-      ]);
+      const result = calculateStreakDetails([firstReadingProgress, secondReadingProgress, thirdReadingProgress]);
 
       expect(result.currentStreak).toEqual(3);
       expect(result.longestStreak).toEqual(3);
       expect(result.isActiveToday).toEqual(true);
-      expect(startOfDay(result.streakStart!)).toEqual(
-        startOfDay(subDays(new Date(), 2)),
-      );
+      expect(startOfDay(result.streakStart!)).toEqual(startOfDay(subDays(new Date(), 2)));
     });
 
     it("should calculate longest streak correctly", () => {
@@ -207,10 +191,7 @@ describe("reading-stats-utils", () => {
       });
 
       // With threshold of 30, only day 2 and 3 qualify
-      const result = calculateStreakDetails(
-        [firstProgress, secondProgress, thirdProgress],
-        30,
-      );
+      const result = calculateStreakDetails([firstProgress, secondProgress, thirdProgress], 30);
 
       expect(result.currentStreak).toEqual(2);
       expect(result.longestStreak).toEqual(2);
@@ -239,19 +220,11 @@ describe("reading-stats-utils", () => {
       });
 
       // In UTC, these are on different days (Jan 14 and Jan 15)
-      const resultUTC = calculateStreakDetails(
-        [lateNightProgress, earlyMorningProgress],
-        0,
-        "UTC",
-      );
+      const resultUTC = calculateStreakDetails([lateNightProgress, earlyMorningProgress], 0, "UTC");
       expect(resultUTC.longestStreak).toEqual(2);
 
       // In Europe/Paris, both are on Jan 15 (same day)
-      const resultParis = calculateStreakDetails(
-        [lateNightProgress, earlyMorningProgress],
-        0,
-        "Europe/Paris",
-      );
+      const resultParis = calculateStreakDetails([lateNightProgress, earlyMorningProgress], 0, "Europe/Paris");
       expect(resultParis.longestStreak).toEqual(1);
     });
   });
@@ -311,10 +284,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = getQualifyingDays(
-        [firstProgress, secondProgress, thirdProgress],
-        20,
-      );
+      const result = getQualifyingDays([firstProgress, secondProgress, thirdProgress], 20);
       expect(result.length).toEqual(1);
     });
 
@@ -404,10 +374,7 @@ describe("reading-stats-utils", () => {
         progress: 100,
       });
 
-      const result = calculateDailyStats([
-        firstReadingProgressWithBook,
-        secondReadingProgressWithBook,
-      ]);
+      const result = calculateDailyStats([firstReadingProgressWithBook, secondReadingProgressWithBook]);
 
       expect(result.pagesToday).toEqual(fakeBook.pageCount);
     });
@@ -440,9 +407,7 @@ describe("reading-stats-utils", () => {
         secondReadingProgressBook2,
       ]);
 
-      expect(result.pagesToday).toEqual(
-        (firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0),
-      );
+      expect(result.pagesToday).toEqual((firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0));
     });
 
     it("should calculate average pages per day across multiple days", () => {
@@ -513,8 +478,7 @@ describe("reading-stats-utils", () => {
 
       const fakeBook = createFakeBook({ pageCount: 200, progress: 0 });
 
-      const totalPagesRead =
-        ((endProgress - startProgress) / 100) * (fakeBook.pageCount ?? 0);
+      const totalPagesRead = ((endProgress - startProgress) / 100) * (fakeBook.pageCount ?? 0);
 
       const firstReadingProgress = createFakeReadingProgressWithBook({
         book: fakeBook,
@@ -527,10 +491,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateDailyStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress]);
 
       expect(result.pagesToday).toEqual(totalPagesRead);
     });
@@ -549,10 +510,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateDailyStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress]);
 
       expect(result.pagesToday).toEqual(100);
     });
@@ -611,14 +569,9 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateWeeklyStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateWeeklyStats([firstReadingProgress, secondReadingProgress]);
 
-      expect(result.pagesThisWeek).toEqual(
-        (firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0),
-      );
+      expect(result.pagesThisWeek).toEqual((firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0));
     });
 
     it("should calculate pages last week correctly", () => {
@@ -636,14 +589,9 @@ describe("reading-stats-utils", () => {
         createdAt: subDays(new Date(), 7),
       });
 
-      const result = calculateWeeklyStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateWeeklyStats([firstReadingProgress, secondReadingProgress]);
 
-      expect(result.pagesLastWeek).toEqual(
-        (firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0),
-      );
+      expect(result.pagesLastWeek).toEqual((firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0));
     });
 
     it("should handle week boundaries correctly", () => {
@@ -661,10 +609,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateWeeklyStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateWeeklyStats([firstReadingProgress, secondReadingProgress]);
 
       expect(result.pagesLastWeek).toEqual(firstBook.pageCount);
       expect(result.pagesThisWeek).toEqual(secondBook.pageCount);
@@ -684,15 +629,10 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateWeeklyStats([
-        lastWeekReadingProgress,
-        newReadingProgress,
-      ]);
+      const result = calculateWeeklyStats([lastWeekReadingProgress, newReadingProgress]);
 
       expect(result.pagesThisWeek).toEqual(
-        ((newReadingProgress.progress - lastWeekReadingProgress.progress) /
-          100) *
-          (fakeBook.pageCount ?? 0),
+        ((newReadingProgress.progress - lastWeekReadingProgress.progress) / 100) * (fakeBook.pageCount ?? 0),
       );
     });
 
@@ -754,10 +694,7 @@ describe("reading-stats-utils", () => {
     it("should return empty booksFinishedByYear array when no books have finishedAt", () => {
       const fakeBook = createFakeBook({ finishedAt: null });
 
-      const result = calculateYearlyStats(
-        [fakeBook],
-        READING_GOAL_DEFAULT_THRESHOLD,
-      );
+      const result = calculateYearlyStats([fakeBook], READING_GOAL_DEFAULT_THRESHOLD);
 
       expect(result.booksFinishedByYear.length).toEqual(0);
     });
@@ -768,20 +705,11 @@ describe("reading-stats-utils", () => {
       });
       const thisYearBook = createFakeBook({ finishedAt: new Date() });
 
-      const result = calculateYearlyStats(
-        [lastYearBook, thisYearBook],
-        READING_GOAL_DEFAULT_THRESHOLD,
-      );
+      const result = calculateYearlyStats([lastYearBook, thisYearBook], READING_GOAL_DEFAULT_THRESHOLD);
 
+      expect(result.booksFinishedByYear.find((entry) => entry.year === new Date().getFullYear())?.count).toEqual(1);
       expect(
-        result.booksFinishedByYear.find(
-          (entry) => entry.year === new Date().getFullYear(),
-        )?.count,
-      ).toEqual(1);
-      expect(
-        result.booksFinishedByYear.find(
-          (entry) => entry.year === subYears(new Date(), 1).getFullYear(),
-        )?.count,
+        result.booksFinishedByYear.find((entry) => entry.year === subYears(new Date(), 1).getFullYear())?.count,
       ).toEqual(1);
     });
 
@@ -789,10 +717,7 @@ describe("reading-stats-utils", () => {
       const firstBook = createFakeBook({ id: 1, finishedAt: new Date() });
       const secondBook = createFakeBook({ id: 2, finishedAt: new Date() });
 
-      const result = calculateYearlyStats(
-        [firstBook, secondBook],
-        READING_GOAL_DEFAULT_THRESHOLD,
-      );
+      const result = calculateYearlyStats([firstBook, secondBook], READING_GOAL_DEFAULT_THRESHOLD);
 
       expect(result.booksFinishedByYear.length).toEqual(1);
       expect(result.booksFinishedByYear[0].count).toEqual(2);
@@ -804,14 +729,9 @@ describe("reading-stats-utils", () => {
       });
       const thisYearBook = createFakeBook({ finishedAt: new Date() });
 
-      const result = calculateYearlyStats(
-        [lastYearBook, thisYearBook],
-        READING_GOAL_DEFAULT_THRESHOLD,
-      );
+      const result = calculateYearlyStats([lastYearBook, thisYearBook], READING_GOAL_DEFAULT_THRESHOLD);
 
-      expect(result.booksFinishedByYear[0].year).toBeGreaterThan(
-        result.booksFinishedByYear[1].year,
-      );
+      expect(result.booksFinishedByYear[0].year).toBeGreaterThan(result.booksFinishedByYear[1].year);
     });
 
     it("should filter out books below the threshold", () => {
@@ -820,10 +740,7 @@ describe("reading-stats-utils", () => {
         finishedAt: new Date(),
       });
 
-      const result = calculateYearlyStats(
-        [fakeBook],
-        READING_GOAL_DEFAULT_THRESHOLD,
-      );
+      const result = calculateYearlyStats([fakeBook], READING_GOAL_DEFAULT_THRESHOLD);
 
       expect(result.booksFinishedByYear.length).toEqual(0);
     });
@@ -834,10 +751,7 @@ describe("reading-stats-utils", () => {
         finishedAt: new Date(),
       });
 
-      const result = calculateYearlyStats(
-        [fakeBook],
-        READING_GOAL_DEFAULT_THRESHOLD,
-      );
+      const result = calculateYearlyStats([fakeBook], READING_GOAL_DEFAULT_THRESHOLD);
 
       expect(result.booksFinishedByYear.length).toEqual(1);
     });
@@ -859,11 +773,7 @@ describe("reading-stats-utils", () => {
         pageCount: 300,
       });
 
-      const result = calculateYearlyStats(
-        [fakeBook],
-        READING_GOAL_DEFAULT_THRESHOLD,
-        "America/New_York",
-      );
+      const result = calculateYearlyStats([fakeBook], READING_GOAL_DEFAULT_THRESHOLD, "America/New_York");
 
       // In America/New_York the book was finished on Dec 31 2024, not Jan 1 2025
       expect(result.booksFinishedByYear).toEqual([{ year: 2024, count: 1 }]);
@@ -930,13 +840,9 @@ describe("reading-stats-utils", () => {
       });
 
       const totalPagesRead =
-        (newProgress / 100) * (firstBook.pageCount ?? 0) +
-        (newProgress / 100) * (secondBook.pageCount ?? 0);
+        (newProgress / 100) * (firstBook.pageCount ?? 0) + (newProgress / 100) * (secondBook.pageCount ?? 0);
 
-      const result = calculateOverallStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress]);
       expect(result.totalPagesRead).toEqual(totalPagesRead);
     });
 
@@ -951,11 +857,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateOverallStats([
-        firstReadingProgress,
-        secondReadingProgress,
-        thirdReadingProgress,
-      ]);
+      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress, thirdReadingProgress]);
 
       expect(result.activeDays).toEqual(2);
     });
@@ -975,10 +877,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateOverallStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress]);
 
       expect(result.weeksActive).toEqual(2);
     });
@@ -998,10 +897,7 @@ describe("reading-stats-utils", () => {
         progress: 50,
       });
 
-      const result = calculateOverallStats([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress]);
 
       expect(result.averagePagesPerWeek).toEqual(75);
     });
@@ -1057,9 +953,7 @@ describe("reading-stats-utils", () => {
           currentStreak: expect.any(Number),
           isActiveToday: expect.any(Boolean),
           longestStreak: expect.any(Number),
-          streakStart: expect.toSatisfy(
-            (val) => val === null || val instanceof Date,
-          ),
+          streakStart: expect.toSatisfy((val) => val === null || val instanceof Date),
         } satisfies StreakDetails,
       } satisfies ReadingStats);
     });
@@ -1092,11 +986,7 @@ describe("reading-stats-utils", () => {
       const secondEntry = createFakeReadingProgress({ id: "2", progress: 50 });
       const thirdEntry = createFakeReadingProgress({ id: "3", progress: 75 });
 
-      const result = transformProgressHistory([
-        firstEntry,
-        secondEntry,
-        thirdEntry,
-      ]);
+      const result = transformProgressHistory([firstEntry, secondEntry, thirdEntry]);
 
       expect(result[0].progressSinceLast).toEqual(25);
       expect(result[1].progressSinceLast).toEqual(25);
@@ -1160,9 +1050,7 @@ describe("reading-stats-utils", () => {
       // real, live case. See design spec's Progress-history invariant
       // section for the reviewed decision to keep this behavior.
       const entries = [{ progress: 95, createdAt: new Date("2026-01-01") }];
-      expect(
-        calculatePagesForBook(entries as never, book({ finishedAt: new Date("2026-01-02") })),
-      ).toBe(300); // full pageCount, not 95% of it (285)
+      expect(calculatePagesForBook(entries as never, book({ finishedAt: new Date("2026-01-02") }))).toBe(300); // full pageCount, not 95% of it (285)
     });
   });
 });

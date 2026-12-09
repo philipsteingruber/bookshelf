@@ -8,27 +8,14 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 
 interface LibraryPaginationProps {
   currentPage: number;
   currentPageSize: number;
   totalPages: number;
-  onPageChange: ({
-    newPage,
-    prevNextClicked,
-  }: {
-    newPage: number;
-    prevNextClicked?: boolean;
-  }) => void;
+  onPageChange: ({ newPage, prevNextClicked }: { newPage: number; prevNextClicked?: boolean }) => void;
 
   onPageSizeChange: (newPageSize: number) => void;
 }
@@ -49,10 +36,7 @@ const LibraryPagination = ({
       <Field orientation={"horizontal"}>
         <FieldLabel htmlFor="books-per-page">Books per Page</FieldLabel>
         <Select
-          value={
-            currentPageSize.toString() ??
-            VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT.toString()
-          }
+          value={currentPageSize.toString() ?? VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT.toString()}
           onValueChange={(val) => onPageSizeChange(parseInt(val))}
         >
           <SelectTrigger id="books-per-page">
@@ -84,9 +68,7 @@ const LibraryPagination = ({
           {/* First Page (if more than 1 page and first page isn't current page) */}
           {totalPages !== 1 && currentPage > 1 && (
             <PaginationItem className="hidden md:flex">
-              <PaginationLink onClick={() => onPageChange({ newPage: 1 })}>
-                1
-              </PaginationLink>
+              <PaginationLink onClick={() => onPageChange({ newPage: 1 })}>1</PaginationLink>
             </PaginationItem>
           )}
           {/* Ellipsis (if >= 3 pages between current page and first page)*/}
@@ -116,9 +98,7 @@ const LibraryPagination = ({
           {/* Next Page (if it exists and next page isn't last page) */}
           {currentPage + 1 <= totalPages && currentPage + 1 < totalPages && (
             <PaginationItem className="hidden lg:flex">
-              <PaginationLink
-                onClick={() => onPageChange({ newPage: currentPage + 1 })}
-              >
+              <PaginationLink onClick={() => onPageChange({ newPage: currentPage + 1 })}>
                 {currentPage + 1}
               </PaginationLink>
             </PaginationItem>
@@ -132,11 +112,7 @@ const LibraryPagination = ({
           {/* Last Page (if more than 1 page and current page isn't last page) */}
           {totalPages !== 1 && currentPage !== totalPages && (
             <PaginationItem className="hidden md:flex">
-              <PaginationLink
-                onClick={() => onPageChange({ newPage: totalPages })}
-              >
-                {totalPages}
-              </PaginationLink>
+              <PaginationLink onClick={() => onPageChange({ newPage: totalPages })}>{totalPages}</PaginationLink>
             </PaginationItem>
           )}
           <PaginationItem>

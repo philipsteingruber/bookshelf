@@ -6,12 +6,7 @@ import { parseArgs } from "node:util";
 import { estimateKepubPageCount } from "@/lib/book";
 import prisma from "@/lib/prisma";
 
-import {
-  DEFAULT_CALIBRE_DB,
-  DEFAULT_CWA_DB,
-  GOODREADS_BASE,
-  normaliseGoodreadsUrl,
-} from "./lib/calibre-constants";
+import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, GOODREADS_BASE, normaliseGoodreadsUrl } from "./lib/calibre-constants";
 import { readCalibreSyncData } from "./lib/calibre-sync-reader";
 import { startContainer, stopContainer } from "./lib/docker";
 import { makeScriptParser } from "./lib/script-parser";
@@ -159,9 +154,7 @@ async function main(): Promise<void> {
         await prisma.book.update({ where: { id: r.bookId }, data: { pageCount: r.pageCount } });
         succeeded++;
       } catch (err) {
-        console.error(
-          `  ✗ Failed to update "${r.title}": ${err instanceof Error ? err.message : String(err)}`,
-        );
+        console.error(`  ✗ Failed to update "${r.title}": ${err instanceof Error ? err.message : String(err)}`);
         failed++;
       }
     }

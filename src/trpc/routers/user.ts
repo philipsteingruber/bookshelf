@@ -2,51 +2,37 @@ import z from "zod";
 
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
-import {
-  calculateYearlyStats,
-  getYearInTimezone,
-  isToday,
-  validateCurrentStreak,
-} from "@/lib/reading";
+import { calculateYearlyStats, getYearInTimezone, isToday, validateCurrentStreak } from "@/lib/reading";
 import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
-import {
-  bookCSVSchema,
-  goalCSVSchema,
-  importJSONSchema,
-  progressCSVSchema,
-} from "@/lib/schemas";
+import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 
 import { authedProcedure, createTRPCRouter } from "../init";
 
 export const userRouter = createTRPCRouter({
-  setReadingGoal: authedProcedure
-    .input(z.number().int().positive())
-    .mutation(async ({ ctx, input: newGoal }) => {
-      ctx.logger.debug({ newGoal }, "Setting new yearly goal");
+  setReadingGoal: authedProcedure.input(z.number().int().positive()).mutation(async ({ ctx, input: newGoal }) => {
+    ctx.logger.debug({ newGoal }, "Setting new yearly goal");
 
-      const currentYear = getYearInTimezone(new Date(), ctx.currentUser.timezone);
+    const currentYear = getYearInTimezone(new Date(), ctx.currentUser.timezone);
 
-      const upsertReadingGoalTimer = performanceLogger(
-        "DB: Upsert new Reading Goal",
-      );
+    const upsertReadingGoalTimer = performanceLogger("DB: Upsert new Reading Goal");
 
-      upsertReadingGoalTimer.start();
-      const readingGoal = await ctx.db.readingGoal.upsert({
-        where: {
-          userId_year: { userId: ctx.currentUser.id, year: currentYear },
-        },
-        create: {
-          userId: ctx.currentUser.id,
-          year: currentYear,
-          goal: newGoal,
-        },
-        update: { goal: newGoal },
-      });
+    upsertReadingGoalTimer.start();
+    const readingGoal = await ctx.db.readingGoal.upsert({
+      where: {
+        userId_year: { userId: ctx.currentUser.id, year: currentYear },
+      },
+      create: {
+        userId: ctx.currentUser.id,
+        year: currentYear,
+        goal: newGoal,
+      },
+      update: { goal: newGoal },
+    });
 
-      ctx.logger.info({ newGoal, year: currentYear }, "Reading goal updated");
-      return { readingGoal };
-    }),
+    ctx.logger.info({ newGoal, year: currentYear }, "Reading goal updated");
+    return { readingGoal };
+  }),
 
   getReadingGoal: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Getting yearly goal");
@@ -80,11 +66,7 @@ export const userRouter = createTRPCRouter({
   getReadingGoalHistory: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Getting reading goal history");
 
-    const getReadingGoalHistoryTimer = performanceLogger(
-      "DB: Get reading goal history",
-      1000,
-      ctx.logger,
-    );
+    const getReadingGoalHistoryTimer = performanceLogger("DB: Get reading goal history", 1000, ctx.logger);
 
     getReadingGoalHistoryTimer.start();
     const readingGoalHistory = await ctx.db.readingGoal.findMany({
@@ -99,10 +81,7 @@ export const userRouter = createTRPCRouter({
   setReadingGoalThreshold: authedProcedure
     .input(z.number().int().nonnegative())
     .mutation(async ({ ctx, input: newThreshold }) => {
-      ctx.logger.debug(
-        { newThreshold },
-        "Setting new default reading goal threshold",
-      );
+      ctx.logger.debug({ newThreshold }, "Setting new default reading goal threshold");
 
       const setReadingGoalThresholdTimer = performanceLogger(
         "DB: Update default reading threshold on user",
@@ -157,9 +136,7 @@ export const userRouter = createTRPCRouter({
       currentStreak: validatedStreak,
       longestStreak: stats.longestStreak,
       lastReadingDate: stats.lastReadingDate,
-      isActiveToday: stats.lastReadingDate
-        ? isToday(stats.lastReadingDate, timezone)
-        : false,
+      isActiveToday: stats.lastReadingDate ? isToday(stats.lastReadingDate, timezone) : false,
       totalPagesRead: stats.totalPagesRead,
       totalActiveDays: stats.totalActiveDays,
       streakThreshold: ctx.currentUser.minimumPagesForStreak,
@@ -186,29 +163,27 @@ export const userRouter = createTRPCRouter({
       return { success: true };
     }),
 
-  setTimezone: authedProcedure
-    .input(z.string().min(1).max(100))
-    .mutation(async ({ ctx, input: timezone }) => {
-      ctx.logger.debug({ timezone }, "Setting user timezone");
+  setTimezone: authedProcedure.input(z.string().min(1).max(100)).mutation(async ({ ctx, input: timezone }) => {
+    ctx.logger.debug({ timezone }, "Setting user timezone");
 
-      // Only update if timezone has changed
-      if (ctx.currentUser.timezone !== timezone) {
-        await ctx.db.user.update({
-          where: { id: ctx.currentUser.id },
-          data: { timezone },
-        });
+    // Only update if timezone has changed
+    if (ctx.currentUser.timezone !== timezone) {
+      await ctx.db.user.update({
+        where: { id: ctx.currentUser.id },
+        data: { timezone },
+      });
 
-        // Recalculate streaks with new timezone
-        await recalculateAllUserStats(ctx.db, {
-          ...ctx.currentUser,
-          timezone,
-        });
+      // Recalculate streaks with new timezone
+      await recalculateAllUserStats(ctx.db, {
+        ...ctx.currentUser,
+        timezone,
+      });
 
-        ctx.logger.info({ timezone }, "User timezone updated");
-      }
+      ctx.logger.info({ timezone }, "User timezone updated");
+    }
 
-      return { success: true };
-    }),
+    return { success: true };
+  }),
 
   getTimezone: authedProcedure.query(({ ctx }) => {
     ctx.logger.debug("Getting user timezone");
@@ -218,34 +193,28 @@ export const userRouter = createTRPCRouter({
   getExportData: authedProcedure.mutation(async ({ ctx }) => {
     ctx.logger.debug("Getting export data");
 
-    const exportDataTimer = performanceLogger(
-      "DB: Fetch all export data",
-      1000,
-      ctx.logger,
-    );
+    const exportDataTimer = performanceLogger("DB: Fetch all export data", 1000, ctx.logger);
 
     exportDataTimer.start();
-    const [rawBooks, readingProgress, readingGoals, userStats] = await Promise.all(
-      [
-        ctx.db.book.findMany({
-          where: { userId: ctx.currentUser.id },
-          orderBy: { createdAt: "asc" },
-          include: { series: true },
-        }),
-        ctx.db.readingProgress.findMany({
-          where: { userId: ctx.currentUser.id },
-          include: {
-            book: { select: { id: true, title: true, author: true } },
-          },
-          orderBy: { createdAt: "asc" },
-        }),
-        ctx.db.readingGoal.findMany({
-          where: { userId: ctx.currentUser.id },
-          orderBy: { year: "asc" },
-        }),
-        ctx.db.userStats.findUnique({ where: { userId: ctx.currentUser.id } }),
-      ],
-    );
+    const [rawBooks, readingProgress, readingGoals, userStats] = await Promise.all([
+      ctx.db.book.findMany({
+        where: { userId: ctx.currentUser.id },
+        orderBy: { createdAt: "asc" },
+        include: { series: true },
+      }),
+      ctx.db.readingProgress.findMany({
+        where: { userId: ctx.currentUser.id },
+        include: {
+          book: { select: { id: true, title: true, author: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+      ctx.db.readingGoal.findMany({
+        where: { userId: ctx.currentUser.id },
+        orderBy: { year: "asc" },
+      }),
+      ctx.db.userStats.findUnique({ where: { userId: ctx.currentUser.id } }),
+    ]);
 
     // Flatten series relation to a plain name string to preserve export format
     const books: BookForExport[] = rawBooks.map(({ series, seriesId: _seriesId, ...book }) => ({
@@ -313,12 +282,7 @@ export const userRouter = createTRPCRouter({
 
       await ctx.db.$transaction(async (tx) => {
         if (input.format === "json") {
-          await importFromJSON(
-            tx,
-            ctx,
-            input.data.json as unknown as ExportData,
-            results,
-          );
+          await importFromJSON(tx, ctx, input.data.json as unknown as ExportData, results);
         } else {
           await importFromCSV(tx, ctx, input.data, results);
         }
