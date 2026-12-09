@@ -4,7 +4,15 @@ import type { YearInReviewInput, YearInReviewSettings } from "./year-in-review";
 import { listEligibleYears } from "./year-in-review";
 
 /** The book fields the Year in Review builder reads. Extend it when a new stat needs more. */
-const reviewBookSelect = { id: true, status: true, pageCount: true, finishedAt: true } as const;
+const reviewBookSelect = {
+  id: true,
+  status: true,
+  pageCount: true,
+  finishedAt: true,
+  title: true,
+  // Top Author counts through BookAuthor (not the `author` display string), in credited order
+  authors: { orderBy: { order: "asc" }, select: { author: { select: { id: true, name: true } } } },
+} as const;
 
 /** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
 const eligibilityBookSelect = { status: true, pageCount: true, finishedAt: true } as const;
@@ -30,7 +38,13 @@ export const loadYearInReviewInput = async (
     db.readingGoal.findUnique({ where: { userId_year: { userId, year } } }),
   ]);
 
-  return { year, now, books, goal: readingGoal?.goal ?? null, settings };
+  return {
+    year,
+    now,
+    books: books.map((book) => ({ ...book, authors: book.authors.map(({ author }) => author) })),
+    goal: readingGoal?.goal ?? null,
+    settings,
+  };
 };
 
 /** Loads the user's books and lists the years that have a Year in Review, most recent first. */

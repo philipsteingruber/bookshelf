@@ -1,7 +1,9 @@
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
+import BookLengthSlide from "./book-length-slide";
 import BooksFinishedSlide from "./books-finished-slide";
 import IntroSlide from "./intro-slide";
+import TopAuthorsSlide from "./top-authors-slide";
 
 export interface StorySlide {
   key: string;
@@ -22,5 +24,13 @@ export const storySlides: StorySlide[] = [
   {
     key: "books-finished",
     render: ({ stats, isInProgress }) => <BooksFinishedSlide stat={stats.booksFinished} isInProgress={isInProgress} />,
+  },
+  {
+    key: "book-length",
+    render: ({ stats }) => (stats.bookLength ? <BookLengthSlide stat={stats.bookLength} /> : null),
+  },
+  {
+    key: "top-authors",
+    render: ({ stats }) => (stats.topAuthors ? <TopAuthorsSlide stat={stats.topAuthors} /> : null),
   },
 ];
