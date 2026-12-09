@@ -26,6 +26,7 @@ export interface BookUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
+  newAbandonedAt: Date | null;
 }
 
 export interface ProgressUpdate {
@@ -66,9 +67,24 @@ export interface SyncResults {
   readNextRemovals: CalibreBookSync[];
 }
 
+// A book the sync creates as DNF is dated to the sync run, like an update to DNF (ADR 0001).
+export function abandonedAtForNewBook(
+  calibreBook: CalibreBookSync,
+  syncRunTime: Date,
+): Date | null {
+  const status = deriveStatus(
+    calibreBook.readStatus,
+    calibreBook.readPercent,
+    calibreBook.dnf,
+    calibreBook.isReadNext,
+  );
+  return status === "DNF" ? syncRunTime : null;
+}
+
 export function computeResults(
   calibreBooks: CalibreBookSync[],
   bookshelfBooks: BookshelfBook[],
+  syncRunTime: Date = new Date(),
 ): SyncResults {
   const bookshelfByIsbn = new Map<string, BookshelfBook>();
   const bookshelfByKey = new Map<string, BookshelfBook>();
@@ -128,6 +144,9 @@ export function computeResults(
         ? new Date()
         : null;
 
+    // Calibre's DNF flag has no date, so abandonment is dated to the sync run (ADR 0001).
+    const newAbandonedAt = newStatus === "DNF" ? syncRunTime : null;
+
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({
         calibreBook,
@@ -135,6 +154,7 @@ export function computeResults(
         newStatus,
         newStartedAt,
         newFinishedAt,
+        newAbandonedAt,
       });
     }
 
