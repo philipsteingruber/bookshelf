@@ -33,8 +33,6 @@ const backfillUserStats = async (): Promise<void> => {
             id: true,
             title: true,
             finishedAt: true,
-            previousFinishedAt: true,
-            rereadAt: true,
           },
         },
       },

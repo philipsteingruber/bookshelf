@@ -10,7 +10,6 @@ import type { ReadStatus } from "@/generated/prisma/enums";
 import {
   cleanupOrphanedSeries,
   computeAuthorFields,
-  computeTimesRead,
   createTitleSort,
   estimateKepubPageCount,
   syncBookAuthors,
@@ -28,7 +27,6 @@ import {
   type MetadataUpdate,
   type ProgressUpdate,
   type RatingUpdate,
-  type RereadStart,
   type SyncResults,
 } from "./lib/calibre-sync-results";
 import { makeScriptParser } from "./lib/script-parser";
@@ -147,15 +145,6 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
     }
   }
 
-  const rereadLabel = apply ? "STARTED REREAD" : "WOULD START REREAD";
-  console.log(`\n${rereadLabel} (${results.rereadStarts.length})`);
-  for (const { calibreBook, bookshelfBook, newProgress } of results.rereadStarts) {
-    console.log(
-      `  • ${formatBook(bookshelfBook.title, bookshelfBook.author, calibreBook.seriesName, calibreBook.seriesIndex)}`,
-    );
-    console.log(`    READ → READING | ${bookshelfBook.progress}% → ${newProgress}%`);
-  }
-
   console.log(`\nNOT IN CALIBRE (${results.notInCalibre.length})`);
   for (const b of results.notInCalibre) {
     console.log(`  • ${formatBook(b.title, b.author, b.series?.name ?? null, b.seriesIndex)}`);
@@ -171,7 +160,6 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
     console.log(`Would log:            ${pad(results.progressUpdates.length)}`);
     console.log(`Would update meta:    ${pad(results.metadataUpdates.length)}${renameSuffix}`);
     console.log(`Would update ratings: ${pad(results.ratingUpdates.length)}`);
-    console.log(`Would start reread:   ${pad(results.rereadStarts.length)}`);
     if (results.progressSkips.length > 0) {
       console.log(`Skipped (no change):  ${pad(results.progressSkips.length)}`);
     }
@@ -187,7 +175,6 @@ function printApplySummary(
   metadataErrors: string[],
   ratingErrors: string[],
   progressErrors: string[],
-  rereadErrors: string[],
 ): void {
   const pad = (n: number) => String(n).padStart(3);
   const bookUpdatesWithStatus = results.bookUpdates.filter((u) => u.newStatus !== null);
@@ -200,7 +187,6 @@ function printApplySummary(
   console.log(`Logged progress:      ${pad(results.progressUpdates.length - progressErrors.length)}`);
   console.log(`Updated metadata:     ${pad(results.metadataUpdates.length - metadataErrors.length)}${renameSuffix}`);
   console.log(`Updated ratings:      ${pad(results.ratingUpdates.length - ratingErrors.length)}`);
-  console.log(`Started reread:       ${pad(results.rereadStarts.length - rereadErrors.length)}`);
   if (results.progressSkips.length > 0) {
     console.log(`Skipped (no change):  ${pad(results.progressSkips.length)}`);
   }
@@ -304,13 +290,14 @@ async function applyCreates(
 
 async function applyBookUpdates(bookUpdates: BookUpdate[]): Promise<string[]> {
   const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt } of bookUpdates) {
+  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, clearDnfAt } of bookUpdates) {
     try {
-      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date; dnfAt?: Date } = {};
+      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date; dnfAt?: Date | null } = {};
       if (newStatus !== null) data.status = newStatus;
       if (newStartedAt !== null) data.startedAt = newStartedAt;
       if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
       if (newStatus === "DNF") data.dnfAt = new Date();
+      if (clearDnfAt) data.dnfAt = null;
 
       await prisma.book.update({ where: { id: bookshelfBook.id }, data });
     } catch (err) {
@@ -427,44 +414,6 @@ async function applyProgressUpdates(progressUpdates: ProgressUpdate[], userId: s
   return errors;
 }
 
-async function applyRereadStarts(rereadStarts: RereadStart[], userId: string): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newProgress, newStartedAt } of rereadStarts) {
-    try {
-      // finishedAt is guaranteed non-null here specifically because
-      // isRereadStart's finishedAt !== null gate already required it — not
-      // because of status === "READ" alone, which can co-occur with a null
-      // finishedAt via CSV import.
-      if (bookshelfBook.finishedAt === null) {
-        errors.push(`Skipped reread for "${bookshelfBook.title}": finishedAt was unexpectedly null`);
-        continue;
-      }
-      const previousFinishedAt = [...bookshelfBook.previousFinishedAt, bookshelfBook.finishedAt];
-      await prisma.book.update({
-        where: { id: bookshelfBook.id },
-        data: {
-          previousFinishedAt: { set: previousFinishedAt },
-          status: "READING",
-          progress: newProgress,
-          startedAt: newStartedAt ?? new Date(),
-          finishedAt: null,
-          dnfAt: null,
-          resetAt: null,
-          rereadAt: new Date(),
-        },
-      });
-      // No ReadingProgress row is created here — the new attempt's history
-      // starts with the first genuinely shouldLogProgress-gated row from a
-      // later sync, avoiding a phantom "read on this day" log entry.
-      const timesRead = computeTimesRead({ previousFinishedAt, finishedAt: null });
-      console.log(`REREAD_DETECTED: "${bookshelfBook.title}" (id ${bookshelfBook.id}, read count now ${timesRead})`);
-    } catch (err) {
-      errors.push(`Failed to log reread for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -474,18 +423,10 @@ async function main(): Promise<void> {
       "calibre-db": { type: "string", default: DEFAULT_CALIBRE_DB },
       "cwa-db": { type: "string", default: DEFAULT_CWA_DB },
       "user-email": { type: "string" },
-      "reread-min-prior-progress": { type: "string", default: "90" },
-      "reread-drop-threshold": { type: "string", default: "50" },
     },
   });
 
   const apply = values.apply ?? false;
-  const rereadMinPriorProgress = Number(values["reread-min-prior-progress"]);
-  const rereadDropThreshold = Number(values["reread-drop-threshold"]);
-  if (Number.isNaN(rereadMinPriorProgress) || Number.isNaN(rereadDropThreshold)) {
-    console.error("Error: --reread-min-prior-progress and --reread-drop-threshold must be numbers");
-    process.exit(1);
-  }
   const calibreDbPath = (values["calibre-db"] as string | undefined) ?? DEFAULT_CALIBRE_DB;
   const cwaDbPath = (values["cwa-db"] as string | undefined) ?? DEFAULT_CWA_DB;
   const userEmail = (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
@@ -545,8 +486,6 @@ async function main(): Promise<void> {
         finishedAt: true,
         dnfAt: true,
         resetAt: true,
-        previousFinishedAt: true,
-        rereadAt: true,
         series: { select: { id: true, name: true } },
         seriesIndex: true,
         isbn: true,
@@ -558,10 +497,7 @@ async function main(): Promise<void> {
     });
     console.log(`Loaded ${bookshelfBooks.length} books from bookshelf`);
 
-    const results = computeResults(calibreBooks, bookshelfBooks, {
-      minPriorProgress: rereadMinPriorProgress,
-      dropThreshold: rereadDropThreshold,
-    });
+    const results = computeResults(calibreBooks, bookshelfBooks);
     const pageCountMap = await computePageCounts(results.toCreate);
     printResults(results, apply, pageCountMap);
 
@@ -575,30 +511,14 @@ async function main(): Promise<void> {
       const metadataErrors = await applyMetadataUpdates(results.metadataUpdates, user.id);
       const ratingErrors = await applyRatingUpdates(results.ratingUpdates);
       const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
-      const rereadErrors = await applyRereadStarts(results.rereadStarts, user.id);
 
-      if (results.progressUpdates.length > 0 || createdProgressLogged > 0 || results.rereadStarts.length > 0) {
+      if (results.progressUpdates.length > 0 || createdProgressLogged > 0) {
         await recalculateAllUserStats(prisma, user);
       }
 
-      printApplySummary(
-        results,
-        createErrors,
-        updateErrors,
-        metadataErrors,
-        ratingErrors,
-        progressErrors,
-        rereadErrors,
-      );
+      printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, progressErrors);
 
-      const allErrors = [
-        ...createErrors,
-        ...updateErrors,
-        ...metadataErrors,
-        ...ratingErrors,
-        ...progressErrors,
-        ...rereadErrors,
-      ];
+      const allErrors = [...createErrors, ...updateErrors, ...metadataErrors, ...ratingErrors, ...progressErrors];
       if (allErrors.length > 0) {
         console.log(`\n=== Errors (${allErrors.length}) ===`);
         for (const msg of allErrors) {

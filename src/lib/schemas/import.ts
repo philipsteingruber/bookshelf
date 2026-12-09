@@ -4,6 +4,13 @@ import { ReadStatus } from "@/generated/prisma/enums";
 
 const currentYear = new Date().getFullYear();
 
+const emptyToNullNumber = z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nullable());
+const emptyToNullString = z.preprocess((v) => (v === "" ? null : v), z.string().nullable());
+const emptyToNullDate = z.preprocess((v) => (v === "" ? null : v), z.coerce.date().nullable());
+const emptyToNullUrl = z.preprocess((v) => (v === "" ? null : v), z.url().nullable());
+// goodreadsRating is a Prisma Decimal, which JSON.stringify writes as a string such as "4.12".
+const decimalString = z.preprocess((v) => (typeof v === "string" ? Number(v) : v), z.number().nullable());
+
 export const importJSONSchema = z.object({
   user: z
     .object({
@@ -23,15 +30,17 @@ export const importJSONSchema = z.object({
       titleSort: z.string().min(1),
       author: z.string().min(1),
       authorSort: z.string().min(1),
-      pageCount: z.number().int().min(1),
-      progress: z.number().int().min(0).max(100),
+      pageCount: z.number().int().min(1).nullable(),
+      progress: z.number().min(0).max(100),
       rating: z.number().min(1).max(5).nullable(),
-      goodreadsRating: z.number().min(1).max(5).nullable(),
-      goodreadsUrl: z.url().nullable(),
-      googleBooksUrl: z.url().nullable(),
+      goodreadsRating: decimalString.pipe(z.number().min(1).max(5).nullable()),
+      goodreadsUrl: emptyToNullUrl,
+      googleBooksUrl: emptyToNullUrl,
       review: z.string().nullable(),
-      coverUrl: z.url().nullable(),
+      coverUrl: emptyToNullUrl,
       isbn: z.string().nullable(),
+      // Optional: exports made before calibreId/resetAt were exported don't have them.
+      calibreId: z.number().int().positive().nullable().optional(),
       series: z.string().min(1).nullable(),
       seriesIndex: z.number().positive().nullable(),
       publishedYear: z
@@ -44,12 +53,9 @@ export const importJSONSchema = z.object({
       userId: z.cuid(),
       startedAt: z.coerce.date().nullable(),
       finishedAt: z.coerce.date().nullable(),
-      previousFinishedAt: z.array(z.coerce.date()).default([]),
-      rereadAt: z.coerce
-        .date()
-        .nullable()
-        .optional()
-        .transform((v) => v ?? null),
+      // Optional: exports made before dnfAt was exported don't have it.
+      dnfAt: z.coerce.date().nullable().optional(),
+      resetAt: z.coerce.date().nullable().optional(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),
     }),
@@ -59,7 +65,7 @@ export const importJSONSchema = z.object({
       id: z.cuid(),
       userId: z.cuid(),
       bookId: z.int().nonnegative(),
-      progress: z.int().min(0).max(100),
+      progress: z.number().min(0).max(100),
       comments: z.string().nullable(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),
@@ -93,10 +99,6 @@ export const importJSONSchema = z.object({
   exportDate: z.string().min(1),
 });
 
-const emptyToNullNumber = z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nullable());
-const emptyToNullString = z.preprocess((v) => (v === "" ? null : v), z.string().nullable());
-const emptyToNullDate = z.preprocess((v) => (v === "" ? null : v), z.coerce.date().nullable());
-
 export const bookCSVSchema = z.object({
   id: z.string(),
 
@@ -106,8 +108,8 @@ export const bookCSVSchema = z.object({
   review: emptyToNullString,
   summary: emptyToNullString,
 
-  pageCount: z.coerce.number().int().min(1),
-  progress: z.coerce.number().int().min(0).max(100),
+  pageCount: emptyToNullNumber.pipe(z.number().int().min(1).nullable()),
+  progress: z.coerce.number().min(0).max(100),
 
   status: z.enum(Object.values(ReadStatus)),
 
@@ -122,20 +124,20 @@ export const bookCSVSchema = z.object({
       .nullable(),
   ),
 
-  goodreadsUrl: z.url().nullable(),
-  googleBooksUrl: z.url().nullable(),
-  coverUrl: z.url().nullable(),
+  goodreadsUrl: emptyToNullUrl,
+  googleBooksUrl: emptyToNullUrl,
+  coverUrl: emptyToNullUrl,
 
   series: emptyToNullString,
   isbn: emptyToNullString,
+  // Optional: CSV exports made before calibreId/resetAt were exported have no such columns.
+  calibreId: emptyToNullNumber.pipe(z.number().int().positive().nullable()).optional(),
 
   startedAt: emptyToNullDate,
   finishedAt: emptyToNullDate,
-  previousFinishedAt: z.preprocess(
-    (v) => (typeof v === "string" && v.length > 0 ? v.split(",") : []),
-    z.array(z.coerce.date()),
-  ),
-  rereadAt: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.date().nullable()),
+  // Optional: CSV exports made before dnfAt was exported have no such column.
+  dnfAt: emptyToNullDate.optional(),
+  resetAt: emptyToNullDate.optional(),
 
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
@@ -149,7 +151,7 @@ export const progressCSVSchema = z.object({
   bookTitle: z.string().min(1),
   bookAuthor: z.string().min(1),
 
-  progress: z.coerce.number().int().min(0).max(100),
+  progress: z.coerce.number().min(0).max(100),
 
   comments: emptyToNullString,
 

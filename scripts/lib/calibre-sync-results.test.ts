@@ -40,8 +40,6 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     finishedAt: null,
     dnfAt: null,
     resetAt: null,
-    previousFinishedAt: [],
-    rereadAt: null,
     series: { id: "series-1", name: "Gaunt's Ghosts" },
     seriesIndex: 8,
     isbn: null,
@@ -313,6 +311,17 @@ describe("computeResults — DNF resume gating", () => {
     expect(bookUpdates[0]!.newStatus).toBe("READ");
   });
 
+  it("clears dnfAt when it resumes a DNF book", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.clearDnfAt).toBe(true);
+  });
+
   it("does not clear DNF when Calibre's progress signal predates the DNF decision", () => {
     const calibre = makeCalibре({
       readStatus: 1,
@@ -375,7 +384,7 @@ describe("computeResults — reset-below resume gating", () => {
 
   // The progress half of the same bug, found live on 2026-08-31: the status
   // gate above held "Misery" and "Player Manager" at TO_READ correctly, but
-  // shouldLogProgress knew about rereadAt only, so the identical stale CWA row
+  // shouldLogProgress ignored resetAt, so the identical stale CWA row
   // was replayed as a fresh ReadingProgress entry against the wiped 0%.
   it("does not log progress on a reset book from a Calibre signal predating the reset", () => {
     const calibre = makeCalibре({
@@ -408,73 +417,19 @@ describe("computeResults — reset-below resume gating", () => {
   });
 });
 
-describe("computeResults — reread detection", () => {
-  const finishedAt = new Date("2026-06-01");
-  const afterFinish = new Date("2026-07-01");
-
-  it("routes a detected reread to rereadStarts and NOT to bookUpdates or progressUpdates", () => {
-    const calibre = makeCalibре({ readStatus: 2, readPercent: 5, progressUpdatedAt: afterFinish });
-    const bookshelf = makeBookshelf({ status: "READ", progress: 100, finishedAt });
-    const { rereadStarts, bookUpdates, progressUpdates } = computeResults([calibre], [bookshelf]);
-
-    expect(rereadStarts).toHaveLength(1);
-    expect(rereadStarts[0]!.newProgress).toBe(5);
-    expect(bookUpdates).toHaveLength(0);
-    expect(progressUpdates).toHaveLength(0);
-  });
-
-  it("does not detect a reread for an ordinary in-progress book", () => {
-    const calibre = makeCalibре({ readStatus: 2, readPercent: 40, progressUpdatedAt: afterFinish });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 20 });
-    const { rereadStarts } = computeResults([calibre], [bookshelf]);
-    expect(rereadStarts).toHaveLength(0);
-  });
-
-  it("dedupes two Calibre rows matching the same bookshelf book into one rereadStarts entry", () => {
-    const calibreA = makeCalibре({
-      calibreId: 1,
-      readStatus: 2,
-      readPercent: 5,
-      progressUpdatedAt: afterFinish,
+describe("computeResults — progress drop on a READ book", () => {
+  it("ignores a progress drop on a READ book", () => {
+    const calibre = makeCalibре({ readStatus: 2, readPercent: 5, progressUpdatedAt: new Date("2026-07-01") });
+    const bookshelf = makeBookshelf({ status: "READ", progress: 100, finishedAt: new Date("2026-06-01") });
+    const results = computeResults([calibre], [bookshelf]);
+    expect(results).toEqual({
+      toCreate: [],
+      bookUpdates: [],
+      progressUpdates: [],
+      progressSkips: [],
+      metadataUpdates: [],
+      ratingUpdates: [],
+      notInCalibre: [],
     });
-    const calibreB = makeCalibре({
-      calibreId: 2,
-      readStatus: 2,
-      readPercent: 8,
-      progressUpdatedAt: afterFinish,
-    });
-    const bookshelf = makeBookshelf({ status: "READ", progress: 100, finishedAt });
-    const { rereadStarts } = computeResults([calibreA, calibreB], [bookshelf]);
-    expect(rereadStarts).toHaveLength(1);
-  });
-
-  it("does not re-detect a reread when rereadAt is set and the source timestamp is not newer (undo-last suppression)", () => {
-    const rereadAt = new Date("2026-07-15");
-    const calibre = makeCalibре({ readStatus: 2, readPercent: 5, progressUpdatedAt: afterFinish }); // older than rereadAt
-    const bookshelf = makeBookshelf({ status: "READ", progress: 100, finishedAt, rereadAt });
-    const { rereadStarts } = computeResults([calibre], [bookshelf]);
-    expect(rereadStarts).toHaveLength(0);
-  });
-});
-
-describe("computeResults — cross-source regression: reread state is not clobbered by a stale sync", () => {
-  it("leaves status and progress unchanged when a stale source reports the pre-reread high progress", () => {
-    const rereadAt = new Date("2026-07-15");
-    const staleTimestamp = new Date("2026-07-01"); // older than rereadAt — an untouched second source
-    const calibre = makeCalibре({
-      readStatus: 1, // READ
-      readPercent: 100,
-      progressUpdatedAt: staleTimestamp,
-    });
-    const bookshelf = makeBookshelf({
-      status: "READING",
-      progress: 5,
-      rereadAt,
-      finishedAt: null,
-    });
-    const { bookUpdates, progressUpdates, rereadStarts } = computeResults([calibre], [bookshelf]);
-    expect(rereadStarts).toHaveLength(0);
-    expect(bookUpdates).toHaveLength(0);
-    expect(progressUpdates).toHaveLength(0);
   });
 });

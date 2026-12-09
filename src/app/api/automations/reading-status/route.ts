@@ -81,10 +81,9 @@ export async function GET(req: NextRequest): Promise<Response> {
         // recent window, so list membership alone can't answer that.
         status: true,
         isbn: true,
-        // resetAt/rereadAt bound which rows can anchor progressBefore —
-        // see getProgressBefore.
+        // resetAt bounds which rows can anchor progressBefore — see
+        // getProgressBefore.
         resetAt: true,
-        rereadAt: true,
         // take: 1: only the most-recent entry, used to decide recency.
         // progressBefore's anchor row is fetched separately.
         readingProgresses: {
@@ -102,7 +101,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // "Vengeful Spirit" showed one despite its last log being 4 days old).
   // One small query per recently active book, usually a handful.
   const books = await Promise.all(
-    booksRaw.map(async ({ id, title, author, progress, status, isbn, resetAt, rereadAt, readingProgresses }) => ({
+    booksRaw.map(async ({ id, title, author, progress, status, isbn, resetAt, readingProgresses }) => ({
       id,
       title,
       author,
@@ -111,7 +110,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       isbn,
       progressBefore: await getProgressBefore(
         prisma,
-        { id, resetAt, rereadAt, latestProgressAt: readingProgresses[0]?.createdAt },
+        { id, resetAt, latestProgressAt: readingProgresses[0]?.createdAt },
         recentCutoff,
       ),
     })),

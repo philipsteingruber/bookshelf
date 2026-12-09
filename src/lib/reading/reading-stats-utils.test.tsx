@@ -515,15 +515,15 @@ describe("reading-stats-utils", () => {
       expect(result.pagesToday).toEqual(100);
     });
 
-    it("clamps a negative day to zero pages instead of subtracting, when a reread drops progress below an old baseline", () => {
+    it("clamps a negative day to zero pages when progress drops below an old baseline", () => {
       const fakeBook = createFakeBook({ id: 1, pageCount: 300 });
       const firstProgress = createFakeReadingProgressWithBook({
         book: fakeBook,
         progress: 100,
         createdAt: new Date("2026-01-01T10:00:00Z"),
       });
-      // A reread's first genuinely-logged row, well below the old 100%
-      // baseline — must not produce a negative page count for this day.
+      // A row well below the old 100% baseline (e.g. after a reset) must
+      // not produce a negative page count for this day.
       const secondProgress = createFakeReadingProgressWithBook({
         book: fakeBook,
         progress: 15,
@@ -692,7 +692,7 @@ describe("reading-stats-utils", () => {
     });
 
     it("should return empty booksFinishedByYear array when no books have finishedAt", () => {
-      const fakeBook = createFakeBook({ finishedAt: null });
+      const fakeBook = createFakeBook({ status: "READ", finishedAt: null });
 
       const result = calculateYearlyStats([fakeBook], READING_GOAL_DEFAULT_THRESHOLD);
 
@@ -700,10 +700,8 @@ describe("reading-stats-utils", () => {
     });
 
     it("should correctly count books finished per year", () => {
-      const lastYearBook = createFakeBook({
-        finishedAt: subYears(new Date(), 1),
-      });
-      const thisYearBook = createFakeBook({ finishedAt: new Date() });
+      const lastYearBook = createFakeBook({ status: "READ", finishedAt: subYears(new Date(), 1) });
+      const thisYearBook = createFakeBook({ status: "READ", finishedAt: new Date() });
 
       const result = calculateYearlyStats([lastYearBook, thisYearBook], READING_GOAL_DEFAULT_THRESHOLD);
 
@@ -714,8 +712,8 @@ describe("reading-stats-utils", () => {
     });
 
     it("should handle multiple books finished in the same year", () => {
-      const firstBook = createFakeBook({ id: 1, finishedAt: new Date() });
-      const secondBook = createFakeBook({ id: 2, finishedAt: new Date() });
+      const firstBook = createFakeBook({ status: "READ", id: 1, finishedAt: new Date() });
+      const secondBook = createFakeBook({ status: "READ", id: 2, finishedAt: new Date() });
 
       const result = calculateYearlyStats([firstBook, secondBook], READING_GOAL_DEFAULT_THRESHOLD);
 
@@ -724,10 +722,8 @@ describe("reading-stats-utils", () => {
     });
 
     it("should sort by year descending", () => {
-      const lastYearBook = createFakeBook({
-        finishedAt: subYears(new Date(), 1),
-      });
-      const thisYearBook = createFakeBook({ finishedAt: new Date() });
+      const lastYearBook = createFakeBook({ status: "READ", finishedAt: subYears(new Date(), 1) });
+      const thisYearBook = createFakeBook({ status: "READ", finishedAt: new Date() });
 
       const result = calculateYearlyStats([lastYearBook, thisYearBook], READING_GOAL_DEFAULT_THRESHOLD);
 
@@ -736,6 +732,7 @@ describe("reading-stats-utils", () => {
 
     it("should filter out books below the threshold", () => {
       const fakeBook = createFakeBook({
+        status: "READ",
         pageCount: READING_GOAL_DEFAULT_THRESHOLD - 1,
         finishedAt: new Date(),
       });
@@ -747,6 +744,7 @@ describe("reading-stats-utils", () => {
 
     it("should include books at exactly the threshold", () => {
       const fakeBook = createFakeBook({
+        status: "READ",
         pageCount: READING_GOAL_DEFAULT_THRESHOLD,
         finishedAt: new Date(),
       });
@@ -757,7 +755,7 @@ describe("reading-stats-utils", () => {
     });
 
     it("should count all books when threshold is 0", () => {
-      const fakeBook = createFakeBook({ finishedAt: new Date() });
+      const fakeBook = createFakeBook({ status: "READ", finishedAt: new Date() });
 
       const result = calculateYearlyStats([fakeBook], 0);
 
@@ -768,10 +766,7 @@ describe("reading-stats-utils", () => {
     it("should assign books to local year, not UTC year, when timezone is provided", () => {
       // A book finished at 11 PM UTC-5 on Dec 31 is Jan 1 UTC — wrong year in UTC
       // finishedAt = 2025-01-01T03:00:00Z = Dec 31 2024 at 10 PM EST
-      const fakeBook = createFakeBook({
-        finishedAt: new Date("2025-01-01T03:00:00Z"),
-        pageCount: 300,
-      });
+      const fakeBook = createFakeBook({ status: "READ", finishedAt: new Date("2025-01-01T03:00:00Z"), pageCount: 300 });
 
       const result = calculateYearlyStats([fakeBook], READING_GOAL_DEFAULT_THRESHOLD, "America/New_York");
 
@@ -779,29 +774,31 @@ describe("reading-stats-utils", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2024, count: 1 }]);
     });
 
-    it("counts a twice-read book in both years it was finished, not just the current finishedAt year", () => {
+    it("does not count a book without a finishedAt", () => {
       const book = createFakeBook({
-        finishedAt: new Date("2026-08-01"),
-        previousFinishedAt: [new Date("2025-03-01")],
+        status: "READ",
+        finishedAt: null,
         pageCount: 300,
       });
 
       const result = calculateYearlyStats([book], 0, "UTC");
-      const years = result.booksFinishedByYear.map((y) => y.year).sort();
-      expect(years).toEqual([2025, 2026]);
-      expect(result.pagesFinishedByYear.find((y) => y.year === 2025)?.pages).toBe(300);
-      expect(result.pagesFinishedByYear.find((y) => y.year === 2026)?.pages).toBe(300);
+      expect(result.booksFinishedByYear).toEqual([]);
     });
 
-    it("does not count a mid-reread book (finishedAt null) in the CURRENT attempt's absent year, only its prior finish", () => {
-      const book = createFakeBook({
-        finishedAt: null,
-        previousFinishedAt: [new Date("2025-03-01")],
-        pageCount: 300,
-      });
+    it("excludes a DNF book that still has a finishedAt", () => {
+      const dnfBook = createFakeBook({ status: "DNF", finishedAt: new Date() });
 
-      const result = calculateYearlyStats([book], 0, "UTC");
-      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
+      const result = calculateYearlyStats([dnfBook], READING_GOAL_DEFAULT_THRESHOLD);
+
+      expect(result).toEqual({ booksFinishedByYear: [], pagesFinishedByYear: [] });
+    });
+
+    it("excludes a READING book that still has a finishedAt", () => {
+      const readingBook = createFakeBook({ status: "READING", finishedAt: new Date() });
+
+      const result = calculateYearlyStats([readingBook], READING_GOAL_DEFAULT_THRESHOLD);
+
+      expect(result).toEqual({ booksFinishedByYear: [], pagesFinishedByYear: [] });
     });
   });
   describe("calculateOverallStats", () => {
@@ -998,48 +995,25 @@ describe("reading-stats-utils", () => {
     const book = (overrides = {}) => ({
       pageCount: 300,
       finishedAt: null as Date | null,
-      previousFinishedAt: [] as Date[],
-      rereadAt: null as Date | null,
       ...overrides,
     });
 
-    it("matches the pre-existing max-progress formula for a book never reread", () => {
+    it("credits an unfinished book pages in proportion to its logged progress", () => {
       const entries = [{ progress: 40, createdAt: new Date("2026-01-01") }];
       expect(calculatePagesForBook(entries as never, book())).toBe(120); // 40% of 300
     });
 
-    it("credits the full page count once for a finished, never-reread book", () => {
+    it("credits the full page count for a finished book", () => {
       expect(calculatePagesForBook([], book({ finishedAt: new Date("2026-01-01") }))).toBe(300);
     });
 
-    it("credits full page count twice for a book finished, then finished again", () => {
-      expect(
-        calculatePagesForBook(
-          [],
-          book({
-            finishedAt: new Date("2026-08-01"),
-            previousFinishedAt: [new Date("2026-01-01")],
-          }),
-        ),
-      ).toBe(600);
-    });
-
-    it("does not leak a prior attempt's max progress into the open attempt's credit", () => {
-      const rereadAt = new Date("2026-07-01");
+    it("credits an unfinished book its highest logged progress when a later entry is lower", () => {
       const entries = [
-        // Belongs to the FINISHED prior attempt — must not count toward the
-        // open attempt's max.
         { progress: 100, createdAt: new Date("2026-06-01") },
-        // Belongs to the current, still-open attempt.
         { progress: 20, createdAt: new Date("2026-07-15") },
       ];
-      const result = calculatePagesForBook(
-        entries as never,
-        book({ finishedAt: null, previousFinishedAt: [new Date("2026-06-01")], rereadAt }),
-      );
-      // 1 finished credit (300) + 20% of the OPEN attempt only (60), not 100%
-      // of the pre-reread row leaking in.
-      expect(result).toBe(360);
+      const result = calculatePagesForBook(entries as never, book({ finishedAt: null }));
+      expect(result).toBe(300);
     });
 
     it("credits the full page count for a finished book whose logged progress never reached 100%", () => {

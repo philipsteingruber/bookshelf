@@ -30,8 +30,6 @@ function makeBookshelf(overrides: Partial<BookshelfBookForAbs> = {}): BookshelfB
     finishedAt: null,
     dnfAt: null,
     resetAt: null,
-    previousFinishedAt: [],
-    rereadAt: null,
     isbn: null,
     ...overrides,
   };
@@ -178,6 +176,16 @@ describe("computeAbsResults — DNF resume gating", () => {
     expect(statusUpdates[0]!.newStatus).toBe("READING");
   });
 
+  it("clears dnfAt when it resumes a DNF book", () => {
+    const abs = makeAbs({
+      progressPercent: 40,
+      progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(statusUpdates[0]!.clearDnfAt).toBe(true);
+  });
+
   it("does not clear DNF when ABS's progress timestamp predates the DNF decision", () => {
     const abs = makeAbs({
       progressPercent: 40,
@@ -248,55 +256,16 @@ describe("computeAbsResults — reset-below resume gating", () => {
   });
 });
 
-describe("computeAbsResults — reread detection", () => {
-  const finishedAt = new Date("2026-06-01");
-  const afterFinish = new Date("2026-07-01");
-
-  it("routes a detected reread to rereadStarts and NOT to statusUpdates or progressUpdates", () => {
-    const abs = makeAbs({ progressPercent: 5, isFinished: false, progressUpdatedAt: afterFinish });
-    const bookshelf = makeBookshelf({ status: "READ", progress: 100, finishedAt });
-    const { rereadStarts, statusUpdates, progressUpdates } = computeAbsResults([abs], [bookshelf]);
-
-    expect(rereadStarts).toHaveLength(1);
-    expect(rereadStarts[0]!.newProgress).toBe(5);
-    expect(statusUpdates).toHaveLength(0);
-    expect(progressUpdates).toHaveLength(0);
-  });
-
-  it("does not detect a reread for an ordinary in-progress item", () => {
-    const abs = makeAbs({ progressPercent: 40, isFinished: false, progressUpdatedAt: afterFinish });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 20 });
-    const { rereadStarts } = computeAbsResults([abs], [bookshelf]);
-    expect(rereadStarts).toHaveLength(0);
-  });
-
-  it("does not re-detect a reread when rereadAt is set and the source timestamp is not newer (undo-last suppression)", () => {
-    const rereadAt = new Date("2026-07-15");
-    const abs = makeAbs({ progressPercent: 5, isFinished: false, progressUpdatedAt: afterFinish }); // older than rereadAt
-    const bookshelf = makeBookshelf({ status: "READ", progress: 100, finishedAt, rereadAt });
-    const { rereadStarts } = computeAbsResults([abs], [bookshelf]);
-    expect(rereadStarts).toHaveLength(0);
-  });
-});
-
-describe("computeAbsResults — cross-source regression: reread state is not clobbered by a stale sync", () => {
-  it("leaves status and progress unchanged when a stale source reports the pre-reread high progress", () => {
-    const rereadAt = new Date("2026-07-15");
-    const staleTimestamp = new Date("2026-07-01"); // older than rereadAt — an untouched second source
-    const abs = makeAbs({
-      progressPercent: 100,
-      isFinished: true,
-      progressUpdatedAt: staleTimestamp,
+describe("computeAbsResults — progress drop on a READ book", () => {
+  it("ignores a progress drop on a READ book", () => {
+    const abs = makeAbs({ progressPercent: 5, isFinished: false, progressUpdatedAt: new Date("2026-07-01") });
+    const bookshelf = makeBookshelf({ status: "READ", progress: 100, finishedAt: new Date("2026-06-01") });
+    const results = computeAbsResults([abs], [bookshelf]);
+    expect(results).toEqual({
+      statusUpdates: [],
+      progressUpdates: [],
+      progressSkips: [],
+      notInBookshelf: [],
     });
-    const bookshelf = makeBookshelf({
-      status: "READING",
-      progress: 5,
-      rereadAt,
-      finishedAt: null,
-    });
-    const { statusUpdates, progressUpdates, rereadStarts } = computeAbsResults([abs], [bookshelf]);
-    expect(rereadStarts).toHaveLength(0);
-    expect(statusUpdates).toHaveLength(0);
-    expect(progressUpdates).toHaveLength(0);
   });
 });

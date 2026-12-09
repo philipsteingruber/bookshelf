@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+
+import type { RatedBook } from "./highest-rated";
+import { buildSummaryCard } from "./summary-card";
+import type { YearInReview, YearInReviewStats } from "./year-in-review";
+
+const makeReview = (overrides: Partial<YearInReview> = {}, stats: Partial<YearInReviewStats> = {}): YearInReview => ({
+  year: 2025,
+  isInProgress: false,
+  ...overrides,
+  stats: {
+    booksFinished: { count: 12 },
+    pagesRead: { total: 3400 },
+    abandoned: { count: 0 },
+    ...stats,
+  },
+});
+
+const ratedBook = (id: number, rating: number): RatedBook => ({
+  id,
+  title: `Book ${id}`,
+  author: "Le Guin",
+  coverUrl: `https://covers.example/${id}.jpg`,
+  rating,
+  finishedAt: new Date("2025-06-01T12:00:00Z"),
+});
+
+describe("buildSummaryCard", () => {
+  it("labels a finished year with the year alone", () => {
+    const card = buildSummaryCard(makeReview({ year: 2025, isInProgress: false }));
+
+    expect(card.yearLabel).toBe("2025");
+  });
+
+  it("labels the year still in progress as so far", () => {
+    const card = buildSummaryCard(makeReview({ year: 2026, isInProgress: true }));
+
+    expect(card.yearLabel).toBe("2026 so far");
+  });
+
+  it("names every tied top author when they fit on the card", () => {
+    const card = buildSummaryCard(
+      makeReview({}, { topAuthors: { authors: ["Ann Leckie", "Iain Banks"], bookCount: 3 } }),
+    );
+
+    expect(card.topAuthor).toBe("Ann Leckie, Iain Banks");
+  });
+
+  it("counts tied top authors beyond the two named as more", () => {
+    const card = buildSummaryCard(
+      makeReview(
+        {},
+        { topAuthors: { authors: ["Ann Leckie", "Iain Banks", "Le Guin", "N. K. Jemisin"], bookCount: 3 } },
+      ),
+    );
+
+    expect(card.topAuthor).toBe("Ann Leckie, Iain Banks +2 more");
+  });
+
+  it("leaves the top author off when the review has none", () => {
+    const card = buildSummaryCard(makeReview());
+
+    expect(card).not.toHaveProperty("topAuthor");
+  });
+
+  it("reports a reached goal against its target", () => {
+    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 12, goal: { target: 10, met: true } } }));
+
+    expect(card.goalResult).toBe("Goal reached: 12 of 10");
+  });
+
+  it("reports an unmet goal for a finished year as missed", () => {
+    const card = buildSummaryCard(
+      makeReview({ isInProgress: false }, { booksFinished: { count: 8, goal: { target: 10, met: false } } }),
+    );
+
+    expect(card.goalResult).toBe("Goal missed: 8 of 10");
+  });
+
+  it("reports an unmet goal for the year still in progress as in progress", () => {
+    const card = buildSummaryCard(
+      makeReview({ isInProgress: true }, { booksFinished: { count: 8, goal: { target: 10, met: false } } }),
+    );
+
+    expect(card.goalResult).toBe("Goal in progress: 8 of 10");
+  });
+
+  it("leaves the goal result off when the year has no goal", () => {
+    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 12 } }));
+
+    expect(card).not.toHaveProperty("goalResult");
+  });
+
+  it("formats the Finished Book count with thousands separators", () => {
+    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 1200 } }));
+
+    expect(card.booksFinished).toBe("1,200");
+  });
+
+  it("formats Pages Read with thousands separators", () => {
+    const card = buildSummaryCard(makeReview({}, { pagesRead: { total: 34567 } }));
+
+    expect(card.pagesRead).toBe("34,567");
+  });
+
+  it("shows the longest streak in days", () => {
+    const card = buildSummaryCard(
+      makeReview({}, { longestStreak: { days: 14, start: "2025-03-01", end: "2025-03-14" } }),
+    );
+
+    expect(card.longestStreak).toBe("14 days");
+  });
+
+  it("shows a one-day longest streak in the singular", () => {
+    const card = buildSummaryCard(
+      makeReview({}, { longestStreak: { days: 1, start: "2025-03-01", end: "2025-03-01" } }),
+    );
+
+    expect(card.longestStreak).toBe("1 day");
+  });
+
+  it("leaves the longest streak off when the year has none", () => {
+    const card = buildSummaryCard(makeReview());
+
+    expect(card).not.toHaveProperty("longestStreak");
+  });
+
+  it("shows the top-rated books' covers in the order the review ranks them", () => {
+    const topRated = [ratedBook(1, 5), ratedBook(2, 5), ratedBook(3, 4)];
+    const card = buildSummaryCard(
+      makeReview({}, { highestRated: { rating: 5, books: topRated.slice(0, 2), topRated } }),
+    );
+
+    expect(card.covers.map((cover) => cover.id)).toEqual([1, 2, 3]);
+  });
+
+  it("shows no covers when no Finished Book is rated", () => {
+    const card = buildSummaryCard(makeReview());
+
+    expect(card.covers).toEqual([]);
+  });
+});

@@ -309,6 +309,50 @@ describe("readingProgressRouter", () => {
       });
     });
 
+    it("clears dnfAt when progress on a DNF book reaches 100%", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const fakeBook = createFakeBook({ status: "DNF", progress: 40, dnfAt: new Date("2025-10-03T08:00:00Z") });
+      const update = vi.fn().mockResolvedValue({ ...fakeBook, status: "READ", progress: 100, dnfAt: null });
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+        callback({
+          readingProgress: { create: vi.fn().mockResolvedValue(createFakeReadingProgress({ progress: 100 })) },
+          book: { update },
+        } as unknown as PrismaClient),
+      );
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
+
+      await caller.createReadingProgressInstance({ bookId: fakeBook.id, newProgress: 100 });
+
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ dnfAt: null }) }));
+    });
+
+    it("keeps the existing finishedAt when progress on an already READ book reaches 100%", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const fakeBook = createFakeBook({ status: "READ", progress: 80, finishedAt: new Date("2025-06-01T08:00:00Z") });
+      const update = vi.fn().mockResolvedValue({ ...fakeBook, progress: 100 });
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+        callback({
+          readingProgress: { create: vi.fn().mockResolvedValue(createFakeReadingProgress({ progress: 100 })) },
+          book: { update },
+        } as unknown as PrismaClient),
+      );
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
+
+      await caller.createReadingProgressInstance({ bookId: fakeBook.id, newProgress: 100 });
+
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.not.objectContaining({ finishedAt: expect.anything() }) }),
+      );
+    });
+
     it("should trigger stats recalculation after creating reading progress", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
@@ -1139,8 +1183,6 @@ describe("readingProgressRouter", () => {
               title: true,
               pageCount: true,
               finishedAt: true,
-              previousFinishedAt: true,
-              rereadAt: true,
             },
           },
         },

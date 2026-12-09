@@ -1,0 +1,52 @@
+import type { Book } from "@/generated/prisma/client";
+
+/** The book fields the highest-rated stat reads, on top of what makes a book a Finished Book. */
+export type RatedBookFields = Pick<Book, "id" | "title" | "author" | "coverUrl" | "rating">;
+
+/** A Finished Book as the highest-rated stat receives it. */
+type RatedCandidate = RatedBookFields & { finishedAt: Date };
+
+/** A rated Finished Book, as shown on the highest-rated slide and the Summary Card. */
+export interface RatedBook {
+  id: number;
+  title: string;
+  author: string;
+  coverUrl: string | null;
+  rating: number;
+  finishedAt: Date;
+}
+
+export interface HighestRatedStat {
+  /** The year's highest rating. */
+  rating: number;
+  /** Every Finished Book tied at `rating`. */
+  books: RatedBook[];
+  /**
+   * Up to `TOP_RATED_LIMIT` rated Finished Books for the Summary Card: highest rating first, then most
+   * recently finished.
+   */
+  topRated: RatedBook[];
+}
+
+const TOP_RATED_LIMIT = 5;
+
+const byRatingThenMostRecent = (a: RatedBook, b: RatedBook): number =>
+  b.rating - a.rating || b.finishedAt.getTime() - a.finishedAt.getTime();
+
+const toRatedBooks = (finishedBooks: RatedCandidate[]): RatedBook[] =>
+  finishedBooks.flatMap(({ id, title, author, coverUrl, rating, finishedAt }) =>
+    rating == null ? [] : [{ id, title, author, coverUrl, rating, finishedAt }],
+  );
+
+/** Builds the highest-rated stat from the year's Finished Books; undefined when none of them is rated. */
+export const buildHighestRatedStat = (finishedBooks: RatedCandidate[]): HighestRatedStat | undefined => {
+  const ratedBooks = toRatedBooks(finishedBooks).sort(byRatingThenMostRecent);
+  if (ratedBooks.length === 0) return undefined;
+
+  const { rating } = ratedBooks[0];
+  return {
+    rating,
+    books: ratedBooks.filter((book) => book.rating === rating),
+    topRated: ratedBooks.slice(0, TOP_RATED_LIMIT),
+  };
+};

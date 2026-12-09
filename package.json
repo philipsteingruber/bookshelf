@@ -24,6 +24,9 @@
     "cleanup:covers": "tsx scripts/cleanup-orphaned-covers.ts",
     "backfill:user-stats": "tsx scripts/backfill-user-stats.ts",
     "backfill:cover-urls": "tsx scripts/backfill-cover-urls.ts",
+    "backfill:dnf-at": "tsx scripts/backfill-dnf-at.ts",
+    "cleanup:stale-status-dates": "tsx scripts/cleanup-stale-status-dates.ts",
+    "list:reread-data": "tsx scripts/list-reread-data.ts",
     "enrich:goodreads-url": "tsx scripts/enrich-goodreads-url.ts",
     "enrich:isbns": "tsx scripts/enrich-isbns.ts",
     "sync:calibre": "tsx scripts/sync-calibre.ts",
@@ -37,7 +40,7 @@
     "enrich:tags": "tsx scripts/enrich-tags.ts",
     "maintenance": "tsx scripts/maintenance.ts",
     "find:fuzzy-duplicates": "tsx scripts/find-fuzzy-duplicates.ts",
-    "manage:reread": "tsx scripts/manage-reread.ts"
+    "backfill:book-authors": "tsx scripts/backfill-book-authors.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.80.0",
@@ -73,6 +76,7 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.1.0",
     "date-fns-tz": "^3.2.0",
+    "embla-carousel-react": "^8.6.0",
     "framer-motion": "^12.23.26",
     "he": "^1.2.0",
     "input-otp": "^1.4.2",

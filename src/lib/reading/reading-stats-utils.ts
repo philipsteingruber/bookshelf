@@ -18,6 +18,18 @@ import type {
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
 
+type FinishableBook = Pick<Book, "status" | "finishedAt" | "pageCount">;
+
+/** A book narrowed by `isFinishedBook`: its finish date and page count are known. */
+export type FinishedBook<T extends FinishableBook = Book> = T & { finishedAt: Date; pageCount: number };
+
+/**
+ * A Finished Book (in whichever year its `finishedAt` falls): status READ, a finish date,
+ * and a page count at or above the Reading Threshold.
+ */
+export const isFinishedBook = <T extends FinishableBook>(book: T, readingThreshold: number): book is FinishedBook<T> =>
+  book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
+
 /**
  * Gets today's date key in a specific timezone.
  */
@@ -137,10 +149,10 @@ const calculatePagesPerDay = (
 
       // Find this day's max progress
       const dayMaxProgress = Math.max(...entries.map((e) => e.progress));
-      // A reread resets progress below the old baseline. Without this clamp,
-      // the first genuinely-logged row after a reread produces a large
-      // negative progressGain, which fails the streak-qualifying threshold
-      // for that day.
+      // A reset drops progress below the old baseline. Without this clamp,
+      // the first row logged after it produces a large negative
+      // progressGain, which fails the streak-qualifying threshold for that
+      // day.
       const progressGain = Math.max(0, dayMaxProgress - baseline);
 
       totalPagesForDay += calculatePagesFromProgress(progressGain, entries[0].book.pageCount);
@@ -152,24 +164,17 @@ const calculatePagesPerDay = (
   return pagesPerDay;
 };
 
-// Credits every completed finish (matching calculateYearlyStats' logic)
-// plus the currently-open attempt's own progress, scoped to rows logged
-// after rereadAt so a prior attempt's higher max can't leak in as this
-// attempt's progress. Strict generalization of the old max-progress-per-book
-// formula: reduces to it exactly for any book that's never been reread
-// (timesRead <= 1, rereadAt === null).
+// A finished book (finishedAt set) is credited its full page count once,
+// matching calculateYearlyStats. An unfinished book is credited its highest
+// logged progress.
 export const calculatePagesForBook = (
   entries: ReadingProgressWithBook[],
-  book: Pick<Book, "pageCount" | "finishedAt" | "previousFinishedAt" | "rereadAt">,
+  book: Pick<Book, "pageCount" | "finishedAt">,
 ): number => {
-  const timesRead = book.previousFinishedAt.length + (book.finishedAt !== null ? 1 : 0);
-  const finishedPages = timesRead * (book.pageCount ?? 0);
+  if (book.finishedAt !== null) return book.pageCount ?? 0;
 
-  if (book.finishedAt !== null) return finishedPages; // no open attempt — done
-
-  const openAttemptRows = entries.filter((e) => book.rereadAt === null || e.createdAt > book.rereadAt);
-  const openAttemptMax = openAttemptRows.length > 0 ? Math.max(...openAttemptRows.map((e) => e.progress)) : 0;
-  return finishedPages + calculatePagesFromProgress(openAttemptMax, book.pageCount);
+  const maxProgress = entries.length > 0 ? Math.max(...entries.map((e) => e.progress)) : 0;
+  return calculatePagesFromProgress(maxProgress, book.pageCount);
 };
 
 export const calculateDailyStats = (
@@ -287,27 +292,17 @@ export const calculateYearlyStats = (
   readingGoalThreshold: number,
   timezone: string = DEFAULT_TIMEZONE,
 ): YearlyStats => {
-  const validBooks = books.filter(
-    (book): book is Book & { pageCount: number } =>
-      (book.finishedAt != null || book.previousFinishedAt.length > 0) &&
-      book.pageCount != null &&
-      book.pageCount >= readingGoalThreshold,
-  );
+  const finishedBooks = books.filter((book) => isFinishedBook(book, readingGoalThreshold));
 
-  if (validBooks.length === 0) return { booksFinishedByYear: [], pagesFinishedByYear: [] };
+  if (finishedBooks.length === 0) return { booksFinishedByYear: [], pagesFinishedByYear: [] };
 
   const booksByYear = new Map<number, number>();
   const pagesByYear = new Map<number, number>();
 
-  const creditYear = (finishDate: Date, pageCount: number) => {
-    const year = getYearInTimezone(finishDate, timezone);
+  finishedBooks.forEach((book) => {
+    const year = getYearInTimezone(book.finishedAt, timezone);
     booksByYear.set(year, (booksByYear.get(year) ?? 0) + 1);
-    pagesByYear.set(year, (pagesByYear.get(year) ?? 0) + pageCount);
-  };
-
-  validBooks.forEach((book) => {
-    if (book.finishedAt !== null) creditYear(book.finishedAt, book.pageCount);
-    for (const priorFinish of book.previousFinishedAt) creditYear(priorFinish, book.pageCount);
+    pagesByYear.set(year, (pagesByYear.get(year) ?? 0) + book.pageCount);
   });
 
   return {
@@ -396,6 +391,36 @@ const daysBetweenKeys = (key1: string, key2: string): number => {
   return differenceInDays(date2, date1);
 };
 
+export interface StreakRun {
+  days: number;
+  /** First day of the run (YYYY-MM-DD). */
+  start: string;
+  /** Last day of the run (YYYY-MM-DD). */
+  end: string;
+}
+
+/**
+ * Finds the longest run of consecutive days in chronologically sorted date keys (YYYY-MM-DD).
+ * The earliest run wins a tie. Returns null when there are no date keys.
+ */
+export const findLongestStreakRun = (sortedDateKeys: string[]): StreakRun | null => {
+  if (sortedDateKeys.length === 0) return null;
+
+  let longest: StreakRun = { days: 1, start: sortedDateKeys[0], end: sortedDateKeys[0] };
+  let current: StreakRun = longest;
+
+  for (let i = 1; i < sortedDateKeys.length; i++) {
+    const dateKey = sortedDateKeys[i];
+    current =
+      daysBetweenKeys(sortedDateKeys[i - 1], dateKey) === 1
+        ? { ...current, days: current.days + 1, end: dateKey }
+        : { days: 1, start: dateKey, end: dateKey };
+    if (current.days > longest.days) longest = current;
+  }
+
+  return longest;
+};
+
 export const calculateStreakDetails = (
   progress: ReadingProgressWithBook[],
   minimumPagesForStreak: number = 0,
@@ -426,23 +451,9 @@ export const calculateStreakDetails = (
   const isActiveToday = activeDateKeys.includes(todayKey);
 
   let currentStreak = 0;
-  let longestStreak = 0;
-  let tempStreak = 1;
   let streakStart: Date | null = null;
 
-  // Calculate longest streak
-  for (let i = 1; i < activeDateKeys.length; i++) {
-    const daysDiff = daysBetweenKeys(activeDateKeys[i - 1], activeDateKeys[i]);
-
-    if (daysDiff === 1) {
-      tempStreak++;
-    } else {
-      longestStreak = Math.max(longestStreak, tempStreak);
-      tempStreak = 1;
-    }
-  }
-
-  longestStreak = Math.max(longestStreak, tempStreak);
+  const longestStreak = findLongestStreakRun(activeDateKeys)?.days ?? 0;
 
   // Calculate current streak
   const lastActiveDateKey = activeDateKeys[activeDateKeys.length - 1];

@@ -1,6 +1,9 @@
 import { subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type z from "zod";
 
+import type { ReadStatus } from "@/generated/prisma/enums";
+import type { bookCSVSchema } from "@/lib/schemas/import";
 import {
   createFakeBook,
   createFakeReadingGoal,
@@ -176,18 +179,9 @@ describe("userRouter", () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-06-15"),
-          pageCount: 300,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2025-09-01"),
-          pageCount: 250,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2024-03-10"),
-          pageCount: 400,
-        }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 250 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2024-03-10"), pageCount: 400 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -205,12 +199,7 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ timezone: "America/New_York" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
-      const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-01-01T03:00:00Z"),
-          pageCount: 300,
-        }),
-      ];
+      const books = [createFakeBook({ status: "READ", finishedAt: new Date("2025-01-01T03:00:00Z"), pageCount: 300 })];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
 
@@ -226,14 +215,8 @@ describe("userRouter", () => {
       });
 
       const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-06-15"),
-          pageCount: 300,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2025-09-01"),
-          pageCount: 50,
-        }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -263,14 +246,8 @@ describe("userRouter", () => {
       });
 
       const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-06-15"),
-          pageCount: 150,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2025-09-01"),
-          pageCount: 50,
-        }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 150 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -291,7 +268,7 @@ describe("userRouter", () => {
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: mockUser.id,
-          OR: [{ finishedAt: { not: null } }, { previousFinishedAt: { isEmpty: false } }],
+          finishedAt: { not: null },
         },
       });
     });
@@ -586,6 +563,244 @@ describe("userRouter", () => {
       const result = await caller.getTimezone();
 
       expect(result.timezone).toBe("America/Los_Angeles");
+    });
+  });
+
+  describe("importData", () => {
+    const finishedAt = new Date("2025-09-12T19:00:00Z");
+    const dnfAt = new Date("2025-10-03T08:00:00Z");
+    const resetAt = new Date("2025-07-15T12:00:00Z");
+
+    function csvBookRow(status: ReadStatus): z.input<typeof bookCSVSchema> {
+      return {
+        id: "1",
+        title: "The Left Hand of Darkness",
+        author: "Ursula K. Le Guin",
+        review: "",
+        summary: "",
+        pageCount: "304",
+        progress: "40",
+        status,
+        rating: "",
+        goodreadsRating: "",
+        seriesIndex: "",
+        publishedYear: "",
+        goodreadsUrl: null,
+        googleBooksUrl: null,
+        coverUrl: null,
+        series: "",
+        isbn: "",
+        calibreId: "317",
+        startedAt: "2025-08-01T10:00:00.000Z",
+        finishedAt: finishedAt.toISOString(),
+        dnfAt: dnfAt.toISOString(),
+        resetAt: resetAt.toISOString(),
+        createdAt: "2025-08-01T10:00:00.000Z",
+        updatedAt: "2025-09-12T19:00:00.000Z",
+      };
+    }
+
+    type MockDb = ReturnType<typeof createMockCaller>["mockDb"];
+
+    function mockImportTransaction(mockDb: MockDb): void {
+      vi.mocked(mockDb.book.create).mockResolvedValue(createFakeBook());
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.userStats.findUnique).mockResolvedValue(null);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(mockDb));
+    }
+
+    it("drops finishedAt from a non-READ book imported from CSV", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "READING", finishedAt: null }),
+      });
+    });
+
+    it("keeps finishedAt on a READ book imported from CSV", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("READ")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "READ", finishedAt }),
+      });
+    });
+
+    async function importExportedBook(book: ReturnType<typeof createFakeBook>): Promise<MockDb> {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([{ ...book, userId: mockUser.id }]);
+
+      const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      await caller.importData({ format: "json", data: { json: exported } });
+      return mockDb;
+    }
+
+    it("drops finishedAt from a non-READ book imported from JSON", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", finishedAt }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "DNF", finishedAt: null }),
+      });
+    });
+
+    it("keeps dnfAt on a DNF book imported from CSV", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("DNF")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "DNF", dnfAt }),
+      });
+    });
+
+    it("drops dnfAt from a non-DNF book imported from CSV", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "READING", dnfAt: null }),
+      });
+    });
+
+    it("imports a CSV book from an export that predates the dnfAt column", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      const { dnfAt: _dnfAt, ...rowWithoutDnfAt } = csvBookRow("DNF");
+
+      await caller.importData({ format: "csv", data: { books: [rowWithoutDnfAt] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "DNF", dnfAt: null }),
+      });
+    });
+
+    it("keeps dnfAt on a DNF book imported from JSON", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", dnfAt }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "DNF", dnfAt }),
+      });
+    });
+
+    it("drops dnfAt from a non-DNF book imported from JSON", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ status: "READ", finishedAt, dnfAt }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ status: "READ", dnfAt: null }),
+      });
+    });
+
+    it("keeps a CSV book's calibreId", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: 317 }) });
+    });
+
+    it("keeps a CSV book's resetAt", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt }) });
+    });
+
+    it("imports a null calibreId from a CSV export that predates the column", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      const { calibreId: _calibreId, ...rowWithoutCalibreId } = csvBookRow("READING");
+
+      await caller.importData({ format: "csv", data: { books: [rowWithoutCalibreId] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: null }) });
+    });
+
+    it("imports a null resetAt from a CSV export that predates the column", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      const { resetAt: _resetAt, ...rowWithoutResetAt } = csvBookRow("READING");
+
+      await caller.importData({ format: "csv", data: { books: [rowWithoutResetAt] } });
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt: null }) });
+    });
+
+    it("skips a CSV book whose calibreId already belongs to one of the user's books", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findUnique).mockImplementation((async (args: { where: object }) =>
+        "calibreId_userId" in args.where ? createFakeBook({ calibreId: 317 }) : null) as never);
+
+      const result = await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      expect(result.skipped.books).toBe(1);
+    });
+
+    it("keeps a JSON book's calibreId", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ calibreId: 317 }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: 317 }) });
+    });
+
+    it("keeps a JSON book's resetAt", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ resetAt }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt }) });
+    });
+
+    it("imports a null calibreId from a JSON export that predates the field", async () => {
+      // createFakeBook has no calibreId or resetAt, like an export made before they existed.
+      const mockDb = await importExportedBook(createFakeBook());
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ calibreId: null }) });
+    });
+
+    it("imports a null resetAt from a JSON export that predates the field", async () => {
+      const mockDb = await importExportedBook(createFakeBook());
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt: null }) });
+    });
+
+    it("looks up an existing book for a CSV progress row by the row's author", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findFirst).mockResolvedValue(null);
+
+      await caller.importData({
+        format: "csv",
+        data: {
+          progress: [
+            {
+              id: "cjld2cjxh0000qzrmn831i7rn",
+              bookId: "1",
+              bookTitle: "The Left Hand of Darkness",
+              bookAuthor: "Ursula K. Le Guin",
+              progress: "40",
+              comments: "",
+              createdAt: "2025-08-01T10:00:00.000Z",
+            },
+          ],
+        },
+      });
+
+      expect(mockDb.book.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({ title: "The Left Hand of Darkness", author: "Ursula K. Le Guin" }),
+      });
     });
   });
 });

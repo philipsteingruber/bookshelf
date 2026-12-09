@@ -28,8 +28,11 @@ export {
   calculateStreakDetails,
   calculateWeeklyStats,
   calculateYearlyStats,
+  findLongestStreakRun,
   getQualifyingDays,
   getYearInTimezone,
+  isFinishedBook,
   transformProgressHistory,
 } from "./reading-stats-utils";
+export type { FinishedBook, StreakRun } from "./reading-stats-utils";
 export { calculateStreakUpdate, isToday, isYesterday, validateCurrentStreak } from "./streak-utils";
