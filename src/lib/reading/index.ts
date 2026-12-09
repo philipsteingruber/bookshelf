@@ -33,4 +33,5 @@ export {
   isFinishedBook,
   transformProgressHistory,
 } from "./reading-stats-utils";
+export type { FinishedBook } from "./reading-stats-utils";
 export { calculateStreakUpdate, isToday, isYesterday, validateCurrentStreak } from "./streak-utils";

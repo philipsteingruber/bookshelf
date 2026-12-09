@@ -20,14 +20,14 @@ export const getYearInTimezone = (date: Date, timezone: string): number =>
 
 type FinishableBook = Pick<Book, "status" | "finishedAt" | "pageCount">;
 
+/** A book narrowed by `isFinishedBook`: its finish date and page count are known. */
+export type FinishedBook<T extends FinishableBook = Book> = T & { finishedAt: Date; pageCount: number };
+
 /**
  * A Finished Book (in whichever year its `finishedAt` falls): status READ, a finish date,
  * and a page count at or above the Reading Threshold.
  */
-export const isFinishedBook = <T extends FinishableBook>(
-  book: T,
-  readingThreshold: number,
-): book is T & { finishedAt: Date; pageCount: number } =>
+export const isFinishedBook = <T extends FinishableBook>(book: T, readingThreshold: number): book is FinishedBook<T> =>
   book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
 
 /**
@@ -292,14 +292,14 @@ export const calculateYearlyStats = (
   readingGoalThreshold: number,
   timezone: string = DEFAULT_TIMEZONE,
 ): YearlyStats => {
-  const validBooks = books.filter((book) => isFinishedBook(book, readingGoalThreshold));
+  const finishedBooks = books.filter((book) => isFinishedBook(book, readingGoalThreshold));
 
-  if (validBooks.length === 0) return { booksFinishedByYear: [], pagesFinishedByYear: [] };
+  if (finishedBooks.length === 0) return { booksFinishedByYear: [], pagesFinishedByYear: [] };
 
   const booksByYear = new Map<number, number>();
   const pagesByYear = new Map<number, number>();
 
-  validBooks.forEach((book) => {
+  finishedBooks.forEach((book) => {
     const year = getYearInTimezone(book.finishedAt, timezone);
     booksByYear.set(year, (booksByYear.get(year) ?? 0) + 1);
     pagesByYear.set(year, (pagesByYear.get(year) ?? 0) + book.pageCount);
