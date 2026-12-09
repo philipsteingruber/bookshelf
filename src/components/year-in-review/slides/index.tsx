@@ -1,6 +1,7 @@
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
 import BooksFinishedSlide from "./books-finished-slide";
+import HighestRatedSlide from "./highest-rated-slide";
 import IntroSlide from "./intro-slide";
 
 export interface StorySlide {
@@ -22,5 +23,10 @@ export const storySlides: StorySlide[] = [
   {
     key: "books-finished",
     render: ({ stats, isInProgress }) => <BooksFinishedSlide stat={stats.booksFinished} isInProgress={isInProgress} />,
+  },
+  {
+    key: "highest-rated",
+    render: ({ stats, isInProgress }) =>
+      stats.highestRated ? <HighestRatedSlide stat={stats.highestRated} isInProgress={isInProgress} /> : null,
   },
 ];
