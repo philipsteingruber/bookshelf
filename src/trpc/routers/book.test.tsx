@@ -485,6 +485,20 @@ describe("bookRouter", () => {
           data: expect.objectContaining({ status: "READING", finishedAt: null }),
         });
       });
+
+      it("keeps the original finishedAt when a READ book is submitted as READ again", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const finishedAt = new Date("2025-10-01T20:00:00Z");
+        const book = createFakeBook({ status: "READ", finishedAt });
+        const mockUpdate = mockStatusTransaction(mockDb, book);
+
+        await caller.updateReadingStatus({ bookId: book.id, newStatus: "READ" });
+
+        expect(mockUpdate).toHaveBeenCalledWith({
+          where: { id: book.id },
+          data: expect.objectContaining({ status: "READ", finishedAt }),
+        });
+      });
     });
 
     describe("abandonedAt", () => {
