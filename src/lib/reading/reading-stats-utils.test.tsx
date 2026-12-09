@@ -992,7 +992,7 @@ describe("reading-stats-utils", () => {
   });
 
   describe("calculatePagesForBook", () => {
-    const book = (overrides = {}) => ({
+    const book = (overrides: { finishedAt?: Date | null } = {}): { pageCount: number; finishedAt: Date | null } => ({
       pageCount: 300,
       finishedAt: null as Date | null,
       ...overrides,

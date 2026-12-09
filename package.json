@@ -10,7 +10,7 @@
     "dev": "rimraf .next && rimraf /node_modules/.cache && next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint --max-warnings 0",
     "lint:fix": "eslint --fix",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
