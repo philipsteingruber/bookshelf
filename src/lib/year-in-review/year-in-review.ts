@@ -8,6 +8,7 @@ import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
 import { buildHighestRatedStat } from "./highest-rated";
 import { buildLongestStreakStat, type LongestStreakStat } from "./longest-streak";
 import { buildTopAuthorsStat, type ReviewAuthor, type TopAuthorsStat } from "./top-authors";
+import { type BusiestMonthStat, buildPagesReadStats, type PagesReadStat } from "./pages-read";
 
 export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> &
   RatedBookFields & {
@@ -32,7 +33,7 @@ export interface YearInReviewInput {
   settings: YearInReviewSettings;
   /**
    * All of the reader's logged progress, not only the year's: earlier entries are the baseline for
-   * the pages read on each day of the year.
+   * the pages read on each day of the year, and a book read across two years needs its earlier entries.
    */
   progress: ReadingProgressWithBook[];
   /** The reader's minimum-pages-for-streak setting: a day with fewer pages read doesn't extend a streak. */
@@ -56,6 +57,9 @@ export interface BooksFinishedStat {
  */
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
+  pagesRead: PagesReadStat;
+  /** Absent when nothing was read in the year. */
+  busiestMonth?: BusiestMonthStat;
   /** Absent when there are no Finished Books. */
   bookLength?: BookLengthStat;
   /** Absent when no author has more than one Finished Book. */
@@ -113,6 +117,12 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
+        ...buildPagesReadStats({
+          year: input.year,
+          timezone: input.settings.timezone,
+          books: input.books,
+          progress: input.progress,
+        }),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
         highestRated: buildHighestRatedStat(finishedBooks),

@@ -45,7 +45,8 @@ export const loadYearInReviewInput = async (
     // All of the user's books, not only READ ones: later stats (Pages Read, Abandoned Books) need the rest.
     db.book.findMany({ where: { userId }, select: reviewBookSelect }),
     db.readingGoal.findUnique({ where: { userId_year: { userId, year } } }),
-    // All progress, not only the year's: an earlier entry is the baseline for a day's pages.
+    // All progress, not only the year's: an earlier entry is the baseline for a day's pages (streaks),
+    // and a book read across two years needs its earlier entries (Pages Read).
     db.readingProgress.findMany({
       where: { userId },
       include: { book: { select: progressBookSelect } },
