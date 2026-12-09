@@ -85,6 +85,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     "src/components/ui/**",
     "eslint.config.mjs",
+    // Agent worktrees live under .claude/worktrees/ and must not be linted as repo files.
+    ".claude/**",
   ]),
 ]);
 
