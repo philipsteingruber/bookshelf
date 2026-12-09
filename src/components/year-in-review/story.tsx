@@ -6,6 +6,7 @@ import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 import BookLengthSlide from "./slides/book-length-slide";
 import AbandonedSlide from "./slides/abandoned-slide";
 import BooksFinishedSlide from "./slides/books-finished-slide";
+import HighestRatedSlide from "./slides/highest-rated-slide";
 import IntroSlide from "./slides/intro-slide";
 import TopAuthorsSlide from "./slides/top-authors-slide";
 
@@ -27,6 +28,11 @@ const storySlides: StorySlide[] = [
   },
   { key: "book-length", render: ({ stats }) => (stats.bookLength ? <BookLengthSlide stat={stats.bookLength} /> : null) },
   { key: "top-authors", render: ({ stats }) => (stats.topAuthors ? <TopAuthorsSlide stat={stats.topAuthors} /> : null) },
+  {
+    key: "highest-rated",
+    render: ({ stats, isInProgress }) =>
+      stats.highestRated ? <HighestRatedSlide stat={stats.highestRated} isInProgress={isInProgress} /> : null,
+  },
   // Always shown, even at zero; keep it after the other stat slides and before the Summary Card.
   {
     key: "abandoned",

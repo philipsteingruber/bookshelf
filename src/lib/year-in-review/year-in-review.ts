@@ -1,7 +1,10 @@
 import type { Book } from "@/generated/prisma/client";
 import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-utils";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "title" | "author" | "abandonedAt">;
+export type YearInReviewBook = Pick<
+  Book,
+  "id" | "status" | "pageCount" | "finishedAt" | "title" | "author" | "coverUrl" | "rating" | "abandonedAt"
+>;
 
 export interface YearInReviewSettings {
   timezone: string;
@@ -50,12 +53,32 @@ export interface TopAuthorsStat {
   bookCount: number;
 }
 
+/** A rated Finished Book, as shown on the highest-rated slide and the Summary Card. */
+export interface RatedBook {
+  id: number;
+  title: string;
+  author: string;
+  coverUrl: string | null;
+  rating: number;
+  finishedAt: Date;
+}
+
+export interface HighestRatedStat {
+  rating: number;
+  /** Every Finished Book tied at `rating`. */
+  books: RatedBook[];
+  /** Up to five rated Finished Books for the Summary Card: highest rating first, then most recently finished. */
+  topFive: RatedBook[];
+}
+
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
   abandoned: AbandonedStat;
   bookLength?: BookLengthStat;
   /** Absent when no author has more than one Finished Book. */
   topAuthors?: TopAuthorsStat;
+  /** Absent when no Finished Book is rated. */
+  highestRated?: HighestRatedStat;
 }
 
 export interface YearInReview {
@@ -129,6 +152,27 @@ const buildTopAuthorsStat = (finishedBooks: FinishedBook[]): TopAuthorsStat | un
   return { authors, bookCount };
 };
 
+const toRatedBooks = (finishedBooks: FinishedBook[]): RatedBook[] =>
+  finishedBooks.flatMap(({ id, title, author, coverUrl, rating, finishedAt }) =>
+    rating == null ? [] : [{ id, title, author, coverUrl, rating, finishedAt }],
+  );
+
+const TOP_RATED_LIMIT = 5;
+
+const byRatingThenMostRecent = (a: RatedBook, b: RatedBook): number =>
+  b.rating - a.rating || b.finishedAt.getTime() - a.finishedAt.getTime();
+
+const buildHighestRatedStat = (finishedBooks: FinishedBook[]): HighestRatedStat | undefined => {
+  const ratedBooks = toRatedBooks(finishedBooks).sort(byRatingThenMostRecent);
+  if (ratedBooks.length === 0) return undefined;
+  const { rating } = ratedBooks[0];
+  return {
+    rating,
+    books: ratedBooks.filter((book) => book.rating === rating),
+    topFive: ratedBooks.slice(0, TOP_RATED_LIMIT),
+  };
+};
+
 /**
  * Builds the Year in Review for one year from plain data (no I/O).
  * Each stat has its own builder; a stat that lacks data is left out of `stats`, and the Story skips its slide.
@@ -139,6 +183,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
 
   const bookLength = buildBookLengthStat(finishedBooks);
   const topAuthors = buildTopAuthorsStat(finishedBooks);
+  const highestRated = buildHighestRatedStat(finishedBooks);
 
   return {
     eligible: true,
@@ -150,6 +195,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
         abandoned: buildAbandonedStat(input.books, input.year, input.settings),
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
+        ...(highestRated && { highestRated }),
       },
     },
   };

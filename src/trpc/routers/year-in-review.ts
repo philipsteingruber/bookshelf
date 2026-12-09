@@ -22,6 +22,8 @@ const reviewBookSelect = {
   title: true,
   author: true,
   abandonedAt: true,
+  coverUrl: true,
+  rating: true,
 } as const;
 
 export const yearInReviewRouter = createTRPCRouter({
