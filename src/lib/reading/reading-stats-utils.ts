@@ -18,6 +18,18 @@ import type {
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
 
+type FinishableBook = Pick<Book, "status" | "finishedAt" | "pageCount">;
+
+/**
+ * A Finished Book (in whichever year its `finishedAt` falls): status READ, a finish date,
+ * and a page count at or above the Reading Threshold.
+ */
+export const isFinishedBook = <T extends FinishableBook>(
+  book: T,
+  readingThreshold: number,
+): book is T & { finishedAt: Date; pageCount: number } =>
+  book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
+
 /**
  * Gets today's date key in a specific timezone.
  */
@@ -297,13 +309,7 @@ export const calculateYearlyStats = (
   readingGoalThreshold: number,
   timezone: string = DEFAULT_TIMEZONE,
 ): YearlyStats => {
-  const validBooks = books.filter(
-    (book): book is Book & { finishedAt: Date; pageCount: number } =>
-      book.status === "READ" &&
-      book.finishedAt != null &&
-      book.pageCount != null &&
-      book.pageCount >= readingGoalThreshold,
-  );
+  const validBooks = books.filter((book) => isFinishedBook(book, readingGoalThreshold));
 
   if (validBooks.length === 0) return { booksFinishedByYear: [], pagesFinishedByYear: [] };
 
