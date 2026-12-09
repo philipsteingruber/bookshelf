@@ -27,7 +27,15 @@ describe("buildSummaryCard", () => {
     expect(card.yearLabel).toBe("2026 so far");
   });
 
-  it("names at most two tied top authors and counts the rest as more", () => {
+  it("names every tied top author when they fit on the card", () => {
+    const card = buildSummaryCard(
+      makeReview({}, { topAuthors: { authors: ["Ann Leckie", "Iain Banks"], bookCount: 3 } }),
+    );
+
+    expect(card.topAuthor).toBe("Ann Leckie, Iain Banks");
+  });
+
+  it("counts tied top authors beyond the named limit as more", () => {
     const card = buildSummaryCard(
       makeReview(
         {},
@@ -60,7 +68,7 @@ describe("buildSummaryCard", () => {
     expect(card.goalResult).toBe("Goal in progress: 8 of 10");
   });
 
-  it("shows the top five rated books as covers, keeping their order", () => {
+  it("shows the top-rated books as covers in ranked order", () => {
     const ratedBook = (id: number, coverUrl: string | null): RatedBook => ({
       id,
       title: `Book ${id}`,
