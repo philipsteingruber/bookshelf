@@ -51,7 +51,7 @@ interface MatchResult {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const GB_RETRY_DELAYS_MS = [1000, 2000];
 
@@ -298,7 +298,7 @@ function printResults(results: MatchResult[], apply: boolean): void {
     }
   }
 
-  const pad = (n: number) => String(n).padStart(3);
+  const pad = (n: number): string => String(n).padStart(3);
   const olCount = exact.filter((r) => r.match?.source === "openlibrary").length;
   const gbCount = exact.filter((r) => r.match?.source === "google").length;
 

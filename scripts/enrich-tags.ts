@@ -83,7 +83,7 @@ interface Plan {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // ─── Cache ────────────────────────────────────────────────────────────────────
 
@@ -468,7 +468,7 @@ function printResults(results: EnrichResult[], mode: RunMode): void {
     console.log();
   }
 
-  const pad = (n: number) => String(n).padStart(3);
+  const pad = (n: number): string => String(n).padStart(3);
   const changes = toAdd.length + toUncategorize.length;
   console.log("=== Summary ===");
   console.log(`Books processed:      ${pad(results.length)}`);

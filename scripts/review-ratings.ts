@@ -139,13 +139,13 @@ function printBook(book: RatedBook, index: number, total: number): void {
 function ask(rl: Interface, prompt: string): Promise<string | null> {
   return new Promise((resolve) => {
     let settled = false;
-    const settle = (val: string | null) => {
+    const settle = (val: string | null): void => {
       if (!settled) {
         settled = true;
         resolve(val);
       }
     };
-    const onClose = () => settle(null);
+    const onClose = (): void => settle(null);
     rl.question(prompt, (answer) => {
       rl.removeListener("close", onClose);
       settle(answer);
