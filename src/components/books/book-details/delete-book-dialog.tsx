@@ -15,11 +15,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Book } from "@/generated/prisma/client";
 import { useDialogState } from "@/hooks/ui";
 import { handleTRPCError } from "@/lib/common";
@@ -29,23 +25,20 @@ interface DeleteBookDialogProps {
   book: Book;
 }
 
-const DeleteBookDialog = ({
-  book,
-}: DeleteBookDialogProps): React.ReactElement => {
+const DeleteBookDialog = ({ book }: DeleteBookDialogProps): React.ReactElement => {
   const router = useRouter();
 
-  const { mutate: deleteBook, isPending: isDeleting } =
-    trpc.book.deleteBook.useMutation({
-      onSuccess: () => {
-        toast.success(`Deleted ${book.title} from BookShelf`, {
-          duration: 5000,
-        });
-        router.replace("/dashboard");
-      },
-      onError: (error) => {
-        handleTRPCError(error);
-      },
-    });
+  const { mutate: deleteBook, isPending: isDeleting } = trpc.book.deleteBook.useMutation({
+    onSuccess: () => {
+      toast.success(`Deleted ${book.title} from BookShelf`, {
+        duration: 5000,
+      });
+      router.replace("/dashboard");
+    },
+    onError: (error) => {
+      handleTRPCError(error);
+    },
+  });
 
   const {
     isOpen: isDeleteDialogOpen,
@@ -56,10 +49,7 @@ const DeleteBookDialog = ({
   });
 
   return (
-    <Dialog
-      open={isDeleteDialogOpen}
-      onOpenChange={handleOpenDeleteDialogChange}
-    >
+    <Dialog open={isDeleteDialogOpen} onOpenChange={handleOpenDeleteDialogChange}>
       <Tooltip>
         <DialogTrigger asChild>
           <TooltipTrigger asChild>
@@ -86,12 +76,7 @@ const DeleteBookDialog = ({
           >
             Cancel
           </Button>
-          <Button
-            onClick={() => deleteBook(book.id)}
-            variant={"destructive"}
-            disabled={isDeleting}
-            className="flex-1"
-          >
+          <Button onClick={() => deleteBook(book.id)} variant={"destructive"} disabled={isDeleting} className="flex-1">
             {isDeleting ? <Spinner /> : "Confirm"}
           </Button>
         </div>

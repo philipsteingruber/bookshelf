@@ -37,9 +37,7 @@ describe("useBook", () => {
     // Reset mockGetData to return undefined (no cache) by default
     mockGetData.mockReturnValue(undefined);
     // Reset useQuery to default "no data" state
-    vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(
-      createMockUseQueryReturn({ data: null, isPending: false }),
-    );
+    vi.mocked(trpc.book.getBook.useQuery).mockReturnValue(createMockUseQueryReturn({ data: null, isPending: false }));
   });
 
   afterEach(() => {

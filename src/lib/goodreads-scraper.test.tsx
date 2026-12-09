@@ -8,8 +8,7 @@ describe("goodreadsScraper", () => {
   describe("scrape", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    const validBookURL =
-      "https://www.goodreads.com/book/show/797215.Honour_Guard";
+    const validBookURL = "https://www.goodreads.com/book/show/797215.Honour_Guard";
 
     it("should reject non-URL strings", async () => {
       await expect(scrape("NON URL STRING")).rejects.toMatchObject({
@@ -32,9 +31,7 @@ describe("goodreadsScraper", () => {
     }, 10000);
 
     it.skip("should extract valid information when book is part of a series", async () => {
-      const result = await scrape(
-        "https://www.goodreads.com/book/show/797215.Honour_Guard",
-      );
+      const result = await scrape("https://www.goodreads.com/book/show/797215.Honour_Guard");
 
       expect(result.author).toEqual("Dan Abnett");
       expect(result.title).toEqual("Honour Guard");
@@ -47,9 +44,7 @@ describe("goodreadsScraper", () => {
     }, 10000);
 
     it.skip("should return undefined seriesInfo when book is standalone", async () => {
-      const result = await scrape(
-        "https://www.goodreads.com/book/show/30753457-dante",
-      );
+      const result = await scrape("https://www.goodreads.com/book/show/30753457-dante");
 
       expect(result.seriesInfo).toBeUndefined();
     }, 10000);

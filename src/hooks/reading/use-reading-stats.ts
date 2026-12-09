@@ -33,8 +33,7 @@ const defaultWeeklyStats: WeeklyStats = {
 
 export const useReadingStats = (): UseReadingStatsReturn => {
   const statsQuery = trpc.user.getUserStats.useQuery();
-  const recentProgressQuery =
-    trpc.readingProgress.getRecentReadingProgress.useQuery({ sinceDays: 90 });
+  const recentProgressQuery = trpc.readingProgress.getRecentReadingProgress.useQuery({ sinceDays: 90 });
   const timezone = useTimezone();
 
   const { daily, weekly } = useMemo(() => {

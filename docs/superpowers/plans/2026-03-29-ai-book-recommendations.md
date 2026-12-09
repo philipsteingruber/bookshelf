@@ -115,14 +115,7 @@ export const RECOMMENDATIONS_MODEL = "claude-haiku-4-5-20251001" as const;
 Add `SparklesIcon` to the lucide-react import:
 
 ```ts
-import {
-  BookIcon,
-  BookOpenIcon,
-  BookSearchIcon,
-  HistoryIcon,
-  LibraryIcon,
-  SparklesIcon,
-} from "lucide-react";
+import { BookIcon, BookOpenIcon, BookSearchIcon, HistoryIcon, LibraryIcon, SparklesIcon } from "lucide-react";
 ```
 
 Add to `sidebarItems` array after the History entry:
@@ -234,11 +227,7 @@ describe("recommendationsRouter", () => {
   describe("getRecommendations", () => {
     beforeEach(() => {
       vi.clearAllMocks();
-      mockFetch.mockResolvedValue(
-        makeFetchResponse(
-          makeGoogleBooksJson("http://books.google.com/cover.jpg", 300),
-        ),
-      );
+      mockFetch.mockResolvedValue(makeFetchResponse(makeGoogleBooksJson("http://books.google.com/cover.jpg", 300)));
     });
 
     it("should return blurb and 5 enriched books", async () => {
@@ -304,11 +293,7 @@ describe("recommendationsRouter", () => {
     it("should rewrite Google Books http thumbnail URL to https", async () => {
       const { caller } = createMockCaller(recommendationsRouter);
       mockMessagesCreate.mockResolvedValue(makeClaudeResponse());
-      mockFetch.mockResolvedValue(
-        makeFetchResponse(
-          makeGoogleBooksJson("http://books.google.com/cover.jpg", 250),
-        ),
-      );
+      mockFetch.mockResolvedValue(makeFetchResponse(makeGoogleBooksJson("http://books.google.com/cover.jpg", 250)));
 
       const result = await caller.getRecommendations({
         prompt: "Fantasy books",
@@ -316,9 +301,7 @@ describe("recommendationsRouter", () => {
         priorMessages: [],
       });
 
-      expect(result.books[0].coverUrl).toBe(
-        "https://books.google.com/cover.jpg",
-      );
+      expect(result.books[0].coverUrl).toBe("https://books.google.com/cover.jpg");
       expect(result.books[0].pageCount).toBe(250);
     });
 
@@ -481,20 +464,13 @@ export const recommendationsRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      ctx.logger.debug(
-        { includeHistory: input.includeHistory },
-        "Getting book recommendations",
-      );
+      ctx.logger.debug({ includeHistory: input.includeHistory }, "Getting book recommendations");
 
       let readBooksContext = "";
       let allBooksContext = "";
 
       if (input.includeHistory) {
-        const fetchHistoryTimer = performanceLogger(
-          "DB: Fetch reading history for recommendations",
-          500,
-          ctx.logger,
-        );
+        const fetchHistoryTimer = performanceLogger("DB: Fetch reading history for recommendations", 500, ctx.logger);
         fetchHistoryTimer.start();
 
         const [readBooks, allBooks] = await Promise.all([
@@ -513,16 +489,11 @@ export const recommendationsRouter = createTRPCRouter({
           totalCount: allBooks.length,
         });
 
-        const ratingStars = (r: number | null): string =>
-          r ? "★".repeat(r) : "unrated";
+        const ratingStars = (r: number | null): string => (r ? "★".repeat(r) : "unrated");
 
-        readBooksContext = readBooks
-          .map((b) => `- ${b.title} by ${b.author} ${ratingStars(b.rating)}`)
-          .join("\n");
+        readBooksContext = readBooks.map((b) => `- ${b.title} by ${b.author} ${ratingStars(b.rating)}`).join("\n");
 
-        allBooksContext = allBooks
-          .map((b) => `${b.title} by ${b.author}`)
-          .join(", ");
+        allBooksContext = allBooks.map((b) => `${b.title} by ${b.author}`).join(", ");
       }
 
       const userMessage =
@@ -534,11 +505,7 @@ export const recommendationsRouter = createTRPCRouter({
         apiKey: process.env.ANTHROPIC_API_KEY,
       });
 
-      const callClaudeTimer = performanceLogger(
-        "Claude: Get book recommendations",
-        15000,
-        ctx.logger,
-      );
+      const callClaudeTimer = performanceLogger("Claude: Get book recommendations", 15000, ctx.logger);
       callClaudeTimer.start();
 
       let claudeResponse: Anthropic.Message;
@@ -549,10 +516,7 @@ export const recommendationsRouter = createTRPCRouter({
           system: RECOMMENDATIONS_SYSTEM_PROMPT,
           tools: [RECOMMENDATIONS_TOOL],
           tool_choice: { type: "tool", name: "recommend_books" },
-          messages: [
-            ...input.priorMessages,
-            { role: "user", content: userMessage },
-          ],
+          messages: [...input.priorMessages, { role: "user", content: userMessage }],
         });
       } catch (error) {
         ctx.logger.error({ error }, "Failed to call Claude API");
@@ -563,15 +527,10 @@ export const recommendationsRouter = createTRPCRouter({
       }
       callClaudeTimer.end();
 
-      const toolUseBlock = claudeResponse.content.find(
-        (c): c is Anthropic.ToolUseBlock => c.type === "tool_use",
-      );
+      const toolUseBlock = claudeResponse.content.find((c): c is Anthropic.ToolUseBlock => c.type === "tool_use");
 
       if (!toolUseBlock) {
-        ctx.logger.error(
-          { content: claudeResponse.content },
-          "Claude did not return a tool use block",
-        );
+        ctx.logger.error({ content: claudeResponse.content }, "Claude did not return a tool use block");
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to parse recommendations",
@@ -580,22 +539,14 @@ export const recommendationsRouter = createTRPCRouter({
 
       const parsed = toolUseBlock.input as ClaudeOutput;
 
-      const enrichBookTimer = performanceLogger(
-        "Google Books: Enrich recommendations",
-        5000,
-        ctx.logger,
-      );
+      const enrichBookTimer = performanceLogger("Google Books: Enrich recommendations", 5000, ctx.logger);
       enrichBookTimer.start();
 
       const enrichedBooks = await Promise.all(
         parsed.books.map(async (book) => {
           try {
-            const query = encodeURIComponent(
-              `intitle:${book.title}+inauthor:${book.author}`,
-            );
-            const response = await fetch(
-              `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=1`,
-            );
+            const query = encodeURIComponent(`intitle:${book.title}+inauthor:${book.author}`);
+            const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=1`);
             const data = (await response.json()) as {
               items?: {
                 volumeInfo?: {
@@ -606,9 +557,7 @@ export const recommendationsRouter = createTRPCRouter({
             };
             const volumeInfo = data.items?.[0]?.volumeInfo;
             const rawThumbnail = volumeInfo?.imageLinks?.thumbnail ?? null;
-            const coverUrl = rawThumbnail
-              ? rawThumbnail.replace("http://", "https://")
-              : null;
+            const coverUrl = rawThumbnail ? rawThumbnail.replace("http://", "https://") : null;
             const pageCount = volumeInfo?.pageCount ?? null;
             return { ...book, coverUrl, pageCount };
           } catch {
@@ -619,10 +568,7 @@ export const recommendationsRouter = createTRPCRouter({
 
       enrichBookTimer.end({ count: enrichedBooks.length });
 
-      ctx.logger.info(
-        { bookCount: enrichedBooks.length },
-        "Recommendations generated successfully",
-      );
+      ctx.logger.info({ bookCount: enrichedBooks.length }, "Recommendations generated successfully");
 
       return { blurb: parsed.blurb, books: enrichedBooks };
     }),
@@ -694,9 +640,7 @@ import { describe, expect, it } from "vitest";
 import { RecommendationCard } from "./recommendation-card";
 import type { RecommendationBook } from "./recommendation-card";
 
-const makeBook = (
-  overrides: Partial<RecommendationBook> = {},
-): RecommendationBook => ({
+const makeBook = (overrides: Partial<RecommendationBook> = {}): RecommendationBook => ({
   title: "The Name of the Wind",
   author: "Patrick Rothfuss",
   reason: "A lyrical coming-of-age with a brilliant magic system.",
@@ -710,10 +654,7 @@ describe("RecommendationCard", () => {
   it("renders title as a Goodreads search link opening in new tab", () => {
     render(<RecommendationCard book={makeBook()} />);
     const link = screen.getByRole("link", { name: "The Name of the Wind" });
-    expect(link).toHaveAttribute(
-      "href",
-      expect.stringContaining("goodreads.com/search"),
-    );
+    expect(link).toHaveAttribute("href", expect.stringContaining("goodreads.com/search"));
     expect(link).toHaveAttribute("target", "_blank");
   });
 
@@ -734,11 +675,7 @@ describe("RecommendationCard", () => {
 
   it("renders reason text", () => {
     render(<RecommendationCard book={makeBook()} />);
-    expect(
-      screen.getByText(
-        "A lyrical coming-of-age with a brilliant magic system.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("A lyrical coming-of-age with a brilliant magic system.")).toBeInTheDocument();
   });
 
   it("renders 'Safe pick' badge for safe type", () => {
@@ -762,11 +699,7 @@ describe("RecommendationCard", () => {
   });
 
   it("renders cover image with alt text when coverUrl provided", () => {
-    render(
-      <RecommendationCard
-        book={makeBook({ coverUrl: "https://example.com/cover.jpg" })}
-      />,
-    );
+    render(<RecommendationCard book={makeBook({ coverUrl: "https://example.com/cover.jpg" })} />);
     const img = screen.getByAltText("Cover of The Name of the Wind");
     expect(img).toHaveAttribute("src", "https://example.com/cover.jpg");
   });
@@ -849,15 +782,9 @@ export function RecommendationCard({ book }: RecommendationCardProps) {
   const goodreadsUrl = `https://www.goodreads.com/search?utf8=%E2%9C%93&q=${encodeURIComponent(book.title)}+${encodeURIComponent(book.author)}&search_type=books&search%5Bfield%5D=on`;
 
   return (
-    <div
-      className={`flex flex-col overflow-hidden rounded-lg border ${styles.card} ${styles.border}`}
-    >
+    <div className={`flex flex-col overflow-hidden rounded-lg border ${styles.card} ${styles.border}`}>
       {book.coverUrl ? (
-        <img
-          src={book.coverUrl}
-          alt={`Cover of ${book.title}`}
-          className="h-36 w-full object-cover"
-        />
+        <img src={book.coverUrl} alt={`Cover of ${book.title}`} className="h-36 w-full object-cover" />
       ) : (
         <div className="h-36 w-full bg-neutral-200 dark:bg-neutral-700" />
       )}
@@ -878,11 +805,7 @@ export function RecommendationCard({ book }: RecommendationCardProps) {
           {book.title}
         </Link>
         <span className="text-xs text-neutral-500">{book.author}</span>
-        {book.pageCount !== null && (
-          <span className="text-xs text-neutral-400">
-            {book.pageCount} pages
-          </span>
-        )}
+        {book.pageCount !== null && <span className="text-xs text-neutral-400">{book.pageCount} pages</span>}
         <p
           className={`mt-auto border-t pt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400 ${styles.divider}`}
         >
@@ -981,9 +904,7 @@ const STORAGE_KEY_PREFIX = "bookshelf-recommendations-";
  * Assistant turns are converted back to JSON strings (omitting coverUrl/pageCount)
  * to keep the context window lean.
  */
-function serializeForClaude(
-  messages: ConversationMessage[],
-): { role: "user" | "assistant"; content: string }[] {
+function serializeForClaude(messages: ConversationMessage[]): { role: "user" | "assistant"; content: string }[] {
   return messages.map((m) => {
     if (m.role === "user") return { role: "user", content: m.content };
     return {
@@ -1009,9 +930,7 @@ const Page = (): React.ReactElement => {
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [includeHistory, setIncludeHistory] = useState(true);
   const [prompt, setPrompt] = useState("");
-  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(
-    null,
-  );
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
   const conversationEndRef = useRef<HTMLDivElement>(null);
   const storageKey = userId ? `${STORAGE_KEY_PREFIX}${userId}` : null;
@@ -1060,29 +979,22 @@ const Page = (): React.ReactElement => {
     [storageKey],
   );
 
-  const { mutate: getRecommendations, isPending } =
-    trpc.recommendations.getRecommendations.useMutation({
-      onSuccess: (data) => {
-        setMessages((prev) => [
-          ...prev,
-          { role: "assistant", blurb: data.blurb, books: data.books },
-        ]);
-      },
-      onError: () => {
-        toast.error("Failed to get recommendations. Please try again.");
-        // Remove the optimistically-added user message
-        setMessages((prev) => prev.slice(0, -1));
-      },
-    });
+  const { mutate: getRecommendations, isPending } = trpc.recommendations.getRecommendations.useMutation({
+    onSuccess: (data) => {
+      setMessages((prev) => [...prev, { role: "assistant", blurb: data.blurb, books: data.books }]);
+    },
+    onError: () => {
+      toast.error("Failed to get recommendations. Please try again.");
+      // Remove the optimistically-added user message
+      setMessages((prev) => prev.slice(0, -1));
+    },
+  });
 
   const handleSubmit = () => {
     const trimmed = prompt.trim();
     if (!trimmed || isPending) return;
 
-    const updatedMessages: ConversationMessage[] = [
-      ...messages,
-      { role: "user", content: trimmed },
-    ];
+    const updatedMessages: ConversationMessage[] = [...messages, { role: "user", content: trimmed }];
     setMessages(updatedMessages);
     setPrompt("");
 
@@ -1142,9 +1054,7 @@ const Page = (): React.ReactElement => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmAction}>
-              Continue
-            </AlertDialogAction>
+            <AlertDialogAction onClick={handleConfirmAction}>Continue</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1228,16 +1138,8 @@ const Page = (): React.ReactElement => {
               className="min-h-[42px] resize-none"
               rows={1}
             />
-            <Button
-              onClick={handleSubmit}
-              disabled={isPending || !prompt.trim()}
-              className="shrink-0"
-            >
-              {isPending ? (
-                <Spinner className="size-4" />
-              ) : (
-                <SendIcon className="size-4" />
-              )}
+            <Button onClick={handleSubmit} disabled={isPending || !prompt.trim()} className="shrink-0">
+              {isPending ? <Spinner className="size-4" /> : <SendIcon className="size-4" />}
             </Button>
           </div>
         </div>

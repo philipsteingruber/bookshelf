@@ -15,8 +15,7 @@ interface UseReadingHistoryReturn {
 }
 
 export const useReadingHistory = (bookId: number): UseReadingHistoryReturn => {
-  const { data, isPending, isError, error } =
-    trpc.readingProgress.getProgressHistory.useQuery(bookId);
+  const { data, isPending, isError, error } = trpc.readingProgress.getProgressHistory.useQuery(bookId);
 
   const result = useMemo(() => {
     return transformProgressHistory(data?.readingProgressHistory || []);

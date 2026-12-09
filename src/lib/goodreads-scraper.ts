@@ -31,9 +31,7 @@ export const scrape = async (url: string): Promise<ScrapeData> => {
     key: env.SCRAPFLY_API_KEY,
   });
 
-  const result = await scrapflyClient.scrape(
-    new ScrapeConfig({ url: validatedUrl }),
-  );
+  const result = await scrapflyClient.scrape(new ScrapeConfig({ url: validatedUrl }));
 
   if (result.result.status_code !== 200) {
     throw new Error("Failed to fetch data from GoodReads", {
@@ -42,28 +40,16 @@ export const scrape = async (url: string): Promise<ScrapeData> => {
   }
 
   // Title (without series)
-  const title = result
-    .selector("h1")
-    .clone()
-    .find("span")
-    .remove()
-    .end()
-    .text()
-    .trim();
+  const title = result.selector("h1").clone().find("span").remove().end().text().trim();
 
   if (!title) {
     throw new Error("Unable to find title on requested page");
   }
 
   // Summary
-  const summaryHtml = result
-    .selector(".DetailsLayoutRightParagraph__widthConstrained")
-    .find("span")
-    .html();
+  const summaryHtml = result.selector(".DetailsLayoutRightParagraph__widthConstrained").find("span").html();
   const summary = summaryHtml
-    ? decode(
-        summaryHtml.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, ""),
-      ).trim()
+    ? decode(summaryHtml.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")).trim()
     : undefined;
 
   // Author

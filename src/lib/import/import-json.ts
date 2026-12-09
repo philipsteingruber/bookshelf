@@ -60,9 +60,7 @@ export const importFromJSON = async (
       bookIdMap.set(book.id, newBook.id);
       results.created.books++;
     } catch (error) {
-      results.errors.push(
-        `Failed to import book "${book.title}": ${(error as Error).message}`,
-      );
+      results.errors.push(`Failed to import book "${book.title}": ${(error as Error).message}`);
     }
   }
 
@@ -88,9 +86,7 @@ export const importFromJSON = async (
 
       results.created.progress++;
     } catch (error) {
-      results.errors.push(
-        `Failed to import progress: ${(error as Error).message}`,
-      );
+      results.errors.push(`Failed to import progress: ${(error as Error).message}`);
     }
   }
 
@@ -113,9 +109,7 @@ export const importFromJSON = async (
 
       results.created.goals++;
     } catch (error) {
-      results.errors.push(
-        `Failed to import goal for ${goal.year}: ${(error as Error).message}`,
-      );
+      results.errors.push(`Failed to import goal for ${goal.year}: ${(error as Error).message}`);
     }
   }
 };

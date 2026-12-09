@@ -24,9 +24,7 @@ describe("validateProgress", () => {
         pageCount: 300,
       });
 
-      expect(result).toEqual(
-        `Progress must be greater than ${currentProgress}`,
-      );
+      expect(result).toEqual(`Progress must be greater than ${currentProgress}`);
     });
 
     it("should reject progress > 100", () => {
@@ -109,9 +107,7 @@ describe("validateProgress", () => {
         pageCount,
       });
 
-      expect(result).toEqual(
-        `Progress must be greater than ${pagesRead} pages`,
-      );
+      expect(result).toEqual(`Progress must be greater than ${pagesRead} pages`);
     });
 
     it("should reject non-numeric input", () => {

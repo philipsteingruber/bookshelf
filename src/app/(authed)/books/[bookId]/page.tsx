@@ -42,9 +42,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
   // intentional (see design spec Non-Goals) — only this pace/estimate slice
   // is scoped to rows logged after the reread.
   const currentAttemptHistory =
-    book?.rereadAt != null
-      ? readingHistory.filter((entry) => entry.createdAt > book.rereadAt!)
-      : readingHistory;
+    book?.rereadAt != null ? readingHistory.filter((entry) => entry.createdAt > book.rereadAt!) : readingHistory;
 
   // Calculate chart data and estimates
   const aggregatedData = aggregateByDay(currentAttemptHistory, timezone);

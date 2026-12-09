@@ -33,9 +33,7 @@ const getBreakPointFromWidth = (width: number): BreakPoint => {
 };
 
 export const useBreakPoint = (): BreakPoint => {
-  const [currentBreakPoint, setCurrentBreakPoint] = useState<
-    BreakPoint | undefined
-  >(undefined);
+  const [currentBreakPoint, setCurrentBreakPoint] = useState<BreakPoint | undefined>(undefined);
 
   useEffect(() => {
     const updateBreakPoint = (): void => {

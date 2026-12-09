@@ -2,20 +2,10 @@ import type { auth } from "@clerk/nextjs/server";
 import type { Logger } from "pino";
 import { vi } from "vitest";
 
-import type {
-  PrismaClient,
-  ReadingGoal,
-  ReadingProgress,
-  User,
-  UserStats,
-} from "@/generated/prisma/client";
+import type { PrismaClient, ReadingGoal, ReadingProgress, User, UserStats } from "@/generated/prisma/client";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { formatRelativeDateCompact } from "@/lib/reading";
-import type {
-  ChartDataPoint,
-  ReadingProgressWithBook,
-  ReadingProgressWithProgressSinceLast,
-} from "@/lib/types";
+import type { ChartDataPoint, ReadingProgressWithBook, ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import type { BookWithSeries } from "@/lib/types/book";
 
 // Extract the auth type from Clerk's auth() function
@@ -166,9 +156,7 @@ export function createFakeBook(overrides: Partial<BookWithSeries> = {}): BookWit
  * Creates fake reading progress for testing.
  * Provide overrides for any fields you want to customize.
  */
-export function createFakeReadingProgress(
-  overrides: Partial<ReadingProgress> = {},
-): ReadingProgress {
+export function createFakeReadingProgress(overrides: Partial<ReadingProgress> = {}): ReadingProgress {
   return {
     id: "test-progress-123",
     userId: "test-user-123",
@@ -215,9 +203,7 @@ export const createFakeReadingProgressWithBook = (
   };
 };
 
-export const createFakeReadingGoal = (
-  overrides?: Partial<ReadingGoal>,
-): ReadingGoal => {
+export const createFakeReadingGoal = (overrides?: Partial<ReadingGoal>): ReadingGoal => {
   const currentYear = new Date().getFullYear();
   return {
     id: "1",
@@ -228,9 +214,7 @@ export const createFakeReadingGoal = (
   };
 };
 
-export const createFakeUserStats = (
-  overrides?: Partial<UserStats>,
-): UserStats => {
+export const createFakeUserStats = (overrides?: Partial<UserStats>): UserStats => {
   return {
     id: "test-stats-123",
     userId: "test-user-123",
@@ -265,9 +249,7 @@ export function createMockContext(
   };
 }
 
-export function createFakeChartDataPoint(
-  overrides: Partial<ChartDataPoint> = {},
-): ChartDataPoint {
+export function createFakeChartDataPoint(overrides: Partial<ChartDataPoint> = {}): ChartDataPoint {
   const date = overrides.date ?? new Date();
   return {
     date,
@@ -294,9 +276,7 @@ export interface MockStorage {
  *
  * @param initialValue - The initial value to return from getItem (simulates existing storage)
  */
-export function createMockStorage(
-  initialValue: string | null = null,
-): MockStorage {
+export function createMockStorage(initialValue: string | null = null): MockStorage {
   let stored = initialValue;
   return {
     getItem: vi.fn(() => stored),
@@ -334,11 +314,7 @@ export function createMockUseQueryReturn<TData = null>(
 
 export function createMockCaller<
   TRouter extends {
-    createCaller: (ctx: {
-      db: PrismaClient;
-      auth: AuthType;
-      logger: Logger;
-    }) => TCaller;
+    createCaller: (ctx: { db: PrismaClient; auth: AuthType; logger: Logger }) => TCaller;
   },
   TCaller = ReturnType<TRouter["createCaller"]>,
 >(

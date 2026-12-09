@@ -1,8 +1,4 @@
-import {
-  fetchAbsLibraryItems,
-  fetchAbsMediaProgress,
-  type AbsLibraryItem,
-} from "./abs-client";
+import { fetchAbsLibraryItems, fetchAbsMediaProgress, type AbsLibraryItem } from "./abs-client";
 
 export interface AbsBookSync {
   absLibraryItemId: string;
@@ -19,11 +15,7 @@ export interface AbsBookSync {
   progressUpdatedAt: Date;
 }
 
-export async function readAbsSyncData(
-  baseUrl: string,
-  token: string,
-  libraryId: string,
-): Promise<AbsBookSync[]> {
+export async function readAbsSyncData(baseUrl: string, token: string, libraryId: string): Promise<AbsBookSync[]> {
   const [items, mediaProgress] = await Promise.all([
     fetchAbsLibraryItems(baseUrl, token, libraryId),
     fetchAbsMediaProgress(baseUrl, token),

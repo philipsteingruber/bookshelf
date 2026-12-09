@@ -14,9 +14,7 @@ export const useProgressValidation = (
   handleChange: (value: string) => void;
   resetInput: () => void;
 } => {
-  const [inputValue, setInputValue] = useState<string>(
-    roundToTwoDecimals(book.progress).toString() || "",
-  );
+  const [inputValue, setInputValue] = useState<string>(roundToTwoDecimals(book.progress).toString() || "");
   const [error, setError] = useState<string | null>(null);
 
   const handleChange = useCallback(

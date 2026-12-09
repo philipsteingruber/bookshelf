@@ -100,10 +100,24 @@ function runScript(script: ScriptDef, index: number, total: number): RunResult {
     } else {
       process.stdout.write(`${changes} change${changes === 1 ? "" : "s"} found\n`);
     }
-    return { name: script.name, changes, output: combinedOutput, exitCode, applyCmd: script.applyCmd, note: script.note };
+    return {
+      name: script.name,
+      changes,
+      output: combinedOutput,
+      exitCode,
+      applyCmd: script.applyCmd,
+      note: script.note,
+    };
   } else {
     process.stdout.write("FAILED\n");
-    return { name: script.name, changes: null, output: combinedOutput, exitCode, applyCmd: script.applyCmd, note: script.note };
+    return {
+      name: script.name,
+      changes: null,
+      output: combinedOutput,
+      exitCode,
+      applyCmd: script.applyCmd,
+      note: script.note,
+    };
   }
 }
 

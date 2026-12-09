@@ -7,21 +7,11 @@ import { PenIcon } from "lucide-react";
 
 import DeleteBookDialog from "@/components/books/book-details/delete-book-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatSeriesIndex } from "@/lib/book";
 import type { BookWithSeries } from "@/lib/types/book";
 
-const BookDetailsHeader = ({
-  book,
-  className,
-}: {
-  book: BookWithSeries;
-  className?: string;
-}): React.ReactElement => {
+const BookDetailsHeader = ({ book, className }: { book: BookWithSeries; className?: string }): React.ReactElement => {
   const router = useRouter();
 
   return (

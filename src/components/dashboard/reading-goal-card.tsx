@@ -19,11 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDialogState } from "@/hooks/ui";
 import { handleTRPCError } from "@/lib/common";
 import { cn } from "@/lib/utils";
@@ -56,10 +52,7 @@ const ReadingGoalCard = ({
   className,
 }: ReadingGoalCardProps): React.ReactElement => {
   const [newThresholdValue, setNewThresholdValue] = useState<number>(threshold);
-  const {
-    isOpen: isThresholdDialogOpen,
-    handleOpenChange: handleDialogOpenChange,
-  } = useDialogState({
+  const { isOpen: isThresholdDialogOpen, handleOpenChange: handleDialogOpenChange } = useDialogState({
     preventClose: isSettingThreshold,
     onClose: () => setNewThresholdValue(threshold),
   });
@@ -71,10 +64,7 @@ const ReadingGoalCard = ({
           <span className="text-xs font-semibold xl:hidden">READING GOAL</span>
           <p className="hidden items-center gap-x-1 text-center text-sm font-semibold xl:flex xl:whitespace-nowrap">
             <span>{`${currentCount} of ${goal} books`}</span>
-            <Dialog
-              open={isThresholdDialogOpen}
-              onOpenChange={handleDialogOpenChange}
-            >
+            <Dialog open={isThresholdDialogOpen} onOpenChange={handleDialogOpenChange}>
               <DialogTrigger>
                 <span className="cursor-pointer underline decoration-dotted hover:decoration-solid">
                   {" "}
@@ -83,12 +73,10 @@ const ReadingGoalCard = ({
               </DialogTrigger>
               <DialogContent className="flex flex-col items-center">
                 <DialogHeader>
-                  <DialogTitle className="text-center whitespace-nowrap">
-                    New Pagecount Threshold
-                  </DialogTitle>
+                  <DialogTitle className="text-center whitespace-nowrap">New Pagecount Threshold</DialogTitle>
                   <DialogDescription className="text-center">
-                    Choose new Pagecount Threshold (only books longer than this
-                    threshold count towards your reading goal)
+                    Choose new Pagecount Threshold (only books longer than this threshold count towards your reading
+                    goal)
                   </DialogDescription>
                 </DialogHeader>
                 <div className="flex w-1/2 gap-x-2">
@@ -96,27 +84,19 @@ const ReadingGoalCard = ({
                     type="number"
                     step={1}
                     value={newThresholdValue}
-                    onChange={(e) =>
-                      setNewThresholdValue(parseInt(e.target.value, 10))
-                    }
+                    onChange={(e) => setNewThresholdValue(parseInt(e.target.value, 10))}
                     disabled={isSettingThreshold}
                   />
                   <Button
                     onClick={() =>
                       setThreshold(newThresholdValue)
                         .then(() => {
-                          toast.success(
-                            "Pagecount threshold updated successfully",
-                          );
+                          toast.success("Pagecount threshold updated successfully");
                           handleDialogOpenChange(false);
                         })
                         .catch((err) => handleTRPCError(err))
                     }
-                    disabled={
-                      isSettingThreshold ||
-                      isNaN(newThresholdValue) ||
-                      newThresholdValue < 0
-                    }
+                    disabled={isSettingThreshold || isNaN(newThresholdValue) || newThresholdValue < 0}
                   >
                     {isSettingThreshold ? <Spinner /> : "Submit"}
                   </Button>
@@ -125,10 +105,7 @@ const ReadingGoalCard = ({
             </Dialog>
             <span> read so far</span>
           </p>
-          <Progress
-            value={progressPercentage}
-            className="my-1 h-4 w-full lg:w-2/3"
-          />
+          <Progress value={progressPercentage} className="my-1 h-4 w-full lg:w-2/3" />
           <div className="flex flex-col items-center gap-x-4 text-center lg:flex-row">
             <div className="flex items-center gap-x-2">
               <span className="text-sm">{`${progressPercentage}% complete`}</span>
@@ -140,18 +117,14 @@ const ReadingGoalCard = ({
             </div>
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="hidden cursor-pointer text-sm underline decoration-dotted lg:flex">
-                  {paceMessage}
-                </span>
+                <span className="hidden cursor-pointer text-sm underline decoration-dotted lg:flex">{paceMessage}</span>
               </TooltipTrigger>
               <TooltipContent>{`At this point you should have read ${expectedAtThisPoint} books`}</TooltipContent>
             </Tooltip>
           </div>
           <div className="flex flex-col items-center justify-center gap-x-1 lg:flex-row">
             <div className="flex items-center justify-center">
-              <span className="text-sm font-semibold whitespace-nowrap xl:whitespace-normal">
-                Current goal: {goal}
-              </span>
+              <span className="text-sm font-semibold whitespace-nowrap xl:whitespace-normal">Current goal: {goal}</span>
               <Button variant={"ghost"} size={"icon"} onClick={onEditClick}>
                 <EditIcon />
               </Button>

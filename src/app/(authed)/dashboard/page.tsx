@@ -2,12 +2,7 @@
 
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { formatInTimeZone } from "date-fns-tz";
-import {
-  BookOpenIcon,
-  CalendarIcon,
-  FlameIcon,
-  TrendingUpIcon,
-} from "lucide-react";
+import { BookOpenIcon, CalendarIcon, FlameIcon, TrendingUpIcon } from "lucide-react";
 
 import BookCard from "@/components/books/book-card";
 import type { DashboardCardProps } from "@/components/dashboard/dashboard-card";
@@ -18,11 +13,7 @@ import SetGoalDialog from "@/components/dashboard/set-goal-dialog";
 import StatusCategoryHeader from "@/components/dashboard/status-category-header";
 import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useDashBoardData } from "@/hooks/book/use-dashboard-data";
 import { useReadingGoals, useReadingStats } from "@/hooks/reading";
 import { useBreakPoint, useDialogState, useTimezone } from "@/hooks/ui";
@@ -44,14 +35,8 @@ const Page = (): React.ReactElement => {
     recentlyReadBooks,
   } = useDashBoardData();
 
-  const {
-    pagesToday,
-    pagesYesterday,
-    avgPagesPerDay,
-    avgPagesPerWeek,
-    pagesThisWeek,
-    pagesLastWeek,
-  } = useReadingStats();
+  const { pagesToday, pagesYesterday, avgPagesPerDay, avgPagesPerWeek, pagesThisWeek, pagesLastWeek } =
+    useReadingStats();
 
   const {
     currentGoal,
@@ -68,31 +53,19 @@ const Page = (): React.ReactElement => {
   } = useReadingGoals();
 
   const breakPoint = useBreakPoint();
-  const readingBooksToShowCount = Math.min(
-    getDashboardMaxReadingBooksCount(breakPoint),
-    readingBooksCount,
-  );
+  const readingBooksToShowCount = Math.min(getDashboardMaxReadingBooksCount(breakPoint), readingBooksCount);
   const readingBooksToShow = readingBooks.slice(0, readingBooksToShowCount);
 
-  const readNextBooksToShowCount = Math.min(
-    getDashboardMaxReadNextBooksCount(breakPoint),
-    readNextBooksCount,
-  );
+  const readNextBooksToShowCount = Math.min(getDashboardMaxReadNextBooksCount(breakPoint), readNextBooksCount);
   const readNextBooksToShow = readNextBooks.slice(0, readNextBooksToShowCount);
 
   const recentlyReadBooksToShowCount = Math.min(
     getDashboardRecentlyReadBooksCount(breakPoint),
     recentlyReadBooks.length,
   );
-  const recentlyReadBooksToShow = recentlyReadBooks.slice(
-    0,
-    recentlyReadBooksToShowCount,
-  );
+  const recentlyReadBooksToShow = recentlyReadBooks.slice(0, recentlyReadBooksToShowCount);
 
-  const {
-    isOpen: isReadingGoalDialogOpen,
-    setIsOpen: setIsReadingGoalDialogOpen,
-  } = useDialogState();
+  const { isOpen: isReadingGoalDialogOpen, setIsOpen: setIsReadingGoalDialogOpen } = useDialogState();
 
   const timezone = useTimezone();
 
@@ -135,12 +108,7 @@ const Page = (): React.ReactElement => {
 
   if (isError) {
     return (
-      <ErrorState
-        code={error?.data?.code}
-        message={error?.message}
-        linkText="Return to Dashboard"
-        href="/dashboard"
-      />
+      <ErrorState code={error?.data?.code} message={error?.message} linkText="Return to Dashboard" href="/dashboard" />
     );
   }
 
@@ -157,12 +125,7 @@ const Page = (): React.ReactElement => {
           <div className="flex h-full flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
             {readingBooksToShow.map((book) =>
               breakPoint === "sm" ? (
-                <BookCard
-                  book={book}
-                  key={book.id}
-                  showStatusButton={false}
-                  className="w-64"
-                />
+                <BookCard book={book} key={book.id} showStatusButton={false} className="w-64" />
               ) : (
                 <ReadingProgressCard
                   book={book}
@@ -185,13 +148,7 @@ const Page = (): React.ReactElement => {
             />
             <div className="flex flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
               {readNextBooksToShow.map((book) => (
-                <BookCard
-                  book={book}
-                  key={book.id}
-                  className="w-64"
-                  showStatusButton={false}
-                  preload
-                />
+                <BookCard book={book} key={book.id} className="w-64" showStatusButton={false} preload />
               ))}
             </div>
           </div>
@@ -210,11 +167,7 @@ const Page = (): React.ReactElement => {
                   <Tooltip key={book.id}>
                     <TooltipTrigger asChild>
                       <div>
-                        <BookCard
-                          book={book}
-                          showStatusButton={false}
-                          className="w-64 rounded-md"
-                        />
+                        <BookCard book={book} showStatusButton={false} className="w-64 rounded-md" />
                       </div>
                     </TooltipTrigger>
                     <TooltipContent>{`Finished on ${book.finishedAt ? formatInTimeZone(book.finishedAt, timezone, "PP") : ""}`}</TooltipContent>

@@ -3,11 +3,7 @@ import "dotenv/config";
 import { parseArgs } from "node:util";
 
 import prisma from "@/lib/prisma";
-import {
-  calculateOverallStats,
-  calculateStreakDetails,
-  getQualifyingDays,
-} from "@/lib/reading";
+import { calculateOverallStats, calculateStreakDetails, getQualifyingDays } from "@/lib/reading";
 
 import { datesMatch, parseDateKey } from "./lib/stats-date-utils";
 
@@ -65,25 +61,12 @@ const backfillUserStats = async (): Promise<void> => {
       continue;
     }
 
-    const streakDetails = calculateStreakDetails(
-      progress,
-      user.minimumPagesForStreak,
-      user.timezone,
-    );
-    const { totalPagesRead, activeDays: totalActiveDays } = calculateOverallStats(
-      progress,
-      user.timezone,
-    );
+    const streakDetails = calculateStreakDetails(progress, user.minimumPagesForStreak, user.timezone);
+    const { totalPagesRead, activeDays: totalActiveDays } = calculateOverallStats(progress, user.timezone);
     const lastReadingDate = progress[progress.length - 1]!.createdAt;
-    const qualifyingDayKeys = getQualifyingDays(
-      progress,
-      user.minimumPagesForStreak,
-      user.timezone,
-    );
+    const qualifyingDayKeys = getQualifyingDays(progress, user.minimumPagesForStreak, user.timezone);
     const lastQualifyingReadingDate =
-      qualifyingDayKeys.length > 0
-        ? parseDateKey(qualifyingDayKeys[qualifyingDayKeys.length - 1]!)
-        : null;
+      qualifyingDayKeys.length > 0 ? parseDateKey(qualifyingDayKeys[qualifyingDayKeys.length - 1]!) : null;
 
     if (apply) {
       await prisma.userStats.upsert({

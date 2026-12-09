@@ -25,9 +25,7 @@ describe("useDashBoardData", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // Reset mock to default empty state
-    vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
-      createMockUseQueryReturn({ data: undefined }),
-    );
+    vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(createMockUseQueryReturn({ data: undefined }));
   });
 
   it("should return empty arrays when data is undefined", () => {
@@ -65,9 +63,7 @@ describe("useDashBoardData", () => {
   });
 
   it("should return read next books from data", () => {
-    const fakeReadNextBooks = [
-      createFakeBook({ id: 3, title: "Read Next Book 1" }),
-    ];
+    const fakeReadNextBooks = [createFakeBook({ id: 3, title: "Read Next Book 1" })];
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
       createMockUseQueryReturn({
@@ -88,9 +84,7 @@ describe("useDashBoardData", () => {
   });
 
   it("should return recently read books from data", () => {
-    const fakeRecentlyReadBooks = [
-      createFakeBook({ id: 4, title: "Recently Read Book" }),
-    ];
+    const fakeRecentlyReadBooks = [createFakeBook({ id: 4, title: "Recently Read Book" })];
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
       createMockUseQueryReturn({

@@ -58,16 +58,13 @@ export const logger =
 
               // Send to Logtail via HTTP
               if (env.BETTERSTACK_TOKEN) {
-                const endpoint =
-                  env.BETTERSTACK_INGESTING_HOST || "https://in.logtail.com/";
+                const endpoint = env.BETTERSTACK_INGESTING_HOST || "https://in.logtail.com/";
 
                 // Prepare payload with only relevant fields
                 const { time, level, msg, ...customFields } = logEntry;
 
                 const payload = {
-                  dt: time
-                    ? new Date(time).toISOString()
-                    : new Date().toISOString(),
+                  dt: time ? new Date(time).toISOString() : new Date().toISOString(),
                   level: levelMap[level] || "info",
                   message: msg || "",
                   ...customFields, // Includes ALL your custom metadata
@@ -83,9 +80,7 @@ export const logger =
                 })
                   .then((res) => {
                     if (!res.ok) {
-                      console.error(
-                        `Logtail error: ${res.status} ${res.statusText}`,
-                      );
+                      console.error(`Logtail error: ${res.status} ${res.statusText}`);
                     }
                   })
                   .catch((err) => {
@@ -130,15 +125,9 @@ export const performanceLogger = (
       const logData = { operation, duration, ...metadata };
 
       if (duration > threshold) {
-        loggerInstance.warn(
-          logData,
-          `Slow operation: ${operation} took ${duration}ms (threshold: ${threshold}ms)`,
-        );
+        loggerInstance.warn(logData, `Slow operation: ${operation} took ${duration}ms (threshold: ${threshold}ms)`);
       } else {
-        loggerInstance.debug(
-          logData,
-          `Completed - ${operation} in ${duration}ms`,
-        );
+        loggerInstance.debug(logData, `Completed - ${operation} in ${duration}ms`);
       }
 
       return duration;

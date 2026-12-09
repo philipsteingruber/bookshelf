@@ -49,11 +49,7 @@ it("should assign books to local year, not UTC year, when timezone is provided",
     pageCount: 300,
   });
 
-  const result = calculateYearlyStats(
-    [fakeBook],
-    READING_GOAL_DEFAULT_THRESHOLD,
-    "America/New_York",
-  );
+  const result = calculateYearlyStats([fakeBook], READING_GOAL_DEFAULT_THRESHOLD, "America/New_York");
 
   // In America/New_York the book was finished on Dec 31 2024, not Jan 1 2025
   expect(result.booksFinishedByYear).toEqual([{ year: 2024, count: 1 }]);
@@ -79,8 +75,7 @@ export const calculateYearlyStats = (
   timezone: string = "UTC",
 ): YearlyStats => {
   const validBooks = books.filter(
-    (book): book is Book & { finishedAt: Date } =>
-      book.finishedAt != null && book.pageCount >= readingGoalThreshold,
+    (book): book is Book & { finishedAt: Date } => book.finishedAt != null && book.pageCount >= readingGoalThreshold,
   );
 
   if (validBooks.length === 0) return { booksFinishedByYear: [] };
@@ -88,10 +83,7 @@ export const calculateYearlyStats = (
   const booksByYear = new Map<number, number>();
 
   validBooks.forEach((book) => {
-    const year = parseInt(
-      formatInTimeZone(book.finishedAt, timezone, "yyyy"),
-      10,
-    );
+    const year = parseInt(formatInTimeZone(book.finishedAt, timezone, "yyyy"), 10);
     const current = booksByYear.get(year);
 
     if (!current) {
@@ -201,9 +193,7 @@ export const aggregateByDay = (
     }
   });
 
-  return Array.from(byDay.values()).sort(
-    (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-  );
+  return Array.from(byDay.values()).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 };
 ```
 
@@ -265,9 +255,7 @@ it("should use user timezone when querying today's progress for streak calculati
     } as unknown as PrismaClient;
     return callback(fakeTxClient);
   });
-  vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-    fakeReadingProgress,
-  ]);
+  vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
   vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
   vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
@@ -317,9 +305,7 @@ it("should use user timezone when counting same-day entries during deletion", as
   });
   const fakeUserStats = createFakeUserStats();
 
-  vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
-    fakeReadingProgress,
-  );
+  vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
 
   const mockCount = vi.fn().mockResolvedValue(1);
   vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -385,10 +371,7 @@ With:
 
 ```typescript
 const timezone = ctx.currentUser.timezone;
-const todayStart = fromZonedTime(
-  startOfDay(toZonedTime(new Date(), timezone)),
-  timezone,
-);
+const todayStart = fromZonedTime(startOfDay(toZonedTime(new Date(), timezone)), timezone);
 ```
 
 - [ ] **Step 6: Fix the "same day" delete check (lines ~407-416)**
@@ -414,10 +397,7 @@ With:
 const timezone = ctx.currentUser.timezone;
 const entryInTz = toZonedTime(readingProgressToDelete.createdAt, timezone);
 const dayStartUTC = fromZonedTime(startOfDay(entryInTz), timezone);
-const nextDayStartUTC = fromZonedTime(
-  addDays(startOfDay(entryInTz), 1),
-  timezone,
-);
+const nextDayStartUTC = fromZonedTime(addDays(startOfDay(entryInTz), 1), timezone);
 const entriesOnSameDay = await tx.readingProgress.count({
   where: {
     userId: ctx.currentUser.id,
@@ -538,10 +518,7 @@ const currentYear = new Date().getFullYear();
 With:
 
 ```typescript
-const currentYear = parseInt(
-  formatInTimeZone(new Date(), ctx.currentUser.timezone, "yyyy"),
-  10,
-);
+const currentYear = parseInt(formatInTimeZone(new Date(), ctx.currentUser.timezone, "yyyy"), 10);
 ```
 
 - [ ] **Step 5: Fix `getReadingGoal` year calculation (line ~54)**
@@ -555,10 +532,7 @@ const currentYear = new Date().getFullYear();
 With:
 
 ```typescript
-const currentYear = parseInt(
-  formatInTimeZone(new Date(), ctx.currentUser.timezone, "yyyy"),
-  10,
-);
+const currentYear = parseInt(formatInTimeZone(new Date(), ctx.currentUser.timezone, "yyyy"), 10);
 ```
 
 - [ ] **Step 6: Pass timezone to `calculateYearlyStats` (line ~133)**

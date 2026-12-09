@@ -30,9 +30,7 @@ describe("error-handler", () => {
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
 
-      expect(toast.error).toHaveBeenCalledWith(
-        "The requested item was not found.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("The requested item was not found.");
     });
 
     it("should show appropriate toast for FORBIDDEN errors", () => {
@@ -40,9 +38,7 @@ describe("error-handler", () => {
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
 
-      expect(toast.error).toHaveBeenCalledWith(
-        "You don't have permission to do that.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("You don't have permission to do that.");
     });
 
     it("should show appropriate toast for BAD_REQUEST errors", () => {
@@ -50,9 +46,7 @@ describe("error-handler", () => {
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
 
-      expect(toast.error).toHaveBeenCalledWith(
-        "Invalid information. Please check your entries.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("Invalid information. Please check your entries.");
     });
 
     it("should show generic error toast for unknown error codes", () => {
@@ -60,9 +54,7 @@ describe("error-handler", () => {
 
       handleTRPCError(error as TRPCClientErrorLike<AppRouter>);
 
-      expect(toast.error).toHaveBeenCalledWith(
-        "Something went wrong. Please try again or contact support.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("Something went wrong. Please try again or contact support.");
     });
   });
 
@@ -72,9 +64,7 @@ describe("error-handler", () => {
 
       handleUploadError(error);
 
-      expect(toast.error).toHaveBeenCalledWith(
-        "Upload failed. Please try again.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("Upload failed. Please try again.");
     });
 
     it("should handle file size limit errors", () => {
@@ -82,9 +72,7 @@ describe("error-handler", () => {
 
       handleUploadError(error);
 
-      expect(toast.error).toHaveBeenCalledWith(
-        "Image too large. Please use an image under 4MB.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("Image too large. Please use an image under 4MB.");
     });
 
     it("should handle file type errors", () => {
@@ -92,9 +80,7 @@ describe("error-handler", () => {
 
       handleUploadError(error);
 
-      expect(toast.error).toHaveBeenCalledWith(
-        "Invalid file type. Please upload a JPG or PNG image.",
-      );
+      expect(toast.error).toHaveBeenCalledWith("Invalid file type. Please upload a JPG or PNG image.");
     });
   });
 });

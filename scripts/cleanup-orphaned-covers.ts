@@ -8,9 +8,7 @@ const main = async (): Promise<void> => {
   const isDryRun = !process.argv.includes("--apply");
 
   console.log("=== Cleaning Up Orphaned Covers From Vercel Blob ===");
-  console.log(
-    `Mode: ${isDryRun ? "DRY RUN (use --apply to actually delete)" : "DELETE"}\n`,
-  );
+  console.log(`Mode: ${isDryRun ? "DRY RUN (use --apply to actually delete)" : "DELETE"}\n`);
 
   console.log("Fetching files from Vercel Blob...");
   const blobFiles = [];
@@ -36,9 +34,7 @@ const main = async (): Promise<void> => {
   console.log(`Found ${booksWithCovers.length} books with covers\n`);
 
   const databaseUrls = new Set<string>(
-    booksWithCovers
-      .map((book) => book.coverUrl)
-      .filter((url): url is string => url !== null),
+    booksWithCovers.map((book) => book.coverUrl).filter((url): url is string => url !== null),
   );
 
   const orphanedFiles = blobFiles.filter((blob) => !databaseUrls.has(blob.url));

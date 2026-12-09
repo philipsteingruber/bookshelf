@@ -18,15 +18,11 @@ const backfillCoverUrls = async (): Promise<void> => {
     select: { id: true, title: true, coverUrl: true },
   });
 
-  const externalBooks = books.filter(
-    (book) => book.coverUrl && !isBlobUrl(book.coverUrl),
-  );
+  const externalBooks = books.filter((book) => book.coverUrl && !isBlobUrl(book.coverUrl));
 
   const mode = apply ? "APPLYING" : "DRY RUN";
   console.log(`\n=== Cover URL Backfill — ${mode} ===\n`);
-  console.log(
-    `Found ${externalBooks.length} book(s) with external cover URLs (${books.length} total with a cover).`,
-  );
+  console.log(`Found ${externalBooks.length} book(s) with external cover URLs (${books.length} total with a cover).`);
 
   if (externalBooks.length === 0) {
     console.log("Nothing to backfill.");

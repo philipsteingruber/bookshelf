@@ -12,11 +12,7 @@ export function toOrderBy(
     case "author":
       return { authorSort: direction };
     case "series":
-      return [
-        { series: { nameSort: "asc" } },
-        { seriesIndex: "asc" },
-        { titleSort: "asc" },
-      ];
+      return [{ series: { nameSort: "asc" } }, { seriesIndex: "asc" }, { titleSort: "asc" }];
     case "finishedAt":
       return [{ finishedAt: { sort: direction, nulls: "last" } }, { titleSort: "asc" }];
     case "createdAt":

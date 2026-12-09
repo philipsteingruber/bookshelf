@@ -18,14 +18,7 @@ import type { ScrapeData } from "@/lib/types";
 import { trpc } from "@/trpc/client";
 
 import { Button } from "../ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "../ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
 import { Field } from "../ui/field";
 import { Separator } from "../ui/separator";
 import { Spinner } from "../ui/spinner";
@@ -36,8 +29,7 @@ import { ReadingHistorySection } from "./create-form/form-sections/reading-histo
 
 const CreateBookForm = (): React.ReactElement => {
   const [coverValue, setCoverValue] = useState<CoverValue>({ type: "unchanged" });
-  const [isImportingFromGoodReads, setIsImportingFromGoodReads] =
-    useState<boolean>(false);
+  const [isImportingFromGoodReads, setIsImportingFromGoodReads] = useState<boolean>(false);
   const [isProcessingKepub, setIsProcessingKepub] = useState<boolean>(false);
 
   const { startUpload, isUploading } = useCoverUpload({
@@ -97,32 +89,29 @@ const CreateBookForm = (): React.ReactElement => {
     }
   };
 
-  const { mutate: createBook, isPending: isCreatingBook } =
-    trpc.book.createBook.useMutation({
-      onSuccess: (data) => {
-        const createdBook = data.book;
+  const { mutate: createBook, isPending: isCreatingBook } = trpc.book.createBook.useMutation({
+    onSuccess: (data) => {
+      const createdBook = data.book;
 
-        toast.success("You added a new book!", {
-          description: `${createdBook.title} - ${createdBook.author}`,
-          position: "bottom-right",
-          classNames: {
-            content: "flex flex-col gap-2",
-          },
-          style: {
-            "--border-radius": "calc(var(--radius)+4px)",
-          } as React.CSSProperties,
-        });
+      toast.success("You added a new book!", {
+        description: `${createdBook.title} - ${createdBook.author}`,
+        position: "bottom-right",
+        classNames: {
+          content: "flex flex-col gap-2",
+        },
+        style: {
+          "--border-radius": "calc(var(--radius)+4px)",
+        } as React.CSSProperties,
+      });
 
-        router.push(`/books/${createdBook.id}`);
-      },
-      onError: (error) => {
-        handleTRPCError(error, "Book creation");
-      },
-    });
+      router.push(`/books/${createdBook.id}`);
+    },
+    onError: (error) => {
+      handleTRPCError(error, "Book creation");
+    },
+  });
 
-  const onSubmit = async (
-    data: z.infer<typeof createBookInputSchema>,
-  ): Promise<void> => {
+  const onSubmit = async (data: z.infer<typeof createBookInputSchema>): Promise<void> => {
     let coverUrl = "";
 
     if (coverValue.type === "file") {
@@ -142,10 +131,7 @@ const CreateBookForm = (): React.ReactElement => {
     <Card className="w-full md:w-2/3 xl:w-1/2">
       <CardHeader className="flex flex-col items-center">
         <CardTitle>Add a new Book to your Bookshelf</CardTitle>
-        <CardDescription>
-          Fill in the form below, and click the Upload button to upload a cover
-          image.
-        </CardDescription>
+        <CardDescription>Fill in the form below, and click the Upload button to upload a cover image.</CardDescription>
         <GoodreadsImportPanel
           onImportSuccess={handleGoodReadsImport}
           onPanelClose={() => titleRef.current?.focus()}
@@ -155,11 +141,7 @@ const CreateBookForm = (): React.ReactElement => {
       </CardHeader>
       <CardContent>
         <form id="create-book-form" onSubmit={form.handleSubmit(onSubmit)}>
-          <BasicInfoSection
-            form={form}
-            titleInputRef={titleRef}
-            disabled={isUploading || isCreatingBook}
-          />
+          <BasicInfoSection form={form} titleInputRef={titleRef} disabled={isUploading || isCreatingBook} />
           <Separator className="my-4" />
           <OptionalInfoSection
             form={form}
@@ -168,10 +150,7 @@ const CreateBookForm = (): React.ReactElement => {
             isProcessingKepub={isProcessingKepub}
           />
           <Separator className="my-4" />
-          <ReadingHistorySection
-            form={form}
-            disabled={isUploading || isCreatingBook}
-          />
+          <ReadingHistorySection form={form} disabled={isUploading || isCreatingBook} />
           <CoverSection
             coverValue={coverValue}
             onCoverChange={setCoverValue}
@@ -181,10 +160,7 @@ const CreateBookForm = (): React.ReactElement => {
         </form>
       </CardContent>
       <CardFooter>
-        <Field
-          orientation="horizontal"
-          className="mt-4 flex w-full flex-col justify-center gap-y-2 sm:flex-row"
-        >
+        <Field orientation="horizontal" className="mt-4 flex w-full flex-col justify-center gap-y-2 sm:flex-row">
           <Button
             type="button"
             variant="destructive"

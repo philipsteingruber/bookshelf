@@ -1,10 +1,6 @@
 import Header from "@/components/dashboard/header";
 
-const Layout = ({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.ReactElement => {
+const Layout = ({ children }: { children: React.ReactNode }): React.ReactElement => {
   return (
     <>
       <Header />

@@ -38,10 +38,7 @@ interface Candidate {
 // source writes "First Last" or has multiple authors — the surname is the
 // most stable token to key off of.
 function lastNameToken(author: string): string {
-  const words = normalizeAuthor(author)
-    .replace(/[.,]/g, " ")
-    .split(/\s+/)
-    .filter(Boolean);
+  const words = normalizeAuthor(author).replace(/[.,]/g, " ").split(/\s+/).filter(Boolean);
   return words.at(-1) ?? "";
 }
 
@@ -49,9 +46,7 @@ function lastNameToken(author: string): string {
 // as a match, which counts stopwords like "the" — fine for its original use
 // but far too loose here, where authors with large shared-universe back
 // catalogs (e.g. tie-in fiction) would cross-match on "the"/"and"/"of" alone.
-const TITLE_STOPWORDS = new Set([
-  "the", "a", "an", "of", "and", "or", "in", "on", "at", "to", "for", "with", "from",
-]);
+const TITLE_STOPWORDS = new Set(["the", "a", "an", "of", "and", "or", "in", "on", "at", "to", "for", "with", "from"]);
 
 function significantTitleWords(title: string): Set<string> {
   return new Set(
@@ -173,8 +168,7 @@ function findFuzzyUnmatched(
 
 function formatBook(book: MatchableBook): string {
   const isbn = book.isbn ? `ISBN ${book.isbn}` : "no ISBN";
-  const series =
-    book.seriesName && book.seriesIndex !== null ? ` [${book.seriesName} #${book.seriesIndex}]` : "";
+  const series = book.seriesName && book.seriesIndex !== null ? ` [${book.seriesName} #${book.seriesIndex}]` : "";
   return `[${book.source}] **${book.title}**${series} — ${book.author} (${isbn})`;
 }
 
@@ -210,8 +204,7 @@ async function main(): Promise<void> {
   const cwaDbPath = (values["cwa-db"] as string | undefined) ?? DEFAULT_CWA_DB;
   const absUrl = (values["abs-url"] as string | undefined) ?? DEFAULT_ABS_URL;
   const absToken = (values["abs-token"] as string | undefined) ?? process.env.ABS_TOKEN;
-  const userEmail =
-    (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
+  const userEmail = (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
 
   if (!userEmail) {
     console.error("Error: No user specified. Set CALIBRE_SYNC_USER_EMAIL in .env or pass --user-email");

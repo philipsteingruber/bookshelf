@@ -41,20 +41,14 @@ const formatErrorLog = (error: unknown, context?: string): ErrorData => {
  * @param error - The TRPC error from a mutation or query
  * @param context - Optional context string to include in console error (e.g., "Book creation")
  */
-export const handleTRPCError = (
-  error: TRPCClientErrorLike<AppRouter>,
-  context?: string,
-): void => {
+export const handleTRPCError = (error: TRPCClientErrorLike<AppRouter>, context?: string): void => {
   // Handle different error types with user-friendly messages
   if (error.data?.code === "CONFLICT") {
     // Server sends specific messages for conflicts (ISBN, series, etc.)
     toast.error(error.message);
   } else if (error.message.includes("unique constraint")) {
     toast.error("This item already exists in your library.");
-  } else if (
-    error.message.includes("network") ||
-    error.message.includes("fetch")
-  ) {
+  } else if (error.message.includes("network") || error.message.includes("fetch")) {
     toast.error("Network error. Please check your connection and try again.");
   } else if (error.data?.code === "UNAUTHORIZED") {
     toast.error("Please sign in to continue.");
@@ -79,20 +73,11 @@ export const handleTRPCError = (
  */
 export const handleUploadError = (error: Error, context?: string): void => {
   // Provide specific error messages based on error type
-  if (
-    error.message.includes("file too large") ||
-    error.message.includes("FileSizeMismatch")
-  ) {
+  if (error.message.includes("file too large") || error.message.includes("FileSizeMismatch")) {
     toast.error("Image too large. Please use an image under 4MB.");
-  } else if (
-    error.message.includes("file type") ||
-    error.message.includes("InvalidFileType")
-  ) {
+  } else if (error.message.includes("file type") || error.message.includes("InvalidFileType")) {
     toast.error("Invalid file type. Please upload a JPG or PNG image.");
-  } else if (
-    error.message.includes("network") ||
-    error.message.includes("fetch")
-  ) {
+  } else if (error.message.includes("network") || error.message.includes("fetch")) {
     toast.error("Network error. Please check your connection and try again.");
   } else {
     toast.error("Upload failed. Please try again.");

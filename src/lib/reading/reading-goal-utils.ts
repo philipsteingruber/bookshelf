@@ -23,16 +23,10 @@ export function calculateReadingGoalStats(
 ): ReadingGoalStats {
   const currentYear = referenceDate.getFullYear();
   const currentGoal = readingGoal ?? 0;
-  const booksReadThisYear =
-    booksFinishedByYear.find((b) => b.year === currentYear)?.count ?? 0;
+  const booksReadThisYear = booksFinishedByYear.find((b) => b.year === currentYear)?.count ?? 0;
 
   const expectedAtThisPoint =
-    currentGoal > 0
-      ? Math.round(
-          (currentGoal / getDaysInYear(referenceDate)) *
-            getDayOfYear(referenceDate),
-        )
-      : 0;
+    currentGoal > 0 ? Math.round((currentGoal / getDaysInYear(referenceDate)) * getDayOfYear(referenceDate)) : 0;
 
   const isOnTrack = booksReadThisYear >= expectedAtThisPoint;
   const behind = expectedAtThisPoint - booksReadThisYear;
@@ -40,8 +34,7 @@ export function calculateReadingGoalStats(
     ? "On pace, keep going!"
     : `${behind} ${behind === 1 ? "book" : "books"} behind, time to pick it up!`;
 
-  const progressPercentage =
-    currentGoal > 0 ? Math.round((booksReadThisYear / currentGoal) * 100) : 0;
+  const progressPercentage = currentGoal > 0 ? Math.round((booksReadThisYear / currentGoal) * 100) : 0;
   const booksRemaining = Math.max(0, currentGoal - booksReadThisYear);
 
   return {
@@ -116,9 +109,7 @@ export function checkGoalCelebration({
   booksReadThisYear,
   currentGoal,
   year = new Date().getFullYear(),
-  storage = typeof window !== "undefined"
-    ? localStorage
-    : { getItem: () => null, setItem: () => {} },
+  storage = typeof window !== "undefined" ? localStorage : { getItem: () => null, setItem: () => {} },
   onCelebrate,
 }: CheckGoalCelebrationParams): CheckGoalCelebrationResult {
   // Don't celebrate while data is loading
@@ -162,21 +153,14 @@ export const enrichGoalHistory = (
   const result = reversed.map((entry, index) => {
     const expectedAtThisPoint =
       entry.year === currentYear && entry.goal > 0
-        ? Math.round(
-            (entry.goal / getDaysInYear(referenceDate)) *
-              getDayOfYear(referenceDate),
-          )
+        ? Math.round((entry.goal / getDaysInYear(referenceDate)) * getDayOfYear(referenceDate))
         : null;
 
     return {
       ...entry,
-      progressPercentage:
-        entry.goal === 0
-          ? null
-          : Math.round((entry.actual / entry.goal) * 100),
+      progressPercentage: entry.goal === 0 ? null : Math.round((entry.actual / entry.goal) * 100),
       difference: entry.actual - entry.goal,
-      differenceFromPrevious:
-        index === 0 ? null : entry.actual - reversed[index - 1].actual,
+      differenceFromPrevious: index === 0 ? null : entry.actual - reversed[index - 1].actual,
       expectedAtThisPoint,
     };
   });

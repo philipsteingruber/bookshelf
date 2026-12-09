@@ -17,27 +17,22 @@ import { useDialogState } from "@/hooks/ui";
 import { handleTRPCError } from "@/lib/common";
 import { trpc } from "@/trpc/client";
 
-const StreakThresholdSetting = ({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.ReactElement => {
+const StreakThresholdSetting = ({ children }: { children: React.ReactNode }): React.ReactElement => {
   const [threshold, setThreshold] = useState<string>("");
   const utils = trpc.useUtils();
   const { data: stats } = trpc.user.getUserStats.useQuery();
 
-  const { mutate: updateThreshold, isPending: isUpdatingThreshold } =
-    trpc.user.setStreakThreshold.useMutation({
-      onSuccess: () => {
-        toast.success("Successfully updated streak threshold");
-        utils.user.getUserStats.invalidate();
-        utils.readingProgress.getRecentReadingProgress.invalidate();
-        setIsOpen(false);
-      },
-      onError: (error) => {
-        handleTRPCError(error);
-      },
-    });
+  const { mutate: updateThreshold, isPending: isUpdatingThreshold } = trpc.user.setStreakThreshold.useMutation({
+    onSuccess: () => {
+      toast.success("Successfully updated streak threshold");
+      utils.user.getUserStats.invalidate();
+      utils.readingProgress.getRecentReadingProgress.invalidate();
+      setIsOpen(false);
+    },
+    onError: (error) => {
+      handleTRPCError(error);
+    },
+  });
 
   const currentThreshold = stats?.streakThreshold ?? 0;
 
@@ -65,15 +60,13 @@ const StreakThresholdSetting = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger className="underline decoration-dotted">
-        {children}
-      </DialogTrigger>
+      <DialogTrigger className="underline decoration-dotted">{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Minimum pages needed for streak</DialogTitle>
           <DialogDescription>
-            Only days where you read at least this many pages will count toward
-            your streak. Set to 0 to count any reading.
+            Only days where you read at least this many pages will count toward your streak. Set to 0 to count any
+            reading.
           </DialogDescription>
         </DialogHeader>
         <div className="flex gap-2">
@@ -88,16 +81,11 @@ const StreakThresholdSetting = ({
             onChange={(e) => setThreshold(e.target.value)}
             className="w-32"
           />
-          <Button
-            onClick={handleSave}
-            disabled={isUpdatingThreshold || validatedThresholdValue === null}
-          >
+          <Button onClick={handleSave} disabled={isUpdatingThreshold || validatedThresholdValue === null}>
             {isUpdatingThreshold ? <Spinner /> : "Save"}
           </Button>
         </div>
-        <p className="text-muted-foreground text-xs">
-          Current: {currentThreshold} pages
-        </p>
+        <p className="text-muted-foreground text-xs">Current: {currentThreshold} pages</p>
       </DialogContent>
     </Dialog>
   );

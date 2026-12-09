@@ -1,8 +1,8 @@
 packages:
   - .
 allowBuilds:
-  '@clerk/shared': false
-  '@prisma/engines': true
+  "@clerk/shared": false
+  "@prisma/engines": true
   better-sqlite3: true
   cpu-features: false
   esbuild: true
@@ -11,7 +11,7 @@ allowBuilds:
   ssh2: false
   unrs-resolver: false
 ignoredBuiltDependencies:
-  - '@clerk/shared'
+  - "@clerk/shared"
   - cpu-features
   - sharp
   - ssh2
