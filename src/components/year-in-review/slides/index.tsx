@@ -1,5 +1,6 @@
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
+import AbandonedSlide from "./abandoned-slide";
 import BooksFinishedSlide from "./books-finished-slide";
 import IntroSlide from "./intro-slide";
 
@@ -22,5 +23,10 @@ export const storySlides: StorySlide[] = [
   {
     key: "books-finished",
     render: ({ stats, isInProgress }) => <BooksFinishedSlide stat={stats.booksFinished} isInProgress={isInProgress} />,
+  },
+  {
+    // Always shown, even at zero; keep it last before the Summary Card.
+    key: "abandoned",
+    render: ({ stats, isInProgress }) => <AbandonedSlide stat={stats.abandoned} isInProgress={isInProgress} />,
   },
 ];
