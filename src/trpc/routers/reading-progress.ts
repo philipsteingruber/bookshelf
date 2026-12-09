@@ -100,7 +100,10 @@ export const readingProgressRouter = createTRPCRouter({
 
           if (progress === 100) {
             updateData.status = "READ";
-            updateData.finishedAt = new Date();
+            // Re-finishing a READ book keeps its original finish date (#26).
+            if (!(book.status === "READ" && book.finishedAt)) {
+              updateData.finishedAt = new Date();
+            }
             // Finishing a DNF book means it was resumed: dnfAt only exists while DNF (ADR 0001).
             if (book.status === "DNF") {
               updateData.dnfAt = null;
