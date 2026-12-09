@@ -1,10 +1,12 @@
 import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
 
+import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
+import { buildHighestRatedStat } from "./highest-rated";
 import type { BusiestMonthStat, PagesReadProgress, PagesReadStat } from "./pages-read";
 import { buildPagesReadStats } from "./pages-read";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt"> & RatedBookFields;
 
 export type YearInReviewProgress = PagesReadProgress;
 
@@ -47,6 +49,8 @@ export interface YearInReviewStats {
   pagesRead: PagesReadStat;
   /** Absent when nothing was read in the year. */
   busiestMonth?: BusiestMonthStat;
+  /** Absent when no Finished Book is rated. */
+  highestRated?: HighestRatedStat;
 }
 
 export interface YearInReview {
@@ -96,6 +100,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
           books: input.books,
           progress: input.progress,
         }),
+        highestRated: buildHighestRatedStat(finishedBooks),
       },
     },
   };

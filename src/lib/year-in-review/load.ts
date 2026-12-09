@@ -4,7 +4,16 @@ import type { YearInReviewInput, YearInReviewSettings } from "./year-in-review";
 import { listEligibleYears } from "./year-in-review";
 
 /** The book fields the Year in Review builder reads. Extend it when a new stat needs more. */
-const reviewBookSelect = { id: true, status: true, pageCount: true, finishedAt: true } as const;
+const reviewBookSelect = {
+  id: true,
+  status: true,
+  pageCount: true,
+  finishedAt: true,
+  title: true,
+  author: true,
+  coverUrl: true,
+  rating: true,
+} as const;
 
 /** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
 const eligibilityBookSelect = { status: true, pageCount: true, finishedAt: true } as const;
