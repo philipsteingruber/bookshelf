@@ -22,10 +22,12 @@ export interface BookCSVRow {
   seriesIndex: string;
   publishedYear: string;
   isbn: string;
+  calibreId?: string;
   summary: string;
   startedAt: string;
   finishedAt: string;
   dnfAt?: string;
+  resetAt?: string;
   createdAt: string;
   updatedAt: string;
 }
