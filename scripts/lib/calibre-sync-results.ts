@@ -1,11 +1,8 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
 
 import { buildCompositeKey } from "./normalizer";
-import { deriveStatus, isRereadStart, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
+import { deriveStatus, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
 import type { CalibreBookSync } from "./calibre-sync-reader";
-
-const REREAD_MIN_PRIOR_PROGRESS = 90;
-const REREAD_DROP_THRESHOLD = 50;
 
 export interface BookshelfBook {
   id: number;
@@ -17,8 +14,6 @@ export interface BookshelfBook {
   finishedAt: Date | null;
   dnfAt: Date | null;
   resetAt: Date | null;
-  previousFinishedAt: Date[];
-  rereadAt: Date | null;
   series: { id: string; name: string } | null;
   seriesIndex: number | null;
   isbn: string | null;
@@ -72,13 +67,6 @@ export interface RatingUpdate {
   newRating: number; // bookshelf scale: 1–5
 }
 
-export interface RereadStart {
-  calibreBook: CalibreBookSync;
-  bookshelfBook: BookshelfBook;
-  newProgress: number; // sourceProgress, already confirmed non-null by isRereadStart
-  newStartedAt: Date | null; // the source's own start date — see computeResults below
-}
-
 export interface SyncResults {
   toCreate: CalibreBookSync[];
   bookUpdates: BookUpdate[];
@@ -87,17 +75,9 @@ export interface SyncResults {
   metadataUpdates: MetadataUpdate[];
   ratingUpdates: RatingUpdate[];
   notInCalibre: BookshelfBook[];
-  rereadStarts: RereadStart[];
 }
 
-export function computeResults(
-  calibreBooks: CalibreBookSync[],
-  bookshelfBooks: BookshelfBook[],
-  thresholds: { minPriorProgress: number; dropThreshold: number } = {
-    minPriorProgress: REREAD_MIN_PRIOR_PROGRESS,
-    dropThreshold: REREAD_DROP_THRESHOLD,
-  },
-): SyncResults {
+export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: BookshelfBook[]): SyncResults {
   const bookshelfByCalibreId = new Map<number, BookshelfBook>();
   const bookshelfByIsbn = new Map<string, BookshelfBook>();
   const bookshelfByKey = new Map<string, BookshelfBook>();
@@ -117,7 +97,6 @@ export function computeResults(
     metadataUpdates: [],
     ratingUpdates: [],
     notInCalibre: [],
-    rereadStarts: [],
   };
 
   for (const calibreBook of calibreBooks) {
@@ -144,31 +123,11 @@ export function computeResults(
       calibreBook.isReadNext,
     );
 
-    if (
-      isRereadStart(
-        bookshelfBook,
-        derived,
-        calibreBook.readPercent,
-        calibreBook.progressUpdatedAt,
-        thresholds.minPriorProgress,
-        thresholds.dropThreshold,
-      )
-    ) {
-      results.rereadStarts.push({
-        calibreBook,
-        bookshelfBook,
-        newProgress: calibreBook.readPercent!, // non-null: isRereadStart requires it
-        newStartedAt: calibreBook.datestarted,
-      });
-      continue;
-    }
-
     const newStatus = shouldUpdateStatus(
       bookshelfBook.status,
       derived,
       bookshelfBook.dnfAt,
       bookshelfBook.resetAt,
-      bookshelfBook.rereadAt,
       calibreBook.progressUpdatedAt,
       calibreBook.readPercent,
       bookshelfBook.progress,
@@ -198,7 +157,6 @@ export function computeResults(
         bookshelfBook.progress,
         bookshelfBook.dnfAt,
         bookshelfBook.resetAt,
-        bookshelfBook.rereadAt,
         calibreBook.progressUpdatedAt,
       )
     ) {
@@ -265,17 +223,6 @@ export function computeResults(
   for (const b of bookshelfBooks) {
     if (!matchedIds.has(b.id)) results.notInCalibre.push(b);
   }
-
-  // Two source rows can resolve to the same bookshelf book (a Calibre
-  // duplicate, or a cron rerun after a partial prior failure) — dedupe by
-  // bookshelfBook.id so a rerun/duplicate can't double-append the same
-  // finish date via previousFinishedAt's `set` write in applyRereadStarts.
-  const seenRereadIds = new Set<number>();
-  results.rereadStarts = results.rereadStarts.filter((r) => {
-    if (seenRereadIds.has(r.bookshelfBook.id)) return false;
-    seenRereadIds.add(r.bookshelfBook.id);
-    return true;
-  });
 
   return results;
 }

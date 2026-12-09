@@ -291,7 +291,7 @@ describe("userRouter", () => {
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: mockUser.id,
-          OR: [{ finishedAt: { not: null } }, { previousFinishedAt: { isEmpty: false } }],
+          finishedAt: { not: null },
         },
       });
     });

@@ -30,7 +30,6 @@ export function shouldUpdateStatus(
   derived: ReadStatus,
   dnfAt: Date | null,
   resetAt: Date | null,
-  rereadAt: Date | null,
   sourceUpdatedAt: Date | null,
   sourceProgress: number | null = null,
   currentProgress: number | null = null,
@@ -75,15 +74,6 @@ export function shouldUpdateStatus(
   if (current === "TO_READ" && (derived === "READING" || derived === "READ") && resetAt !== null) {
     return sourceUpdatedAt !== null && sourceUpdatedAt > resetAt;
   }
-  // A book with a set rereadAt just had a reread detected (see
-  // isRereadStart). Promoting it back to READ needs the source's own
-  // signal to be newer than the reread itself — otherwise a source that
-  // was never touched (e.g. ABS still reporting isFinished from before the
-  // restart) would silently re-promote it before its own progress has ever
-  // been logged.
-  if (current === "READING" && derived === "READ" && rereadAt !== null) {
-    return sourceUpdatedAt !== null && sourceUpdatedAt > rereadAt;
-  }
   return statusPriority(derived) > statusPriority(current);
 }
 
@@ -97,31 +87,33 @@ export function normalizeProgressPercent(value: number): number {
 }
 
 // Parameter order deliberately mirrors shouldUpdateStatus. The two functions
-// gate the same stale-source-signal problem against the same three markers,
-// and when only this one knew about rereadAt the divergence was invisible at
-// the call sites — a reset book had its status correctly held at TO_READ
-// while its progress was silently reinflated from a source row that predated
-// the reset (see docs/kb/bookshelf.md, 2026-08-31).
+// gate the same stale-source-signal problem against the same markers; when
+// they diverged, a reset book had its status correctly held at TO_READ while
+// its progress was silently reinflated from a source row that predated the
+// reset (see docs/kb/bookshelf.md, 2026-08-31).
+//
+// A drop (sourceProgress below currentProgress) is never logged. That
+// includes a READ book whose source reports lower progress: rereads aren't
+// supported (docs/adr/0002-remove-rereads.md), so the drop is ignored.
 export function shouldLogProgress(
   sourceProgress: number | null,
   currentProgress: number,
   dnfAt: Date | null = null,
   resetAt: Date | null = null,
-  rereadAt: Date | null = null,
   sourceUpdatedAt: Date | null = null,
 ): boolean {
   if (sourceProgress === null || sourceProgress <= currentProgress) return false;
-  // Each of these three markers records a moment the user deliberately
-  // overrode what the sync sources say: DNF'd a book, reset it to TO_READ
-  // (which WIPES progress to 0, reopening the bare `sourceProgress >
-  // currentProgress` comparison above), or started a reread. None of those
-  // touch Calibre/CWA or ABS, so the source keeps reporting whatever it held
-  // beforehand — and that stale value must not be replayed as new progress.
+  // Each of these markers records a moment the user deliberately overrode
+  // what the sync sources say: DNF'd a book, or reset it to TO_READ (which
+  // WIPES progress to 0, reopening the bare `sourceProgress >
+  // currentProgress` comparison above). Neither touches Calibre/CWA or ABS,
+  // so the source keeps reporting whatever it held beforehand — and that
+  // stale value must not be replayed as new progress.
   //
   // The newest marker wins: the source's own signal has to postdate every
   // override, not just the most recently added one. If any marker is set and
   // the source timestamp is unknown, don't risk it.
-  const overriddenAt = mostRecent(dnfAt, resetAt, rereadAt);
+  const overriddenAt = mostRecent(dnfAt, resetAt);
   if (overriddenAt !== null) {
     return sourceUpdatedAt !== null && sourceUpdatedAt > overriddenAt;
   }
@@ -139,53 +131,4 @@ export function deriveAbsStatus(progressPercent: number, isFinished: boolean): R
   if (isFinished || progressPercent >= 100) return "READ";
   if (progressPercent > 0) return "READING";
   return "TO_READ";
-}
-
-// Detects the start of a genuine reread from sync data alone. Deliberately a
-// standalone predicate, not folded into shouldUpdateStatus — shouldUpdateStatus
-// returns a bare boolean the caller uses to build an ordinary BookUpdate, which
-// would let a detected reread land in BOTH the normal update bucket and a new
-// reread bucket in the same sync run. Calling this FIRST and skipping the
-// normal branches when it fires is what keeps the two paths disjoint.
-export function isRereadStart(
-  bookshelfBook: {
-    status: ReadStatus;
-    progress: number;
-    finishedAt: Date | null;
-    rereadAt: Date | null;
-  },
-  derived: ReadStatus,
-  sourceProgress: number | null,
-  sourceUpdatedAt: Date | null,
-  minPriorProgress: number,
-  dropThreshold: number,
-): boolean {
-  return (
-    bookshelfBook.status === "READ" &&
-    derived === "READING" && // NOT "TO_READ" — that signal on a READ book is far
-    // more likely a stale/wiped source row than a genuine reread.
-    sourceProgress !== null && // a null-coalesced 0 would satisfy every other
-    // condition and register as a reread to 0%, reopening the same
-    // self-contradictory-state problem the TO_READ exclusion above closes.
-    bookshelfBook.progress >= minPriorProgress && // the PREVIOUS read must have
-    // actually finished, not just that the new value is low — otherwise a
-    // book that's READ with low/zero recorded progress (a real live case:
-    // bulk-imported rows with no kobo_reading_state at all) would register
-    // its FIRST real read as a "reread" the moment it's opened.
-    bookshelfBook.progress - sourceProgress >= dropThreshold && // a genuine
-    // DELTA, not a single absolute cutoff — a book Kobo marks read at
-    // 90-99% (front/back matter) is common, and a bare progress<90 check
-    // would fire on a 90%->89% noise-level move.
-    bookshelfBook.finishedAt !== null &&
-    sourceUpdatedAt !== null &&
-    sourceUpdatedAt > bookshelfBook.finishedAt && // rules out a stale source
-    // signal that predates the finish.
-    (bookshelfBook.rereadAt === null || sourceUpdatedAt > bookshelfBook.rereadAt) // once a
-    // reread has been detected (and possibly undone via manage-reread.ts's
-    // --undo-last, which deliberately leaves rereadAt set as a suppression
-    // marker rather than clearing it), the same stale source row must not
-    // re-trigger detection on the next sync — the source's own timestamp
-    // has to be newer than the reread marker itself, not just newer than
-    // the (possibly restored) finishedAt.
-  );
 }

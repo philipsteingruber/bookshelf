@@ -24,7 +24,6 @@ import { useTimezone } from "@/hooks/ui";
 import { aggregateByDay, calculateAveragePace, calculateTrendline, estimateCompletion } from "@/lib/reading";
 import type { ChartDataPoint } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { computeTimesRead } from "@/lib/book";
 import { trpc } from "@/trpc/client";
 
 const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
@@ -33,19 +32,8 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
   const { result: readingHistory } = useReadingHistory(parseInt(bookId));
   const timezone = useTimezone();
 
-  // Pace/estimate figures must only reflect the CURRENT (open) attempt, not
-  // every past reread stacked together — the full unfiltered history spans
-  // a reread boundary and produces a large negative progressSinceLast plus
-  // a near-zero pace (daysElapsed spanning both attempts). The chart and
-  // table below deliberately keep using the full, unfiltered
-  // `readingHistory` — showing a continuous line/log across all attempts is
-  // intentional (see design spec Non-Goals) — only this pace/estimate slice
-  // is scoped to rows logged after the reread.
-  const currentAttemptHistory =
-    book?.rereadAt != null ? readingHistory.filter((entry) => entry.createdAt > book.rereadAt!) : readingHistory;
-
   // Calculate chart data and estimates
-  const aggregatedData = aggregateByDay(currentAttemptHistory, timezone);
+  const aggregatedData = aggregateByDay(readingHistory, timezone);
   const chartData: ChartDataPoint[] = aggregatedData.map((entry) => ({
     date: entry.createdAt,
     displayDate: "", // Not needed for calculation
@@ -65,7 +53,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
 
   const { isSignedIn, isLoaded } = useAuth();
 
-  const averagePace = calculateAveragePace(currentAttemptHistory);
+  const averagePace = calculateAveragePace(readingHistory);
 
   // undefined = user hasn't interacted yet; falls back to book.rating when displaying.
   // This avoids a stale-init bug: useState(book?.rating) would be null during the
@@ -131,12 +119,6 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                 </span>
               ) : (
                 <span className="text-sm font-semibold">Unknown publishing year</span>
-              )}
-              {computeTimesRead(book) > 1 && (
-                <>
-                  <span className="text-secondary align-middle">•</span>
-                  <span className="text-sm">Read {computeTimesRead(book)} times</span>
-                </>
               )}
               {(book.status === "READ" || book.status === "DNF") && (
                 <>

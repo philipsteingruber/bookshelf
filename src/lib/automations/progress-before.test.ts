@@ -11,11 +11,7 @@ describe("getProgressBefore", () => {
   it("returns null when the book has no progress rows", async () => {
     const db = createMockDb();
 
-    const result = await getProgressBefore(
-      db,
-      { id: 1, resetAt: null, rereadAt: null, latestProgressAt: undefined },
-      cutoff,
-    );
+    const result = await getProgressBefore(db, { id: 1, resetAt: null, latestProgressAt: undefined }, cutoff);
 
     expect(result).toBeNull();
   });
@@ -25,7 +21,7 @@ describe("getProgressBefore", () => {
 
     const result = await getProgressBefore(
       db,
-      { id: 1, resetAt: null, rereadAt: null, latestProgressAt: new Date("2026-10-01T20:00:00Z") },
+      { id: 1, resetAt: null, latestProgressAt: new Date("2026-10-01T20:00:00Z") },
       cutoff,
     );
 
@@ -36,11 +32,7 @@ describe("getProgressBefore", () => {
     const db = createMockDb();
     vi.mocked(db.readingProgress.findFirst).mockResolvedValue({ progress: 40 } as never);
 
-    const result = await getProgressBefore(
-      db,
-      { id: 1, resetAt: null, rereadAt: null, latestProgressAt: recent },
-      cutoff,
-    );
+    const result = await getProgressBefore(db, { id: 1, resetAt: null, latestProgressAt: recent }, cutoff);
 
     expect(result).toBe(40);
   });
@@ -49,25 +41,20 @@ describe("getProgressBefore", () => {
     const db = createMockDb();
     vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
 
-    const result = await getProgressBefore(
-      db,
-      { id: 1, resetAt: null, rereadAt: null, latestProgressAt: recent },
-      cutoff,
-    );
+    const result = await getProgressBefore(db, { id: 1, resetAt: null, latestProgressAt: recent }, cutoff);
 
     expect(result).toBe(0);
   });
 
-  it("ignores rows from before the later of the reset and reread dates", async () => {
+  it("ignores rows from before the reset date", async () => {
     const db = createMockDb();
     vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
     const resetAt = new Date("2026-09-01T00:00:00Z");
-    const rereadAt = new Date("2026-10-03T09:00:00Z");
 
-    await getProgressBefore(db, { id: 1, resetAt, rereadAt, latestProgressAt: recent }, cutoff);
+    await getProgressBefore(db, { id: 1, resetAt, latestProgressAt: recent }, cutoff);
 
     expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { bookId: 1, createdAt: { lt: cutoff, gte: rereadAt } } }),
+      expect.objectContaining({ where: { bookId: 1, createdAt: { lt: cutoff, gte: resetAt } } }),
     );
   });
 });

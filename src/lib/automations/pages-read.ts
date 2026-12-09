@@ -42,7 +42,7 @@ const addDays = (date: string, days: number): string => {
  *
  * Each book's delta is measured from its previous row, including rows from
  * before `from`, so a book already in progress on 1 Jan only counts what was
- * read after that. A drop (reset, reread, or a sync correction) contributes
+ * read after that. A drop (a reset or a sync correction) contributes
  * nothing and becomes the new baseline. Books without a pageCount are
  * skipped rather than guessed at.
  *

@@ -196,8 +196,6 @@ export const createFakeReadingProgressWithBook = (
       id: fakeBook.id,
       title: fakeBook.title,
       finishedAt: fakeBook.finishedAt,
-      previousFinishedAt: fakeBook.previousFinishedAt,
-      rereadAt: fakeBook.rereadAt,
     },
     ...overrides,
   };

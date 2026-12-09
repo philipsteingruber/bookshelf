@@ -24,8 +24,6 @@ export const recalculateAllUserStats = async (db: TransactionClient | PrismaClie
           id: true,
           title: true,
           finishedAt: true,
-          previousFinishedAt: true,
-          rereadAt: true,
         },
       },
     },
