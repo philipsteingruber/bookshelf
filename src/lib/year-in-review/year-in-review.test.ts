@@ -1,5 +1,8 @@
 import { assert, describe, expect, it } from "vitest";
 
+import { createFakeReadingProgressWithBook } from "@/lib/test-utils";
+import type { ReadingProgressWithBook } from "@/lib/types/reading";
+
 import type { YearInReviewBook, YearInReviewInput } from "./year-in-review";
 import { buildYearInReview, listEligibleYears, parseReviewYear } from "./year-in-review";
 
@@ -16,11 +19,22 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
 const makeFinishedBooks = (count: number, overrides: Partial<YearInReviewBook> = {}): YearInReviewBook[] =>
   Array.from({ length: count }, (_, index) => makeBook({ id: index + 1, ...overrides }));
 
+/** A progress entry on a 100-page book, so `progress` (a percentage) equals the pages read so far. */
+const makeProgress = (createdAt: string, progress: number, bookId = 1): ReadingProgressWithBook =>
+  createFakeReadingProgressWithBook({
+    bookId,
+    progress,
+    createdAt: new Date(createdAt),
+    book: { id: bookId, pageCount: 100, title: "Streak Book" },
+  });
+
 const makeInput = (overrides: Partial<YearInReviewInput> = {}): YearInReviewInput => ({
   year: 2025,
   now: new Date("2026-03-01T12:00:00Z"),
   books: [],
   goal: null,
+  progress: [],
+  minimumPagesForStreak: 0,
   settings: { timezone: "UTC", readingThreshold: READING_THRESHOLD },
   ...overrides,
 });
@@ -151,6 +165,74 @@ describe("buildYearInReview", () => {
 
       expect(result).toMatchObject({ review: { isInProgress: true } });
     });
+  });
+});
+
+describe("buildYearInReview longest streak", () => {
+  it("reports the longest run of consecutive reading days in the year", () => {
+    const progress = [
+      makeProgress("2025-03-01T12:00:00Z", 10),
+      makeProgress("2025-03-02T12:00:00Z", 20),
+      makeProgress("2025-05-10T12:00:00Z", 30),
+      makeProgress("2025-05-11T12:00:00Z", 40),
+      makeProgress("2025-05-12T12:00:00Z", 50),
+    ];
+
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5), progress }));
+
+    expect(result).toMatchObject({ review: { stats: { longestStreak: { days: 3 } } } });
+  });
+
+  it("clips a streak that runs across New Year to the days inside the year", () => {
+    const progress = [
+      makeProgress("2025-12-30T12:00:00Z", 10),
+      makeProgress("2025-12-31T12:00:00Z", 20),
+      makeProgress("2026-01-01T12:00:00Z", 30),
+      makeProgress("2026-01-02T12:00:00Z", 40),
+      makeProgress("2026-01-03T12:00:00Z", 50),
+    ];
+
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5), progress }));
+
+    expect(result).toMatchObject({
+      review: { stats: { longestStreak: { days: 2, start: "2025-12-30", end: "2025-12-31" } } },
+    });
+  });
+
+  it("breaks a streak on a day with fewer pages read than the minimum for a streak", () => {
+    const progress = [
+      makeProgress("2025-03-01T12:00:00Z", 20),
+      makeProgress("2025-03-02T12:00:00Z", 25),
+      makeProgress("2025-03-03T12:00:00Z", 45),
+    ];
+
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5), progress, minimumPagesForStreak: 10 }));
+
+    expect(result).toMatchObject({ review: { stats: { longestStreak: { days: 1 } } } });
+  });
+
+  it("buckets reading days in the reader's timezone", () => {
+    // 03:00 UTC is still the previous evening in New York, so these are two consecutive local days
+    const progress = [makeProgress("2025-03-01T15:00:00Z", 10), makeProgress("2025-03-03T03:00:00Z", 20)];
+
+    const result = buildYearInReview(
+      makeInput({
+        books: makeFinishedBooks(5),
+        progress,
+        settings: { timezone: "America/New_York", readingThreshold: READING_THRESHOLD },
+      }),
+    );
+
+    expect(result).toMatchObject({ review: { stats: { longestStreak: { days: 2 } } } });
+  });
+
+  it("leaves the longest streak out when the year has no qualifying reading day", () => {
+    const progress = [makeProgress("2024-03-01T12:00:00Z", 10)];
+
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5), progress }));
+
+    assert(result.eligible, "expected an eligible year");
+    expect(result.review.stats).not.toHaveProperty("longestStreak");
   });
 });
 

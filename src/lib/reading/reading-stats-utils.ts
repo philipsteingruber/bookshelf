@@ -418,6 +418,36 @@ const daysBetweenKeys = (key1: string, key2: string): number => {
   return differenceInDays(date2, date1);
 };
 
+export interface StreakRun {
+  days: number;
+  /** First day of the run (YYYY-MM-DD). */
+  start: string;
+  /** Last day of the run (YYYY-MM-DD). */
+  end: string;
+}
+
+/**
+ * Finds the longest run of consecutive days in chronologically sorted date keys (YYYY-MM-DD).
+ * The earliest run wins a tie. Returns null when there are no date keys.
+ */
+export const findLongestStreakRun = (sortedDateKeys: string[]): StreakRun | null => {
+  if (sortedDateKeys.length === 0) return null;
+
+  let longest: StreakRun = { days: 1, start: sortedDateKeys[0], end: sortedDateKeys[0] };
+  let current: StreakRun = { ...longest };
+
+  for (let i = 1; i < sortedDateKeys.length; i++) {
+    const dateKey = sortedDateKeys[i];
+    current =
+      daysBetweenKeys(sortedDateKeys[i - 1], dateKey) === 1
+        ? { ...current, days: current.days + 1, end: dateKey }
+        : { days: 1, start: dateKey, end: dateKey };
+    if (current.days > longest.days) longest = current;
+  }
+
+  return longest;
+};
+
 export const calculateStreakDetails = (
   progress: ReadingProgressWithBook[],
   minimumPagesForStreak: number = 0,
@@ -452,23 +482,9 @@ export const calculateStreakDetails = (
   const isActiveToday = activeDateKeys.includes(todayKey);
 
   let currentStreak = 0;
-  let longestStreak = 0;
-  let tempStreak = 1;
   let streakStart: Date | null = null;
 
-  // Calculate longest streak
-  for (let i = 1; i < activeDateKeys.length; i++) {
-    const daysDiff = daysBetweenKeys(activeDateKeys[i - 1], activeDateKeys[i]);
-
-    if (daysDiff === 1) {
-      tempStreak++;
-    } else {
-      longestStreak = Math.max(longestStreak, tempStreak);
-      tempStreak = 1;
-    }
-  }
-
-  longestStreak = Math.max(longestStreak, tempStreak);
+  const longestStreak = findLongestStreakRun(activeDateKeys)?.days ?? 0;
 
   // Calculate current streak
   const lastActiveDateKey = activeDateKeys[activeDateKeys.length - 1];

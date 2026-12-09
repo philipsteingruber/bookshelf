@@ -40,7 +40,8 @@ export function createMockDb(): PrismaClient {
     readingProgress: {
       findFirst: vi.fn(),
       findUnique: vi.fn(),
-      findMany: vi.fn(),
+      // Resolves to no progress by default, as Prisma would, so routers that read progress alongside other data work unmocked
+      findMany: vi.fn().mockResolvedValue([]),
       create: vi.fn(),
       delete: vi.fn(),
     },

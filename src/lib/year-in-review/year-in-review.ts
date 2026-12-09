@@ -1,5 +1,12 @@
 import type { Book } from "@/generated/prisma/client";
-import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-utils";
+import type { StreakRun } from "@/lib/reading/reading-stats-utils";
+import {
+  findLongestStreakRun,
+  getQualifyingDays,
+  getYearInTimezone,
+  isFinishedBook,
+} from "@/lib/reading/reading-stats-utils";
+import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
 
@@ -13,6 +20,10 @@ export interface YearInReviewInput {
   now: Date;
   books: YearInReviewBook[];
   goal: number | null;
+  /** All of the reader's progress, not just the year's: a day's pages are measured against the previous entry. */
+  progress: ReadingProgressWithBook[];
+  /** The reader's minimum-pages-for-streak setting: a day with fewer pages read doesn't extend a streak. */
+  minimumPagesForStreak: number;
   settings: YearInReviewSettings;
 }
 
@@ -27,8 +38,13 @@ export interface BooksFinishedStat {
   goal?: GoalResult;
 }
 
+/** The year's longest run of consecutive qualifying reading days; `start`/`end` are date keys (YYYY-MM-DD). */
+export type LongestStreakStat = StreakRun;
+
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
+  /** Absent when the year has no qualifying reading day. */
+  longestStreak?: LongestStreakStat;
 }
 
 export interface YearInReview {
@@ -59,6 +75,21 @@ const buildBooksFinishedStat = (finishedBooks: FinishedBook[], goal: number | nu
   return goal == null ? { count } : { count, goal: { target: goal, met: count >= goal } };
 };
 
+const buildLongestStreakStat = (input: YearInReviewInput): LongestStreakStat | null => {
+  // Qualifying days are computed from all progress so each day's pages are measured against the previous
+  // entry, even one from the year before; only then are they clipped to the year.
+  const qualifyingDays = getQualifyingDays(input.progress, input.minimumPagesForStreak, input.settings.timezone);
+  const yearPrefix = `${input.year}-`;
+  const daysInYear = qualifyingDays.filter((dateKey) => dateKey.startsWith(yearPrefix));
+  return findLongestStreakRun(daysInYear);
+};
+
+/** Spreads into `stats`, leaving the key out entirely when the stat is absent. */
+const withLongestStreakStat = (input: YearInReviewInput): Pick<YearInReviewStats, "longestStreak"> => {
+  const longestStreak = buildLongestStreakStat(input);
+  return longestStreak ? { longestStreak } : {};
+};
+
 /**
  * Builds the Year in Review for one year from plain data (no I/O).
  * Each stat has its own builder; a stat that lacks data is left out of `stats`, and the Story skips its slide.
@@ -74,6 +105,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
+        ...withLongestStreakStat(input),
       },
     },
   };
