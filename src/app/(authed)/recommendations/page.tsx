@@ -271,7 +271,12 @@ const Page = (): React.ReactElement => {
           if (!open) setPendingConfirm(null);
         }}
       >
-        <AlertDialogContent onCloseAutoFocus={(e) => { e.preventDefault(); textareaRef.current?.focus(); }}>
+        <AlertDialogContent
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            textareaRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>Clear conversation?</AlertDialogTitle>
             <AlertDialogDescription>{pendingConfirm && CONFIRM_DESCRIPTIONS[pendingConfirm]}</AlertDialogDescription>

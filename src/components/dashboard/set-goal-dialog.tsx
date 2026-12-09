@@ -65,9 +65,7 @@ const SetGoalDialog = ({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Set Reading Goal</DialogTitle>
-          <DialogDescription>
-            How many books do you want to read this year?
-          </DialogDescription>
+          <DialogDescription>How many books do you want to read this year?</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={form.handleSubmit(onSubmit)}>
@@ -95,12 +93,7 @@ const SetGoalDialog = ({
             )}
           />
           <DialogFooter className="mt-4 gap-2">
-            <Button
-              type="button"
-              variant={"outline"}
-              onClick={() => onOpenChange(false)}
-              disabled={isSaving}
-            >
+            <Button type="button" variant={"outline"} onClick={() => onOpenChange(false)} disabled={isSaving}>
               Cancel
             </Button>
             <Button type="submit" disabled={isSaving}>

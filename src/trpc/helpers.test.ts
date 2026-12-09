@@ -44,9 +44,7 @@ describe("requireOwnedBook", () => {
 
     vi.mocked(ctx.db.book.findUnique).mockResolvedValue(null);
 
-    await expect(requireOwnedBook(ctx, 999)).rejects.toThrow(
-      new TRPCError({ code: "NOT_FOUND" }),
-    );
+    await expect(requireOwnedBook(ctx, 999)).rejects.toThrow(new TRPCError({ code: "NOT_FOUND" }));
   });
 
   it("throws FORBIDDEN when the book belongs to a different user", async () => {
@@ -55,9 +53,7 @@ describe("requireOwnedBook", () => {
 
     vi.mocked(ctx.db.book.findUnique).mockResolvedValue(book);
 
-    await expect(requireOwnedBook(ctx, book.id)).rejects.toThrow(
-      new TRPCError({ code: "FORBIDDEN" }),
-    );
+    await expect(requireOwnedBook(ctx, book.id)).rejects.toThrow(new TRPCError({ code: "FORBIDDEN" }));
   });
 
   it("logs a warning with bookId, bookOwnerId, and attemptedBy before throwing FORBIDDEN", async () => {
@@ -109,9 +105,7 @@ describe("requireOwnedReadingProgress", () => {
 
     vi.mocked(ctx.db.readingProgress.findUnique).mockResolvedValue(progress);
 
-    await expect(requireOwnedReadingProgress(ctx, progress.id)).rejects.toThrow(
-      new TRPCError({ code: "FORBIDDEN" }),
-    );
+    await expect(requireOwnedReadingProgress(ctx, progress.id)).rejects.toThrow(new TRPCError({ code: "FORBIDDEN" }));
   });
 
   it("logs a warning with bookId, bookOwnerId, and attemptedBy before throwing FORBIDDEN", async () => {

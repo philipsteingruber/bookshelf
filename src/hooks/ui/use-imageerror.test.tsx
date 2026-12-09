@@ -6,9 +6,7 @@ import { useImageError } from "./use-imageerror";
 describe("useImageError", () => {
   describe("Initial state", () => {
     it("should return imageError as false initially", () => {
-      const { result } = renderHook(() =>
-        useImageError("https://example.com/image.jpg"),
-      );
+      const { result } = renderHook(() => useImageError("https://example.com/image.jpg"));
 
       expect(result.current.imageError).toBe(false);
     });
@@ -22,9 +20,7 @@ describe("useImageError", () => {
 
   describe("Error handling", () => {
     it("should set imageError to true when handleImageError is called", () => {
-      const { result } = renderHook(() =>
-        useImageError("https://example.com/image.jpg"),
-      );
+      const { result } = renderHook(() => useImageError("https://example.com/image.jpg"));
 
       act(() => {
         result.current.handleImageError();
@@ -34,9 +30,7 @@ describe("useImageError", () => {
     });
 
     it("should keep imageError true when handleImageError called and URL unchanged", () => {
-      const { result } = renderHook(() =>
-        useImageError("https://example.com/image.jpg"),
-      );
+      const { result } = renderHook(() => useImageError("https://example.com/image.jpg"));
 
       act(() => {
         result.current.handleImageError();
@@ -55,10 +49,9 @@ describe("useImageError", () => {
 
   describe("URL change behavior", () => {
     it("should auto-reset imageError to false when imageUrl changes", () => {
-      const { result, rerender } = renderHook(
-        ({ url }) => useImageError(url),
-        { initialProps: { url: "https://example.com/image1.jpg" } },
-      );
+      const { result, rerender } = renderHook(({ url }) => useImageError(url), {
+        initialProps: { url: "https://example.com/image1.jpg" },
+      });
 
       // Trigger error for the first URL
       act(() => {
@@ -74,10 +67,9 @@ describe("useImageError", () => {
     });
 
     it("should not show error when failed URL doesn't match current URL", () => {
-      const { result, rerender } = renderHook(
-        ({ url }) => useImageError(url),
-        { initialProps: { url: "https://example.com/image1.jpg" } },
-      );
+      const { result, rerender } = renderHook(({ url }) => useImageError(url), {
+        initialProps: { url: "https://example.com/image1.jpg" },
+      });
 
       // Trigger error for the first URL
       act(() => {

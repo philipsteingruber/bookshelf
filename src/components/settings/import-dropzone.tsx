@@ -22,10 +22,7 @@ const ImportDropzone = ({
   disabled: boolean;
 }): React.ReactElement => {
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
-    accept:
-      selectedFormat === "json"
-        ? { "application/json": [".json"] }
-        : { "text/csv": [".csv"] },
+    accept: selectedFormat === "json" ? { "application/json": [".json"] } : { "text/csv": [".csv"] },
     maxFiles: selectedFormat === "json" ? 1 : 3,
     maxSize: 10 * 1024 * 1024,
     multiple: selectedFormat === "csv",
@@ -77,11 +74,7 @@ const ImportDropzone = ({
         <div className="text-muted-foreground flex flex-col items-center gap-y-2">
           <UploadIcon className="size-10" />
           <div className="text-center">
-            <p className="font-medium">
-              {isDragActive
-                ? "Drop file here"
-                : `Drag & Drop a .${selectedFormat}-File`}
-            </p>
+            <p className="font-medium">{isDragActive ? "Drop file here" : `Drag & Drop a .${selectedFormat}-File`}</p>
             <p className="text-sm"> or Click to Browse</p>
             <p className="text-xs">Max 10MB</p>
           </div>
@@ -95,10 +88,7 @@ const ImportDropzone = ({
         ))}
       </div>
       <div className="flex w-full justify-center">
-        <Button
-          onClick={onResetFiles}
-          disabled={selectedFiles.length === 0 || disabled}
-        >
+        <Button onClick={onResetFiles} disabled={selectedFiles.length === 0 || disabled}>
           Clear Selected Files
         </Button>
       </div>

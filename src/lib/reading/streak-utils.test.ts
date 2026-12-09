@@ -3,12 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createFakeUserStats } from "@/lib/test-utils";
 
-import {
-  calculateStreakUpdate,
-  isToday,
-  isYesterday,
-  validateCurrentStreak,
-} from "./streak-utils";
+import { calculateStreakUpdate, isToday, isYesterday, validateCurrentStreak } from "./streak-utils";
 
 const mockDate = new Date("2026-01-15T12:00:00Z");
 

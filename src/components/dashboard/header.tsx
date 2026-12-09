@@ -51,11 +51,7 @@ const Header = (): React.ReactElement => {
   );
 };
 
-const StreakIndicator = ({
-  className,
-}: {
-  className?: string;
-}): React.ReactElement => {
+const StreakIndicator = ({ className }: { className?: string }): React.ReactElement => {
   const { isStreakActive, currentStreak, isPending } = useReadingStats();
 
   const hasStreak = currentStreak > 0;
@@ -86,13 +82,9 @@ const StreakIndicator = ({
     >
       {isPending ? null : (
         <>
-          <FlameIcon
-            className={cn(hasStreak ? "text-red-400" : "text-white")}
-          />
+          <FlameIcon className={cn(hasStreak ? "text-red-400" : "text-white")} />
           <span className="text-primary hidden lg:flex">{getMessage()}</span>
-          <span className="text-primary flex lg:hidden">
-            {getShortMessage()}
-          </span>
+          <span className="text-primary flex lg:hidden">{getShortMessage()}</span>
         </>
       )}
     </div>

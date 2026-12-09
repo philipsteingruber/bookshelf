@@ -18,26 +18,17 @@ const LandingHeader = (): React.ReactElement => {
         <Link href={"/"}>
           <p className="text-primary group flex items-center gap-x-2 font-serif text-2xl lg:gap-x-4 lg:text-4xl">
             <BookIcon className="size-8 transition-transform group-hover:scale-110 group-hover:-rotate-12" />
-            <span className="no-underline group-hover:underline group-hover:decoration-2">
-              BookShelf
-            </span>
+            <span className="no-underline group-hover:underline group-hover:decoration-2">BookShelf</span>
           </p>
         </Link>
         <div className="flex items-center gap-x-2 md:gap-x-4">
           <SignUpButton>
-            <Button
-              variant={"outline"}
-              size={breakpoint === "sm" ? "default" : "lg"}
-              className="text-md"
-            >
+            <Button variant={"outline"} size={breakpoint === "sm" ? "default" : "lg"} className="text-md">
               Sign Up
             </Button>
           </SignUpButton>
           <SignInButton>
-            <Button
-              size={breakpoint === "sm" ? "default" : "lg"}
-              className="text-md"
-            >
+            <Button size={breakpoint === "sm" ? "default" : "lg"} className="text-md">
               Sign In
             </Button>
           </SignInButton>

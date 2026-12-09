@@ -51,9 +51,7 @@ export const columns: ColumnDef<EnrichedGoalHistoryEntry>[] = [
         <span
           className={cn(
             progress >= 100 && "text-green-600 dark:text-green-400",
-            progress >= 50 &&
-              progress < 100 &&
-              "text-yellow-600 dark:text-yellow-400",
+            progress >= 50 && progress < 100 && "text-yellow-600 dark:text-yellow-400",
             progress < 50 && "text-red-600 dark:text-red-400",
           )}
         >

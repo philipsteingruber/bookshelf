@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  buildGoalHistory,
-  calculateReadingGoalStats,
-  checkGoalCelebration,
-  enrichGoalHistory,
-} from "@/lib/reading";
+import { buildGoalHistory, calculateReadingGoalStats, checkGoalCelebration, enrichGoalHistory } from "@/lib/reading";
 import type { CheckGoalCelebrationParams } from "@/lib/reading/reading-goal-utils";
 import { createMockStorage } from "@/lib/test-utils";
 import type {
@@ -43,16 +38,10 @@ describe("readingGoalUtils", () => {
       });
 
       it("should return 0 when no books finished in current year", () => {
-        const noEntryForCurrentYear = calculateReadingGoalStats(
-          [{ year: currentYear - 1, count: 3 }],
-          0,
-        );
+        const noEntryForCurrentYear = calculateReadingGoalStats([{ year: currentYear - 1, count: 3 }], 0);
         expect(noEntryForCurrentYear.booksReadThisYear).toEqual(0);
 
-        const zeroEntryForCurrentYear = calculateReadingGoalStats(
-          [{ year: currentYear, count: 0 }],
-          0,
-        );
+        const zeroEntryForCurrentYear = calculateReadingGoalStats([{ year: currentYear, count: 0 }], 0);
         expect(zeroEntryForCurrentYear.booksReadThisYear).toEqual(0);
       });
 
@@ -66,10 +55,7 @@ describe("readingGoalUtils", () => {
         const goal = 3;
         const readThisYear = 2;
 
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: readThisYear }],
-          goal,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: readThisYear }], goal);
 
         expect(result.progressPercentage).toEqual(67);
       });
@@ -90,10 +76,7 @@ describe("readingGoalUtils", () => {
         const goal = 1;
         const readThisYear = 2;
 
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: readThisYear }],
-          goal,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: readThisYear }], goal);
         expect(result.progressPercentage).toEqual(200);
       });
     });
@@ -102,19 +85,13 @@ describe("readingGoalUtils", () => {
         const goal = 2;
         const readThisYear = 1;
 
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: readThisYear }],
-          goal,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: readThisYear }], goal);
 
         expect(result.booksRemaining).toEqual(1);
       });
 
       it("should never return negative booksRemaining", () => {
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: 10 }],
-          5,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 10 }], 5);
         expect(result.booksRemaining).toEqual(0);
       });
     });
@@ -123,10 +100,7 @@ describe("readingGoalUtils", () => {
         const goal = 2;
         const readThisYear = 1;
 
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: readThisYear }],
-          goal,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: readThisYear }], goal);
         expect(result.isOnTrack).toEqual(true);
       });
 
@@ -134,88 +108,56 @@ describe("readingGoalUtils", () => {
         const goal = 400;
         const readThisYear = 1;
 
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: readThisYear }],
-          goal,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: readThisYear }], goal);
 
         expect(result.isOnTrack).toEqual(false);
       });
     });
     describe("expectedAtThisPoint", () => {
       it("should calculate expectedAtThisPoint based on day-of-year", () => {
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: 0 }],
-          365,
-          new Date("2026-01-01"),
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 0 }], 365, new Date("2026-01-01"));
 
         expect(result.expectedAtThisPoint).toEqual(1);
       });
 
       it("should return expectedAtThisPoint of 0 when goal is 0", () => {
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: 0 }],
-          0,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 0 }], 0);
         expect(result.expectedAtThisPoint).toEqual(0);
       });
     });
     describe("paceMessage", () => {
       it("should return encouraging paceMessage when on track", () => {
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: 1 }],
-          1,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 1 }], 1);
         expect(result.paceMessage).toEqual("On pace, keep going!");
       });
 
       it("should return 'behind' paceMessage with correct count when behind", () => {
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: 1 }],
-          365,
-        );
-        expect(result.paceMessage).toEqual(
-          "14 books behind, time to pick it up!",
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 1 }], 365);
+        expect(result.paceMessage).toEqual("14 books behind, time to pick it up!");
       });
 
       it("should use correct pluralization in paceMessage ('1 book' vs '2 books')", () => {
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: 14 }],
-          365,
-        );
-        expect(result.paceMessage).toEqual(
-          "1 book behind, time to pick it up!",
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 14 }], 365);
+        expect(result.paceMessage).toEqual("1 book behind, time to pick it up!");
       });
     });
     describe("currentGoal", () => {
       it("should return the goal value when provided", () => {
         const goal = 1;
-        const result = calculateReadingGoalStats(
-          [{ year: currentYear, count: 0 }],
-          goal,
-        );
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 0 }], goal);
         expect(result.currentGoal).toEqual(goal);
       });
 
       it("should return 0 when goal is null", () => {
-        const result = calculateReadingGoalStats([
-          { year: currentYear, count: 0 },
-        ]);
+        const result = calculateReadingGoalStats([{ year: currentYear, count: 0 }]);
         expect(result.currentGoal).toEqual(0);
       });
     });
   });
   describe("buildGoalHistory", () => {
     it("should combine goal history with actual book counts per year", () => {
-      const readingGoalHistory: ReadingGoalHistoryEntry[] = [
-        { goal: 1, year: currentYear },
-      ];
-      const booksFinishedByYear: BooksFinishedByYear[] = [
-        { count: 1, year: currentYear },
-      ];
+      const readingGoalHistory: ReadingGoalHistoryEntry[] = [{ goal: 1, year: currentYear }];
+      const booksFinishedByYear: BooksFinishedByYear[] = [{ count: 1, year: currentYear }];
       const result = buildGoalHistory({
         readingGoalHistory,
         booksFinishedByYear,
@@ -231,12 +173,8 @@ describe("readingGoalUtils", () => {
     });
 
     it("should return 0 for actual count when no books finished that year", () => {
-      const readingGoalHistory: ReadingGoalHistoryEntry[] = [
-        { goal: 1, year: currentYear },
-      ];
-      const booksFinishedByYear: BooksFinishedByYear[] = [
-        { count: 0, year: currentYear },
-      ];
+      const readingGoalHistory: ReadingGoalHistoryEntry[] = [{ goal: 1, year: currentYear }];
+      const booksFinishedByYear: BooksFinishedByYear[] = [{ count: 0, year: currentYear }];
       const result = buildGoalHistory({
         readingGoalHistory,
         booksFinishedByYear,
@@ -271,9 +209,7 @@ describe("readingGoalUtils", () => {
         { goal: 1, year: currentYear - 1 },
         { goal: 1, year: currentYear },
       ];
-      const booksFinishedByYear: BooksFinishedByYear[] = [
-        { count: 0, year: currentYear },
-      ];
+      const booksFinishedByYear: BooksFinishedByYear[] = [{ count: 0, year: currentYear }];
       const result = buildGoalHistory({
         readingGoalHistory,
         booksFinishedByYear,
@@ -286,32 +222,24 @@ describe("readingGoalUtils", () => {
 
     it("should return 0 for actual count when year is missing from booksFinishedByYear", () => {
       const booksFinishedByYear = [{ count: 1, year: currentYear - 1 }];
-      const readingGoalHistory: ReadingGoalHistoryEntry[] = [
-        { year: currentYear, goal: 0 },
-      ];
+      const readingGoalHistory: ReadingGoalHistoryEntry[] = [{ year: currentYear, goal: 0 }];
       const result = buildGoalHistory({
         readingGoalHistory,
         booksFinishedByYear,
         pagesFinishedByYear: [],
       });
-      expect(
-        result.find((entry) => entry.year === currentYear)?.actual,
-      ).toEqual(0);
+      expect(result.find((entry) => entry.year === currentYear)?.actual).toEqual(0);
     });
 
     it("should handle empty booksFinishedByYear array with non-empty readingGoalHistory", () => {
       const booksFinishedByYear: BooksFinishedByYear[] = [];
-      const readingGoalHistory: ReadingGoalHistoryEntry[] = [
-        { year: currentYear, goal: 0 },
-      ];
+      const readingGoalHistory: ReadingGoalHistoryEntry[] = [{ year: currentYear, goal: 0 }];
       const result = buildGoalHistory({
         readingGoalHistory,
         booksFinishedByYear,
         pagesFinishedByYear: [],
       });
-      expect(
-        result.find((entry) => entry.year === currentYear)?.actual,
-      ).toEqual(0);
+      expect(result.find((entry) => entry.year === currentYear)?.actual).toEqual(0);
     });
 
     it("should handle multiple years where some have book counts and others don't", () => {
@@ -472,10 +400,7 @@ describe("readingGoalUtils", () => {
         onCelebrate,
       } satisfies CheckGoalCelebrationParams);
 
-      expect(mockStorage.setItem).toHaveBeenCalledWith(
-        `goal-celebration-${currentYear}`,
-        "10",
-      );
+      expect(mockStorage.setItem).toHaveBeenCalledWith(`goal-celebration-${currentYear}`, "10");
     });
   });
   describe("enrichGoalHistory", () => {
@@ -487,9 +412,7 @@ describe("readingGoalUtils", () => {
     });
 
     it("should calculate progressPercentage as rounded percentage (actual/goal * 100)", () => {
-      const input: GoalHistoryEntry[] = [
-        { year: currentYear, goal: 3, actual: 2, pages: 0 },
-      ];
+      const input: GoalHistoryEntry[] = [{ year: currentYear, goal: 3, actual: 2, pages: 0 }];
 
       const result = enrichGoalHistory(input);
 
@@ -497,9 +420,7 @@ describe("readingGoalUtils", () => {
     });
 
     it("should return null for progressPercentage when goal is 0", () => {
-      const input: GoalHistoryEntry[] = [
-        { year: currentYear, goal: 0, actual: 5, pages: 0 },
-      ];
+      const input: GoalHistoryEntry[] = [{ year: currentYear, goal: 0, actual: 5, pages: 0 }];
 
       const result = enrichGoalHistory(input);
 
@@ -507,9 +428,7 @@ describe("readingGoalUtils", () => {
     });
 
     it("should calculate difference as actual - goal", () => {
-      const input: GoalHistoryEntry[] = [
-        { year: currentYear, goal: 10, actual: 12, pages: 0 },
-      ];
+      const input: GoalHistoryEntry[] = [{ year: currentYear, goal: 10, actual: 12, pages: 0 }];
 
       const result = enrichGoalHistory(input);
 
@@ -555,9 +474,7 @@ describe("readingGoalUtils", () => {
     });
 
     it("should handle single entry correctly (oldest year case)", () => {
-      const input: GoalHistoryEntry[] = [
-        { year: currentYear, goal: 10, actual: 7, pages: 0 },
-      ];
+      const input: GoalHistoryEntry[] = [{ year: currentYear, goal: 10, actual: 7, pages: 0 }];
 
       const result = enrichGoalHistory(input, mockDate);
 
@@ -575,9 +492,7 @@ describe("readingGoalUtils", () => {
     });
 
     it("should compute expectedAtThisPoint for the current year entry", () => {
-      const input: GoalHistoryEntry[] = [
-        { year: currentYear, goal: 10, actual: 3, pages: 0 },
-      ];
+      const input: GoalHistoryEntry[] = [{ year: currentYear, goal: 10, actual: 3, pages: 0 }];
 
       const result = enrichGoalHistory(input, refDate);
 
@@ -598,9 +513,7 @@ describe("readingGoalUtils", () => {
     });
 
     it("should return null for expectedAtThisPoint when goal is 0", () => {
-      const input: GoalHistoryEntry[] = [
-        { year: currentYear, goal: 0, actual: 5, pages: 0 },
-      ];
+      const input: GoalHistoryEntry[] = [{ year: currentYear, goal: 0, actual: 5, pages: 0 }];
 
       const result = enrichGoalHistory(input, refDate);
 

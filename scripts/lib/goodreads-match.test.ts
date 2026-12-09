@@ -62,20 +62,14 @@ describe("matchGoodreadsUrls", () => {
   });
 
   it("adds a Calibre book whose goodreadsId appears on multiple Calibre books to duplicateCalibreId", () => {
-    const books = [
-      makeCalibre({ id: 1, title: "Book A" }),
-      makeCalibre({ id: 2, title: "Book B" }),
-    ];
+    const books = [makeCalibre({ id: 1, title: "Book A" }), makeCalibre({ id: 2, title: "Book B" })];
     const results = matchGoodreadsUrls(books, [makeBookshelf()]);
     expect(results.duplicateCalibreId).toHaveLength(2);
     expect(results.toUpdate).toHaveLength(0);
   });
 
   it("adds a Calibre book to ambiguous when multiple bookshelf books share the same key", () => {
-    const bookshelfs = [
-      makeBookshelf({ id: 100 }),
-      makeBookshelf({ id: 101 }),
-    ];
+    const bookshelfs = [makeBookshelf({ id: 100 }), makeBookshelf({ id: 101 })];
     const results = matchGoodreadsUrls([makeCalibre()], bookshelfs);
     expect(results.ambiguous).toHaveLength(1);
     expect(results.toUpdate).toHaveLength(0);

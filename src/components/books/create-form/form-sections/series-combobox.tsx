@@ -2,12 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import {
-  Command,
-  CommandGroup,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
+import { Command, CommandGroup, CommandItem, CommandList } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { trpc } from "@/trpc/client";
@@ -42,18 +37,14 @@ export const SeriesCombobox = ({
     }
     if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter") {
       e.preventDefault();
-      commandRef.current?.dispatchEvent(
-        new KeyboardEvent("keydown", { key: e.key, bubbles: true, cancelable: true }),
-      );
+      commandRef.current?.dispatchEvent(new KeyboardEvent("keydown", { key: e.key, bubbles: true, cancelable: true }));
     }
   };
 
   const { data } = trpc.book.getSeriesNames.useQuery();
   const allSeries = data?.series ?? [];
 
-  const filtered = allSeries.filter((s) =>
-    s.name.toLowerCase().includes(value.toLowerCase()),
-  );
+  const filtered = allSeries.filter((s) => s.name.toLowerCase().includes(value.toLowerCase()));
 
   const showDropdown = open && filtered.length > 0;
 

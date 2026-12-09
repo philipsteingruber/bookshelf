@@ -1,12 +1,7 @@
 import { subDays } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
 
-import {
-  createFakeReadingProgressWithBook,
-  createFakeUser,
-  createFakeUserStats,
-  createMockDb,
-} from "@/lib/test-utils";
+import { createFakeReadingProgressWithBook, createFakeUser, createFakeUserStats, createMockDb } from "@/lib/test-utils";
 
 import { recalculateAllUserStats } from "./stats-updates";
 
@@ -125,7 +120,7 @@ describe("recalculateAllUserStats", () => {
 
     const entry1 = createFakeReadingProgressWithBook({
       userId: user.id,
-      createdAt: new Date(yesterday.toISOString().replace("T", "T") ),
+      createdAt: new Date(yesterday.toISOString().replace("T", "T")),
       progress: 50,
       book: { pageCount: 100, id: 1, title: "Book", finishedAt: null, previousFinishedAt: [], rereadAt: null },
     });

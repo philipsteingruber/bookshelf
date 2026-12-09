@@ -23,11 +23,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (eventType === "user.created") {
       const { id, email_addresses, first_name, last_name } = evt.data;
 
-      const upsertUserTimer = performanceLogger(
-        "DB: Upsert user from webhook",
-        1000,
-        logger,
-      );
+      const upsertUserTimer = performanceLogger("DB: Upsert user from webhook", 1000, logger);
 
       upsertUserTimer.start();
       await prisma.user.upsert({

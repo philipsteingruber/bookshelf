@@ -1,19 +1,7 @@
 import { formatInTimeZone } from "date-fns-tz";
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ReferenceLine,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 
-import {
-  type ChartConfig,
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
+import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import {
   aggregateByDay,
   calculateTrendline,
@@ -21,10 +9,7 @@ import {
   formatRelativeDateCompact,
   formatRelativeDatePrecise,
 } from "@/lib/reading";
-import type {
-  ChartDataPoint,
-  ReadingProgressWithProgressSinceLast,
-} from "@/lib/types";
+import type { ChartDataPoint, ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const chartConfig = {
@@ -57,12 +42,9 @@ const ReadingProgressHistoryGraph = ({
     return (
       <div className="border-primary flex h-[368px] w-full max-w-4xl items-center justify-center rounded-lg border-2">
         <div className="px-4 text-center">
-          <p className="text-foreground text-lg font-semibold">
-            Keep tracking your progress!
-          </p>
+          <p className="text-foreground text-lg font-semibold">Keep tracking your progress!</p>
           <p className="text-muted-foreground mt-2 text-sm">
-            Your reading trend will appear after reading for{" "}
-            {3 - aggregatedData.length} more{" "}
+            Your reading trend will appear after reading for {3 - aggregatedData.length} more{" "}
             {aggregatedData.length === 2 ? "day" : "days"}.
           </p>
         </div>
@@ -82,17 +64,15 @@ const ReadingProgressHistoryGraph = ({
   }));
 
   // Prepare data points for trendline (real data only, excludes synthetic baseline)
-  const trendlineSourcePoints: ChartDataPoint[] = aggregatedData.map(
-    (entry) => ({
-      date: entry.createdAt,
-      displayDate: formatRelativeDateCompact(entry.createdAt),
-      progress: entry.progress,
-      progressSinceLast: entry.progressSinceLast,
-      comments: entry.comments,
-      fullDate: formatInTimeZone(entry.createdAt, timezone, "PPpp"),
-      originalEntry: entry,
-    }),
-  );
+  const trendlineSourcePoints: ChartDataPoint[] = aggregatedData.map((entry) => ({
+    date: entry.createdAt,
+    displayDate: formatRelativeDateCompact(entry.createdAt),
+    progress: entry.progress,
+    progressSinceLast: entry.progressSinceLast,
+    comments: entry.comments,
+    fullDate: formatInTimeZone(entry.createdAt, timezone, "PPpp"),
+    originalEntry: entry,
+  }));
 
   // Calculate trendline from real data only
   const { trendlineData } = calculateTrendline(trendlineSourcePoints);
@@ -112,10 +92,7 @@ const ReadingProgressHistoryGraph = ({
     tooltipDate: formatRelativeDatePrecise(point.date),
     progress: point.progress,
     // Synthetic baseline (index 0 when offset=1) has no trendline value
-    trend:
-      index >= syntheticOffset
-        ? trendlineData[index - syntheticOffset]?.trend
-        : undefined,
+    trend: index >= syntheticOffset ? trendlineData[index - syntheticOffset]?.trend : undefined,
     progressSinceLast: point.progressSinceLast,
     entry: point.originalEntry,
   }));
@@ -136,22 +113,11 @@ const ReadingProgressHistoryGraph = ({
   }
 
   return (
-    <div
-      className={cn(
-        "border-primary h-[368px] w-full max-w-4xl rounded-lg border-2 p-4",
-        className,
-      )}
-    >
+    <div className={cn("border-primary h-[368px] w-full max-w-4xl rounded-lg border-2 p-4", className)}>
       <ChartContainer config={chartConfig} className="h-full w-full">
         <LineChart data={chartData}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-          <XAxis
-            dataKey="date"
-            tickLine={false}
-            axisLine={false}
-            tickMargin={8}
-            className="text-xs"
-          />
+          <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} className="text-xs" />
           <YAxis
             domain={[0, 100]}
             tickLine={false}
@@ -166,28 +132,17 @@ const ReadingProgressHistoryGraph = ({
                 labelKey="tooltipDate"
                 formatter={(value, name) => {
                   if (name === "progress") {
-                    return [
-                      `${parseFloat(value as string).toFixed(1)}% `,
-                      "Progress",
-                    ];
+                    return [`${parseFloat(value as string).toFixed(1)}% `, "Progress"];
                   }
                   if (name === "trend") {
-                    return [
-                      `${parseFloat(value as string).toFixed(1)}% `,
-                      "Projected",
-                    ];
+                    return [`${parseFloat(value as string).toFixed(1)}% `, "Projected"];
                   }
                   return [value, name];
                 }}
               />
             }
           />
-          <ReferenceLine
-            y={100}
-            stroke="hsl(var(--muted-foreground))"
-            strokeWidth={1.5}
-            strokeOpacity={0.5}
-          />
+          <ReferenceLine y={100} stroke="hsl(var(--muted-foreground))" strokeWidth={1.5} strokeOpacity={0.5} />
           <Line
             type="monotone"
             dataKey="progress"

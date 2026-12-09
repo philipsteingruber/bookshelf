@@ -18,8 +18,7 @@ interface UseDashBoardDataReturns {
 }
 
 export const useDashBoardData = (): UseDashBoardDataReturns => {
-  const { data, isPending, isError, error } =
-    trpc.book.getDashBoardBooks.useQuery();
+  const { data, isPending, isError, error } = trpc.book.getDashBoardBooks.useQuery();
 
   return {
     readingBooks: data?.readingBooks ?? [],

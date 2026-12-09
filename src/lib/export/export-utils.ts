@@ -65,18 +65,8 @@ export const exportBooksToCSV = (books: BookForExport[]): string => {
   return [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
 };
 
-export function exportReadingProgressToCSV(
-  progress: ReadingProgressForExport[],
-): string {
-  const headers = [
-    "id",
-    "bookId",
-    "bookTitle",
-    "bookAuthor",
-    "progress",
-    "comments",
-    "createdAt",
-  ];
+export function exportReadingProgressToCSV(progress: ReadingProgressForExport[]): string {
+  const headers = ["id", "bookId", "bookTitle", "bookAuthor", "progress", "comments", "createdAt"];
 
   const rows = progress.map((entry) => [
     entry.id,
@@ -102,21 +92,13 @@ export function exportReadingGoalsToCSV(goals: ReadingGoal[]): string {
 const escapeCSV = (value: string | null | undefined): string => {
   if (value === null) return "";
   const stringValue = String(value);
-  if (
-    stringValue?.includes(",") ||
-    stringValue?.includes('"') ||
-    stringValue?.includes("\n")
-  ) {
+  if (stringValue?.includes(",") || stringValue?.includes('"') || stringValue?.includes("\n")) {
     return `"${stringValue.replace(/"/g, '""')}"`;
   }
   return stringValue;
 };
 
-export const downloadFile = (
-  content: string,
-  fileName: string,
-  mimeType: string,
-): void => {
+export const downloadFile = (content: string, fileName: string, mimeType: string): void => {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -128,10 +110,7 @@ export const downloadFile = (
   URL.revokeObjectURL(url);
 };
 
-export const generateExportFilename = (
-  prefix: string,
-  extension: string,
-): string => {
+export const generateExportFilename = (prefix: string, extension: string): string => {
   const timestamp = new Date().toISOString().split("T")[0];
   return `${prefix}_${timestamp}.${extension}`;
 };

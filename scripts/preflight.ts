@@ -27,9 +27,7 @@ for (const step of steps) {
     process.stdout.write(" \x1b[32mPASS\x1b[0m\n");
   } catch (error) {
     const execError = error as { stdout?: string; stderr?: string };
-    const output = [execError.stdout, execError.stderr]
-      .filter(Boolean)
-      .join("\n");
+    const output = [execError.stdout, execError.stderr].filter(Boolean).join("\n");
     results.push({ name: step.name, passed: false, output });
     process.stdout.write(" \x1b[31mFAIL\x1b[0m\n");
   }

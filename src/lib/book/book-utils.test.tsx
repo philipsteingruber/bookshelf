@@ -106,10 +106,7 @@ describe("bookUtils", () => {
     });
 
     it("trims whitespace around each credited name", () => {
-      expect(parseAuthorString("Joshua Reynolds &  David Guymer ")).toEqual([
-        "Joshua Reynolds",
-        "David Guymer",
-      ]);
+      expect(parseAuthorString("Joshua Reynolds &  David Guymer ")).toEqual(["Joshua Reynolds", "David Guymer"]);
     });
 
     it("does not split on a bare comma, since that collides with a reversed single author name", () => {
@@ -124,10 +121,7 @@ describe("bookUtils", () => {
     });
 
     it("drops empty segments left by a stray separator", () => {
-      expect(parseAuthorString("Joshua Reynolds &  & David Guymer")).toEqual([
-        "Joshua Reynolds",
-        "David Guymer",
-      ]);
+      expect(parseAuthorString("Joshua Reynolds &  & David Guymer")).toEqual(["Joshua Reynolds", "David Guymer"]);
     });
   });
 

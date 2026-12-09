@@ -104,9 +104,7 @@ describe("updateRating", () => {
     const book = createFakeBook({ id: 1, userId: "other-user-456" });
     vi.mocked(mockDb.book.findUnique).mockResolvedValue(book);
 
-    await expect(
-      caller.updateRating({ bookId: 1, rating: 3 }),
-    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller.updateRating({ bookId: 1, rating: 3 })).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
   it("should throw NOT_FOUND when book does not exist", async () => {
@@ -114,25 +112,19 @@ describe("updateRating", () => {
 
     vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
 
-    await expect(
-      caller.updateRating({ bookId: 999, rating: 3 }),
-    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(caller.updateRating({ bookId: 999, rating: 3 })).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("should reject a rating below 1", async () => {
     const { caller } = createMockCaller(bookRouter);
 
-    await expect(
-      caller.updateRating({ bookId: 1, rating: 0 }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller.updateRating({ bookId: 1, rating: 0 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 
   it("should reject a rating above 5", async () => {
     const { caller } = createMockCaller(bookRouter);
 
-    await expect(
-      caller.updateRating({ bookId: 1, rating: 6 }),
-    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller.updateRating({ bookId: 1, rating: 6 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
   });
 });
 ```
@@ -306,11 +298,8 @@ Inside the `Page` component, add state and mutation after the existing hook call
 // undefined = user hasn't interacted yet; falls back to book.rating when displaying.
 // This avoids a stale-init bug: useState(book?.rating) would be null during the
 // loading phase and never re-initialize once book data arrives.
-const [ratingOverride, setRatingOverride] = useState<number | null | undefined>(
-  undefined,
-);
-const localRating =
-  ratingOverride !== undefined ? ratingOverride : (book?.rating ?? null);
+const [ratingOverride, setRatingOverride] = useState<number | null | undefined>(undefined);
+const localRating = ratingOverride !== undefined ? ratingOverride : (book?.rating ?? null);
 
 const trpcUtils = trpc.useUtils();
 const { mutate: updateRating } = trpc.book.updateRating.useMutation({
@@ -351,16 +340,13 @@ The full metadata row should look like this after the change:
 ```tsx
 <div className="text-primary flex items-center gap-x-4">
   <div className="group flex cursor-pointer items-center gap-x-1 text-sm font-semibold">
-    <span className="group-hover:underline">
-      {book.pageCount ? `${book.pageCount} pages` : "Pages not set"}
-    </span>
+    <span className="group-hover:underline">{book.pageCount ? `${book.pageCount} pages` : "Pages not set"}</span>
     <PenIcon className="size-3" />
   </div>
   <span className="text-secondary align-middle">•</span>
   {book.publishedYear ? (
     <span className="text-sm">
-      Published{" "}
-      <span className="text-sm font-semibold">{book.publishedYear}</span>
+      Published <span className="text-sm font-semibold">{book.publishedYear}</span>
     </span>
   ) : (
     <span className="text-sm font-semibold">Unknown publishing year</span>
@@ -420,9 +406,7 @@ import { StarRating } from "@/components/ui/star-rating";
 Inside the `ReadingStatusDialog` component, add rating state after the existing `useState` calls (after line 44 `const [pageCountInput, setPageCountInput] = useState("")`):
 
 ```typescript
-const [localRating, setLocalRating] = useState<number | null>(
-  book.rating ?? null,
-);
+const [localRating, setLocalRating] = useState<number | null>(book.rating ?? null);
 ```
 
 Add the `updateRating` mutation after the `updatePageCount` mutation declaration (after line 64):

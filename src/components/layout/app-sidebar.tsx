@@ -3,23 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import {
-  ClerkLoaded,
-  ClerkLoading,
-  SignedIn,
-  SignedOut,
-  SignInButton,
-  UserButton,
-} from "@clerk/nextjs";
+import { ClerkLoaded, ClerkLoading, SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 import type { LucideIcon } from "lucide-react";
-import {
-  BookIcon,
-  BookOpenIcon,
-  BookSearchIcon,
-  HistoryIcon,
-  LibraryIcon,
-  SparklesIcon,
-} from "lucide-react";
+import { BookIcon, BookOpenIcon, BookSearchIcon, HistoryIcon, LibraryIcon, SparklesIcon } from "lucide-react";
 
 import {
   Sidebar,
@@ -71,10 +57,7 @@ export const AppSidebar = (): React.ReactElement => {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenuItem className="mb-8 flex h-8 items-center justify-center">
-              <SidebarMenuButton
-                asChild
-                className="flex items-center justify-center"
-              >
+              <SidebarMenuButton asChild className="flex items-center justify-center">
                 <Link href="/">
                   <BookOpenIcon />
                 </Link>
@@ -84,18 +67,12 @@ export const AppSidebar = (): React.ReactElement => {
               <SidebarMenuItem
                 key={item.title}
                 className={cn(
-                  currentPathName === item.href
-                    ? "bg-neutral-200 dark:bg-neutral-800"
-                    : null,
+                  currentPathName === item.href ? "bg-neutral-200 dark:bg-neutral-800" : null,
                   "rounded-md",
                 )}
               >
                 <SidebarMenuButton asChild>
-                  <Link
-                    href={item.href}
-                    className="mb-4 text-lg font-semibold"
-                    onClick={handleNavClick}
-                  >
+                  <Link href={item.href} className="mb-4 text-lg font-semibold" onClick={handleNavClick}>
                     <item.icon className="size-4" /> {item.title}
                   </Link>
                 </SidebarMenuButton>

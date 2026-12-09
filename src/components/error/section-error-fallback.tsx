@@ -11,11 +11,7 @@ interface SectionErrorFallbackProps {
   title?: string;
 }
 
-const SectionErrorFallback = ({
-  error,
-  resetError,
-  title,
-}: SectionErrorFallbackProps): React.ReactElement => {
+const SectionErrorFallback = ({ error, resetError, title }: SectionErrorFallbackProps): React.ReactElement => {
   return (
     <Card className="border-destructive/50">
       <CardContent className="gap-y-2">
@@ -26,20 +22,12 @@ const SectionErrorFallback = ({
           </div>
         </CardHeader>
         <p className="text-muted-foreground text-sm">
-          This section encountered an error. The rest of the app should still
-          work.
+          This section encountered an error. The rest of the app should still work.
         </p>
         {process.env.NODE_ENV === "development" && (
-          <p className="text-muted-foreground font-mono text-xs">
-            {error.message}
-          </p>
+          <p className="text-muted-foreground font-mono text-xs">{error.message}</p>
         )}
-        <Button
-          onClick={resetError}
-          size={"sm"}
-          variant={"outline"}
-          className="gap-2"
-        >
+        <Button onClick={resetError} size={"sm"} variant={"outline"} className="gap-2">
           <RefreshCcwIcon className="size-3" /> Retry
         </Button>
       </CardContent>

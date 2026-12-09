@@ -50,8 +50,7 @@ export const OPTIONS = (): Response => {
   return new Response(null, {
     status: 200,
     headers: {
-      "Access-Control-Allow-Origin":
-        env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3001",
+      "Access-Control-Allow-Origin": env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3001",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     },

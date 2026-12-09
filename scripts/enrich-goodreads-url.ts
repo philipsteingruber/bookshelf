@@ -18,9 +18,7 @@ import {
 
 function formatBook(book: CalibreBook): string {
   const series =
-    book.seriesName !== null && book.seriesIndex !== null
-      ? ` [${book.seriesName} #${book.seriesIndex}]`
-      : "";
+    book.seriesName !== null && book.seriesIndex !== null ? ` [${book.seriesName} #${book.seriesIndex}]` : "";
   return `${book.title} — ${book.author}${series}`;
 }
 
@@ -52,18 +50,14 @@ function printResults(results: GoodreadsMatchResults, apply: boolean): void {
   if (results.ambiguous.length > 0) {
     console.log(`\nAMBIGUOUS MATCHES — SKIPPED (${results.ambiguous.length})`);
     for (const book of results.ambiguous) {
-      console.log(
-        `  ⚠ ${formatBook(book)} — multiple bookshelf books matched, skipped both`,
-      );
+      console.log(`  ⚠ ${formatBook(book)} — multiple bookshelf books matched, skipped both`);
     }
   }
 
   if (results.duplicateCalibreId.length > 0) {
     console.log(`\nDUPLICATE GOODREADS ID IN CALIBRE — SKIPPED (${results.duplicateCalibreId.length})`);
     for (const book of results.duplicateCalibreId) {
-      console.log(
-        `  ⚠ ${formatBook(book)} — Goodreads ID ${book.goodreadsId} appears on multiple Calibre books`,
-      );
+      console.log(`  ⚠ ${formatBook(book)} — Goodreads ID ${book.goodreadsId} appears on multiple Calibre books`);
     }
   }
 

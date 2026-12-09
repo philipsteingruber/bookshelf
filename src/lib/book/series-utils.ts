@@ -7,11 +7,7 @@ import { createTitleSort } from "./book-utils";
  * Returns the Series id. Safe to call with both PrismaClient and TransactionClient
  * (PrismaClient is structurally assignable to TransactionClient).
  */
-export async function upsertSeries(
-  db: TransactionClient,
-  name: string,
-  userId: string,
-): Promise<string> {
+export async function upsertSeries(db: TransactionClient, name: string, userId: string): Promise<string> {
   const trimmedName = name.trim();
   const nameSort = createTitleSort(trimmedName);
 
@@ -29,10 +25,7 @@ export async function upsertSeries(
  * Deletes a Series record if it has no remaining books.
  * Call after removing a book's seriesId or deleting a book.
  */
-export async function cleanupOrphanedSeries(
-  db: TransactionClient,
-  seriesId: string,
-): Promise<void> {
+export async function cleanupOrphanedSeries(db: TransactionClient, seriesId: string): Promise<void> {
   const bookCount = await db.book.count({ where: { seriesId } });
   if (bookCount === 0) {
     await db.series.delete({ where: { id: seriesId } });

@@ -1,18 +1,8 @@
-import {
-  differenceInDays,
-  format,
-  isSameYear,
-  isToday,
-  isYesterday,
-  startOfDay,
-} from "date-fns";
+import { differenceInDays, format, isSameYear, isToday, isYesterday, startOfDay } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
-import type {
-  ChartDataPoint,
-  ReadingProgressWithProgressSinceLast,
-} from "@/lib/types";
+import type { ChartDataPoint, ReadingProgressWithProgressSinceLast } from "@/lib/types";
 
 /**
  * Formats a date as a compact relative string for chart X-axis labels
@@ -112,9 +102,7 @@ export const aggregateByDay = (
     }
   });
 
-  return Array.from(byDay.values()).sort(
-    (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-  );
+  return Array.from(byDay.values()).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 };
 
 /**
@@ -149,14 +137,8 @@ export const calculateTrendline = (
   const meanY = points.reduce((sum, p) => sum + p.y, 0) / n;
 
   // Calculate slope (m) and intercept (b) for y = mx + b
-  const numerator = points.reduce(
-    (sum, p) => sum + (p.x - meanX) * (p.y - meanY),
-    0,
-  );
-  const denominator = points.reduce(
-    (sum, p) => sum + Math.pow(p.x - meanX, 2),
-    0,
-  );
+  const numerator = points.reduce((sum, p) => sum + (p.x - meanX) * (p.y - meanY), 0);
+  const denominator = points.reduce((sum, p) => sum + Math.pow(p.x - meanX, 2), 0);
 
   const slope = numerator / denominator;
   const intercept = meanY - slope * meanX;
@@ -165,8 +147,7 @@ export const calculateTrendline = (
   const trendlineData: { displayDate: string; trend: number }[] = [];
 
   data.forEach((d) => {
-    const x =
-      (startOfDay(d.date).getTime() - startDate) / (1000 * 60 * 60 * 24);
+    const x = (startOfDay(d.date).getTime() - startDate) / (1000 * 60 * 60 * 24);
     trendlineData.push({
       displayDate: d.displayDate,
       trend: Math.max(0, Math.min(100, slope * x + intercept)),
@@ -226,24 +207,17 @@ export const estimateCompletion = (
   return { estimatedDate, daysRemaining };
 };
 
-export const calculateAveragePace = (
-  readingHistory: ReadingProgressWithProgressSinceLast[],
-): number => {
+export const calculateAveragePace = (readingHistory: ReadingProgressWithProgressSinceLast[]): number => {
   if (readingHistory.length < 2) {
     return 0;
   }
 
-  const sortedHistory = [...readingHistory].sort(
-    (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-  );
+  const sortedHistory = [...readingHistory].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   const firstEntry = sortedHistory[0];
   const lastEntry = sortedHistory[sortedHistory.length - 1];
 
-  const daysElapsed = differenceInDays(
-    startOfDay(lastEntry.createdAt),
-    startOfDay(firstEntry.createdAt),
-  );
+  const daysElapsed = differenceInDays(startOfDay(lastEntry.createdAt), startOfDay(firstEntry.createdAt));
 
   if (daysElapsed === 0) {
     return 0;

@@ -11,21 +11,14 @@ const HeroSection = (): React.ReactElement => {
         Track Your Reading Journey
       </h1>
       <h2 className="text-lg font-semibold tracking-tight text-pretty xl:text-2xl">
-        Easily add your books, log your progress as you go and gain insights
-        about your reading habits
+        Easily add your books, log your progress as you go and gain insights about your reading habits
       </h2>
       <SignUpButton>
         <Button size={"lg"} className="p-6 text-xl">
           Sign Up and Get Started
         </Button>
       </SignUpButton>
-      <Image
-        src="/bookshelf-screenshot.png"
-        alt="Bookshelf"
-        width={1280}
-        height={720}
-        className="hidden lg:flex"
-      />
+      <Image src="/bookshelf-screenshot.png" alt="Bookshelf" width={1280} height={720} className="hidden lg:flex" />
     </div>
   );
 };

@@ -1,9 +1,7 @@
 import JSZip from "jszip";
 
 const getSpineFilePaths = async (zip: JSZip, parser: DOMParser): Promise<string[]> => {
-  const opfEntry = Object.values(zip.files).find(
-    (f) => !f.dir && f.name.endsWith(".opf"),
-  );
+  const opfEntry = Object.values(zip.files).find((f) => !f.dir && f.name.endsWith(".opf"));
   if (!opfEntry) throw new Error("No .opf file found in KEPUB");
 
   const opfText = await opfEntry.async("text");
@@ -16,13 +14,9 @@ const getSpineFilePaths = async (zip: JSZip, parser: DOMParser): Promise<string[
     if (id && href) manifestItems.set(id, href);
   });
 
-  const spineIds = Array.from(doc.querySelectorAll("spine itemref")).map(
-    (ref) => ref.getAttribute("idref") ?? "",
-  );
+  const spineIds = Array.from(doc.querySelectorAll("spine itemref")).map((ref) => ref.getAttribute("idref") ?? "");
 
-  const opfDir = opfEntry.name.includes("/")
-    ? opfEntry.name.substring(0, opfEntry.name.lastIndexOf("/") + 1)
-    : "";
+  const opfDir = opfEntry.name.includes("/") ? opfEntry.name.substring(0, opfEntry.name.lastIndexOf("/") + 1) : "";
 
   return spineIds
     .map((id) => manifestItems.get(id))
@@ -107,10 +101,7 @@ const countPagesAccurate = (rawHtml: string, htmlParts: string[], parser: DOMPar
   return Math.max(accurateCount, fastCount);
 };
 
-export const estimateKepubPageCount = async (
-  data: ArrayBuffer | Buffer,
-  parser: DOMParser,
-): Promise<number> => {
+export const estimateKepubPageCount = async (data: ArrayBuffer | Buffer, parser: DOMParser): Promise<number> => {
   const zip = await JSZip.loadAsync(data);
   const spinePaths = await getSpineFilePaths(zip, parser);
 

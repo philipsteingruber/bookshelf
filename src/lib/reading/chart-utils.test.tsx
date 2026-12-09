@@ -1,13 +1,4 @@
-import {
-  addDays,
-  addMonths,
-  addWeeks,
-  startOfDay,
-  subDays,
-  subHours,
-  subMonths,
-  subYears,
-} from "date-fns";
+import { addDays, addMonths, addWeeks, startOfDay, subDays, subHours, subMonths, subYears } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -19,10 +10,7 @@ import {
   formatFullTimestamp,
   formatRelativeDateCompact,
 } from "@/lib/reading";
-import {
-  createFakeChartDataPoint,
-  createFakeReadingProgressWithProgressSinceLast,
-} from "@/lib/test-utils";
+import { createFakeChartDataPoint, createFakeReadingProgressWithProgressSinceLast } from "@/lib/test-utils";
 
 const mockDate = new Date("2026-01-15T12:00:00");
 
@@ -44,8 +32,7 @@ describe("chartUtils", () => {
     });
 
     it("should return single entry when only one entry exists", () => {
-      const readingProgressWithProgressSinceLast =
-        createFakeReadingProgressWithProgressSinceLast();
+      const readingProgressWithProgressSinceLast = createFakeReadingProgressWithProgressSinceLast();
 
       const result = aggregateByDay([readingProgressWithProgressSinceLast]);
 
@@ -53,46 +40,34 @@ describe("chartUtils", () => {
     });
 
     it("should keep latest entry when multiple entries exist on same day", () => {
-      const firstReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({
-          createdAt: subHours(new Date(), 1),
-          progress: 10,
-          progressSinceLast: 10,
-        });
-      const secondReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({
-          createdAt: new Date(),
-          progress: 20,
-          progressSinceLast: 10,
-        });
+      const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({
+        createdAt: subHours(new Date(), 1),
+        progress: 10,
+        progressSinceLast: 10,
+      });
+      const secondReadingProgress = createFakeReadingProgressWithProgressSinceLast({
+        createdAt: new Date(),
+        progress: 20,
+        progressSinceLast: 10,
+      });
 
-      const result = aggregateByDay([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = aggregateByDay([firstReadingProgress, secondReadingProgress]);
 
       expect(result[0].progress).toEqual(20);
       expect(result.length).toEqual(1);
     });
 
     it("should sort entries by date (oldest to newest)", () => {
-      const firstReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({
-          createdAt: subDays(new Date(), 1),
-        });
-      const secondReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({
-          createdAt: new Date(),
-        });
+      const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({
+        createdAt: subDays(new Date(), 1),
+      });
+      const secondReadingProgress = createFakeReadingProgressWithProgressSinceLast({
+        createdAt: new Date(),
+      });
 
-      const result = aggregateByDay([
-        secondReadingProgress,
-        firstReadingProgress,
-      ]);
+      const result = aggregateByDay([secondReadingProgress, firstReadingProgress]);
 
-      expect(result[0].createdAt.getTime()).toBeLessThan(
-        result[1].createdAt.getTime(),
-      );
+      expect(result[0].createdAt.getTime()).toBeLessThan(result[1].createdAt.getTime());
       expect(result.length).toEqual(2);
     });
 
@@ -303,27 +278,19 @@ describe("chartUtils", () => {
     });
 
     it("should return 'Yesterday' for previous day", () => {
-      expect(formatRelativeDateCompact(subDays(new Date(), 1))).toEqual(
-        "Yesterday",
-      );
+      expect(formatRelativeDateCompact(subDays(new Date(), 1))).toEqual("Yesterday");
     });
 
     it("should return '#d ago' for previous week", () => {
-      expect(formatRelativeDateCompact(subDays(new Date(), 5))).toEqual(
-        "5d ago",
-      );
+      expect(formatRelativeDateCompact(subDays(new Date(), 5))).toEqual("5d ago");
     });
 
     it("should return formatted date for older dates", () => {
-      expect(
-        formatRelativeDateCompact(subMonths(new Date("2025-08-05"), 2)),
-      ).toEqual("Jun 5");
+      expect(formatRelativeDateCompact(subMonths(new Date("2025-08-05"), 2))).toEqual("Jun 5");
     });
 
     it("should return 'Tomorrow' for next day", () => {
-      expect(formatRelativeDateCompact(addDays(new Date(), 1))).toEqual(
-        "Tomorrow",
-      );
+      expect(formatRelativeDateCompact(addDays(new Date(), 1))).toEqual("Tomorrow");
     });
 
     it("should return '+#d' for dates within next week", () => {
@@ -335,31 +302,23 @@ describe("chartUtils", () => {
     });
 
     it("should return formatted date for future dates beyond a month", () => {
-      expect(formatRelativeDateCompact(addMonths(new Date(), 2))).toEqual(
-        "Mar 15",
-      );
+      expect(formatRelativeDateCompact(addMonths(new Date(), 2))).toEqual("Mar 15");
     });
   });
 
   describe("formatFullTimestamp", () => {
     it("should format date with full timestamp (date + time)", () => {
-      expect(formatFullTimestamp(new Date("2026-01-15T12:00:00"))).toEqual(
-        "Jan 15, 2026, 12:00:00 PM",
-      );
+      expect(formatFullTimestamp(new Date("2026-01-15T12:00:00"))).toEqual("Jan 15, 2026, 12:00:00 PM");
     });
   });
 
   describe("formatEstimatedDate", () => {
     it("should include year when estimated date is in different year", () => {
-      expect(formatEstimatedDate(subYears(new Date(), 1))).toContain(
-        new Date().getFullYear() - 1,
-      );
+      expect(formatEstimatedDate(subYears(new Date(), 1))).toContain(new Date().getFullYear() - 1);
     });
 
     it("should omit year when estimated date is in current year", () => {
-      expect(formatEstimatedDate(new Date())).not.toContain(
-        new Date().getFullYear(),
-      );
+      expect(formatEstimatedDate(new Date())).not.toContain(new Date().getFullYear());
     });
 
     it("should format month and day correctly", () => {
@@ -375,22 +334,16 @@ describe("chartUtils", () => {
     });
 
     it("should return unchanged array when first entry is already at 0%", () => {
-      const firstReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({ progress: 0 });
-      const secondReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
+      const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 0 });
+      const secondReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
 
-      const result = ensureZeroBaseline([
-        firstReadingProgress,
-        secondReadingProgress,
-      ]);
+      const result = ensureZeroBaseline([firstReadingProgress, secondReadingProgress]);
 
       expect(result).toEqual([firstReadingProgress, secondReadingProgress]);
     });
 
     it("should prepend synthetic 0% entry when first entry is above 0%", () => {
-      const firstReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
+      const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
 
       const result = ensureZeroBaseline([firstReadingProgress]);
 
@@ -400,8 +353,7 @@ describe("chartUtils", () => {
     });
 
     it("should set synthetic entry date to start of first entry's day", () => {
-      const firstReadingProgress =
-        createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
+      const firstReadingProgress = createFakeReadingProgressWithProgressSinceLast({ progress: 5 });
 
       const result = ensureZeroBaseline([firstReadingProgress]);
 

@@ -26,9 +26,7 @@ export const CANONICAL_TAG_SET = new Set<string>(CANONICAL_TAGS);
 
 export type EnrichStatus = "add" | "uncategorized" | "complete" | "no-results" | "error";
 
-const TAG_EXCLUSIONS: Array<[CanonicalTag, CanonicalTag[]]> = [
-  ["Warhammer 40K", ["Fantasy"]],
-];
+const TAG_EXCLUSIONS: Array<[CanonicalTag, CanonicalTag[]]> = [["Warhammer 40K", ["Fantasy"]]];
 
 export function sanitizeTags(tags: CanonicalTag[]): CanonicalTag[] {
   const tagSet = new Set(tags);

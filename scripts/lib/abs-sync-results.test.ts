@@ -51,10 +51,7 @@ describe("computeAbsResults — matching", () => {
   });
 
   it("falls back to title/author matching when ISBN is absent", () => {
-    const { notInBookshelf, progressSkips, progressUpdates } = computeAbsResults(
-      [makeAbs()],
-      [makeBookshelf()],
-    );
+    const { notInBookshelf, progressSkips, progressUpdates } = computeAbsResults([makeAbs()], [makeBookshelf()]);
     expect(notInBookshelf).toHaveLength(0);
     expect(progressSkips).toHaveLength(0);
     expect(progressUpdates).toHaveLength(0);

@@ -11,11 +11,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StarRating } from "@/components/ui/star-rating";
 import type { createBookInputSchema } from "@/lib/schemas/book";
 import { cn } from "@/lib/utils";
@@ -25,10 +21,7 @@ interface ReadingHistorySectionProps {
   disabled?: boolean;
 }
 
-export const ReadingHistorySection = ({
-  form,
-  disabled = false,
-}: ReadingHistorySectionProps): React.ReactElement => {
+export const ReadingHistorySection = ({ form, disabled = false }: ReadingHistorySectionProps): React.ReactElement => {
   const alreadyRead = useWatch({ control: form.control, name: "alreadyRead" });
   const finishedAtValue = useWatch({
     control: form.control,
@@ -80,9 +73,7 @@ export const ReadingHistorySection = ({
                       )}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {field.value
-                        ? format(field.value, "d MMMM yyyy")
-                        : "Pick a date"}
+                      {field.value ? format(field.value, "d MMMM yyyy") : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -95,12 +86,7 @@ export const ReadingHistorySection = ({
                     />
                   </PopoverContent>
                 </Popover>
-                <p
-                  className={cn(
-                    "text-sm text-destructive",
-                    !fieldState.error && "invisible",
-                  )}
-                >
+                <p className={cn("text-destructive text-sm", !fieldState.error && "invisible")}>
                   {fieldState.error?.message ?? "\u00A0"}
                 </p>
               </Field>
@@ -112,10 +98,7 @@ export const ReadingHistorySection = ({
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="gap-y-1">
                 <FieldLabel>
-                  Started Date{" "}
-                  <span className="text-muted-foreground text-xs">
-                    (optional)
-                  </span>
+                  Started Date <span className="text-muted-foreground text-xs">(optional)</span>
                 </FieldLabel>
                 <Popover>
                   <PopoverTrigger asChild>
@@ -131,9 +114,7 @@ export const ReadingHistorySection = ({
                       )}
                     >
                       <CalendarIcon className="mr-2 h-4 w-4" />
-                      {field.value
-                        ? format(field.value, "d MMMM yyyy")
-                        : "Pick a date"}
+                      {field.value ? format(field.value, "d MMMM yyyy") : "Pick a date"}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -141,19 +122,12 @@ export const ReadingHistorySection = ({
                       mode="single"
                       selected={field.value}
                       onSelect={(date) => field.onChange(date ?? undefined)}
-                      disabled={(date) =>
-                        date > (finishedAtValue ?? today)
-                      }
+                      disabled={(date) => date > (finishedAtValue ?? today)}
                       autoFocus
                     />
                   </PopoverContent>
                 </Popover>
-                <p
-                  className={cn(
-                    "text-sm text-destructive",
-                    !fieldState.error && "invisible",
-                  )}
-                >
+                <p className={cn("text-destructive text-sm", !fieldState.error && "invisible")}>
                   {fieldState.error?.message ?? "\u00A0"}
                 </p>
               </Field>
@@ -165,16 +139,9 @@ export const ReadingHistorySection = ({
             render={({ field }) => (
               <Field className="gap-y-1">
                 <FieldLabel>
-                  Rating{" "}
-                  <span className="text-muted-foreground text-xs">
-                    (optional)
-                  </span>
+                  Rating <span className="text-muted-foreground text-xs">(optional)</span>
                 </FieldLabel>
-                <StarRating
-                  value={field.value ?? null}
-                  onChange={field.onChange}
-                  readOnly={disabled}
-                />
+                <StarRating value={field.value ?? null} onChange={field.onChange} readOnly={disabled} />
               </Field>
             )}
           />

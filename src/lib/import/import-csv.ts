@@ -15,11 +15,7 @@ export const importFromCSV = async (
   if (data.books) {
     for (const book of data.books) {
       try {
-        const existing = await findConflictingBook(
-          tx,
-          ctx.currentUser.id,
-          book,
-        );
+        const existing = await findConflictingBook(tx, ctx.currentUser.id, book);
 
         if (existing) {
           results.skipped.books++;
@@ -67,9 +63,7 @@ export const importFromCSV = async (
         booksByTitleAuthor.set(key, newBook.id);
         results.created.books++;
       } catch (error) {
-        results.errors.push(
-          `Failed to import book: ${(error as Error).message}`,
-        );
+        results.errors.push(`Failed to import book: ${(error as Error).message}`);
       }
     }
   }
@@ -90,9 +84,7 @@ export const importFromCSV = async (
           });
 
           if (!existingBook) {
-            results.errors.push(
-              `Book not found: "${progress.bookTitle}" by ${progress.bookAuthor}`,
-            );
+            results.errors.push(`Book not found: "${progress.bookTitle}" by ${progress.bookAuthor}`);
             results.skipped.progress++;
             continue;
           }
@@ -113,9 +105,7 @@ export const importFromCSV = async (
 
         results.created.progress++;
       } catch (error) {
-        results.errors.push(
-          `Failed to import progress: ${(error as Error).message}`,
-        );
+        results.errors.push(`Failed to import progress: ${(error as Error).message}`);
       }
     }
   }
@@ -137,9 +127,7 @@ export const importFromCSV = async (
 
         results.created.goals++;
       } catch (error) {
-        results.errors.push(
-          `Failed to import goal: ${(error as Error).message}`,
-        );
+        results.errors.push(`Failed to import goal: ${(error as Error).message}`);
       }
     }
   }

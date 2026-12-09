@@ -1,10 +1,6 @@
 import type z from "zod";
 
-import type {
-  bookCSVSchema,
-  goalCSVSchema,
-  progressCSVSchema,
-} from "@/lib/schemas";
+import type { bookCSVSchema, goalCSVSchema, progressCSVSchema } from "@/lib/schemas";
 
 // Matches the structure from CSV files (must align with export-utils.ts)
 export interface BookCSVRow {

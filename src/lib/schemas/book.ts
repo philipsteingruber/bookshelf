@@ -20,11 +20,7 @@ export const createFormSchema = z.object({
       VALIDATION_LIMITS.AUTHOR_MAX_LENGTH,
       `Author cannot be more than ${VALIDATION_LIMITS.AUTHOR_MAX_LENGTH} characters.`,
     ),
-  pageCount: z
-    .number()
-    .int()
-    .positive("Page Count must be a positive non-zero number.")
-    .optional(),
+  pageCount: z.number().int().positive("Page Count must be a positive non-zero number.").optional(),
   isbn: z
     .string()
     .trim()
@@ -43,10 +39,7 @@ export const createFormSchema = z.object({
     .number()
     .positive()
     .optional()
-    .refine(
-      (val) => val === undefined || Number.isInteger(val * 10),
-      "Series Index can have at most 1 decimal place",
-    ),
+    .refine((val) => val === undefined || Number.isInteger(val * 10), "Series Index can have at most 1 decimal place"),
   publishedYear: z
     .number()
     .int()

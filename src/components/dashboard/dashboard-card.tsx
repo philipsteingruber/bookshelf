@@ -12,13 +12,7 @@ export interface DashboardCardProps {
   className?: string;
 }
 
-const DashboardCard = ({
-  header,
-  value,
-  footer,
-  icon: Icon,
-  className,
-}: DashboardCardProps): React.ReactElement => {
+const DashboardCard = ({ header, value, footer, icon: Icon, className }: DashboardCardProps): React.ReactElement => {
   return (
     <Card className={cn("h-40 w-full", className)}>
       <CardContent className="flex h-full w-full items-start justify-between">

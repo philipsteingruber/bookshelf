@@ -1,0 +1,24 @@
+# ShadCN components: keep identical to upstream so the CLI can re-add them cleanly
+src/components/ui/
+
+# Generated Prisma client
+src/generated/
+
+# Build output and coverage
+.next/
+out/
+build/
+coverage/
+next-env.d.ts
+*.tsbuildinfo
+
+# Lockfile
+pnpm-lock.yaml
+
+# Agent worktrees
+.claude/
+.worktrees/
+
+# Logs
+.husky/logs/
+logs/

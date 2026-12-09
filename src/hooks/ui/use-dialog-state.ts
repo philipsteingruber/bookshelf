@@ -10,9 +10,7 @@ interface UseDialogStateReturn {
   handleOpenChange: (open: boolean) => void;
 }
 
-export const useDialogState = (
-  options: UseDialogStateOptions = {},
-): UseDialogStateReturn => {
+export const useDialogState = (options: UseDialogStateOptions = {}): UseDialogStateReturn => {
   const { onClose, preventClose = false } = options;
   const [isOpen, setIsOpen] = useState(false);
 

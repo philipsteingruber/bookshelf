@@ -109,10 +109,7 @@ export const bookRouter = createTRPCRouter({
 
     const normalizedSeries = input.series && input.series.trim() !== "" ? input.series.trim() : null;
 
-    ctx.logger.info(
-      { title: input.title, author: input.author, isbn: input.isbn },
-      "Creating book",
-    );
+    ctx.logger.info({ title: input.title, author: input.author, isbn: input.isbn }, "Creating book");
 
     // Check for duplicate ISBN
     if (input.isbn) {
@@ -267,7 +264,13 @@ export const bookRouter = createTRPCRouter({
       transactionTimer.end({ bookId });
 
       ctx.logger.info(
-        { bookId, oldStatus: book.status, newStatus: updatedBook.status, oldProgress: book.progress, newProgress: updatedBook.progress },
+        {
+          bookId,
+          oldStatus: book.status,
+          newStatus: updatedBook.status,
+          oldProgress: book.progress,
+          newProgress: updatedBook.progress,
+        },
         "Reading status updated",
       );
 
@@ -317,10 +320,7 @@ export const bookRouter = createTRPCRouter({
       });
       updateRatingTimer.end({ bookId: input.bookId });
 
-      ctx.logger.info(
-        { bookId: input.bookId, oldRating: book.rating, newRating: input.rating },
-        "Book rating updated",
-      );
+      ctx.logger.info({ bookId: input.bookId, oldRating: book.rating, newRating: input.rating }, "Book rating updated");
 
       return { book: updatedBook };
     }),
@@ -348,7 +348,10 @@ export const bookRouter = createTRPCRouter({
       await cleanupOrphanedSeries(ctx.db, book.seriesId);
     }
 
-    await cleanupOrphanedAuthors(ctx.db, linkedAuthors.map((a) => a.authorId));
+    await cleanupOrphanedAuthors(
+      ctx.db,
+      linkedAuthors.map((a) => a.authorId),
+    );
 
     if (book.coverUrl && isBlobUrl(book.coverUrl)) {
       try {
@@ -390,7 +393,12 @@ export const bookRouter = createTRPCRouter({
 
         if (isbnDuplicate) {
           ctx.logger.warn(
-            { bookId: input.bookId, isbn: data.isbn, existingBookId: isbnDuplicate.id, existingBookTitle: isbnDuplicate.title },
+            {
+              bookId: input.bookId,
+              isbn: data.isbn,
+              existingBookId: isbnDuplicate.id,
+              existingBookTitle: isbnDuplicate.title,
+            },
             "Duplicate ISBN detected during update",
           );
           throw new TRPCError({
@@ -421,13 +429,15 @@ export const bookRouter = createTRPCRouter({
         ctx.logger.info({ blobUrl: resolvedCoverUrl, bookId: input.bookId }, "External cover uploaded to Vercel Blob");
       }
 
-      if (book.coverUrl && isBlobUrl(book.coverUrl) && resolvedCoverUrl !== undefined && resolvedCoverUrl !== book.coverUrl) {
+      if (
+        book.coverUrl &&
+        isBlobUrl(book.coverUrl) &&
+        resolvedCoverUrl !== undefined &&
+        resolvedCoverUrl !== book.coverUrl
+      ) {
         try {
           await del(book.coverUrl);
-          ctx.logger.info(
-            { url: book.coverUrl, bookId: input.bookId },
-            "Old cover image deleted from Vercel Blob",
-          );
+          ctx.logger.info({ url: book.coverUrl, bookId: input.bookId }, "Old cover image deleted from Vercel Blob");
         } catch (error) {
           ctx.logger.warn(
             { error, url: book.coverUrl, bookId: input.bookId },
@@ -479,10 +489,7 @@ export const bookRouter = createTRPCRouter({
           await cleanupOrphanedSeries(ctx.db, oldSeriesId);
         }
 
-        ctx.logger.info(
-          { bookId: input.bookId, updatedFields: Object.keys(data) },
-          "Book updated successfully",
-        );
+        ctx.logger.info({ bookId: input.bookId, updatedFields: Object.keys(data) }, "Book updated successfully");
 
         return { book: updatedBook };
       } catch (error) {
