@@ -432,6 +432,61 @@ describe("bookRouter", () => {
       });
     });
 
+    function mockStatusTransaction(
+      mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+      originalBook: ReturnType<typeof createFakeBook>,
+    ): ReturnType<typeof vi.fn> {
+      const mockUpdate = vi.fn().mockResolvedValue(originalBook);
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(originalBook);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
+        const fakeTxClient = {
+          readingProgress: {
+            deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+            findFirst: vi.fn().mockResolvedValue(null),
+            create: vi.fn(),
+          },
+          book: { update: mockUpdate },
+        } as unknown as typeof mockDb;
+        return callback(fakeTxClient);
+      });
+      return mockUpdate;
+    }
+
+    describe("finishedAt", () => {
+      it("rejects moving a READ book to DNF with BAD_REQUEST", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const book = createFakeBook({ status: "READ", finishedAt: new Date("2025-10-01T20:00:00Z") });
+        mockStatusTransaction(mockDb, book);
+
+        await expect(
+          caller.updateReadingStatus({ bookId: book.id, newStatus: "DNF" }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      });
+
+      it("leaves a READ book unchanged when it is refused a move to DNF", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const book = createFakeBook({ status: "READ", finishedAt: new Date("2025-10-01T20:00:00Z") });
+        const mockUpdate = mockStatusTransaction(mockDb, book);
+
+        await caller.updateReadingStatus({ bookId: book.id, newStatus: "DNF" }).catch(() => undefined);
+
+        expect(mockUpdate).not.toHaveBeenCalled();
+      });
+
+      it("clears finishedAt when a READ book is moved back to READING", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const book = createFakeBook({ status: "READ", finishedAt: new Date("2025-10-01T20:00:00Z") });
+        const mockUpdate = mockStatusTransaction(mockDb, book);
+
+        await caller.updateReadingStatus({ bookId: book.id, newStatus: "READING" });
+
+        expect(mockUpdate).toHaveBeenCalledWith({
+          where: { id: book.id },
+          data: expect.objectContaining({ status: "READING", finishedAt: null }),
+        });
+      });
+    });
+
     describe("abandonedAt", () => {
       const now = new Date("2026-03-14T12:00:00Z");
 
@@ -441,26 +496,6 @@ describe("bookRouter", () => {
       });
 
       afterEach(() => vi.useRealTimers());
-
-      function mockStatusTransaction(
-        mockDb: ReturnType<typeof createMockCaller>["mockDb"],
-        originalBook: ReturnType<typeof createFakeBook>,
-      ): ReturnType<typeof vi.fn> {
-        const mockUpdate = vi.fn().mockResolvedValue(originalBook);
-        vi.mocked(mockDb.book.findUnique).mockResolvedValue(originalBook);
-        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-          const fakeTxClient = {
-            readingProgress: {
-              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
-              findFirst: vi.fn().mockResolvedValue(null),
-              create: vi.fn(),
-            },
-            book: { update: mockUpdate },
-          } as unknown as typeof mockDb;
-          return callback(fakeTxClient);
-        });
-        return mockUpdate;
-      }
 
       it("stamps abandonedAt with the current time when a book is marked DNF", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
