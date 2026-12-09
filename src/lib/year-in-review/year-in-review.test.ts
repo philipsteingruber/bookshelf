@@ -13,6 +13,10 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   status: "READ",
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
+  title: "A Book",
+  author: "An Author",
+  coverUrl: null,
+  rating: null,
   ...overrides,
 });
 
