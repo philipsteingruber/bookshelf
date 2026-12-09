@@ -524,6 +524,20 @@ describe("bookRouter", () => {
         });
       });
 
+      it("keeps the original abandonedAt when a DNF book is submitted as DNF again", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const abandonedAt = new Date("2025-11-02T09:00:00Z");
+        const book = createFakeBook({ status: "DNF", abandonedAt });
+        const mockUpdate = mockStatusTransaction(mockDb, book);
+
+        await caller.updateReadingStatus({ bookId: book.id, newStatus: "DNF" });
+
+        expect(mockUpdate).toHaveBeenCalledWith({
+          where: { id: book.id },
+          data: expect.objectContaining({ status: "DNF", abandonedAt }),
+        });
+      });
+
       it.each(["TO_READ", "READ_NEXT", "READING", "READ"] as const)(
         "clears abandonedAt when a DNF book is moved to %s",
         async (newStatus) => {
