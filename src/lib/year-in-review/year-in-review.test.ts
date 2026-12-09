@@ -10,6 +10,10 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   status: "READ",
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
+  title: "A Book",
+  author: "An Author",
+  coverUrl: null,
+  rating: null,
   ...overrides,
 });
 
@@ -150,6 +154,59 @@ describe("buildYearInReview", () => {
       );
 
       expect(result).toMatchObject({ review: { isInProgress: true } });
+    });
+  });
+
+  describe("highest-rated books", () => {
+    it("returns every Finished Book tied at the year's highest rating", () => {
+      const books = [
+        ...makeFinishedBooks(3, { rating: 3 }),
+        makeBook({ id: 10, rating: 5 }),
+        makeBook({ id: 11, rating: 5 }),
+      ];
+      const result = buildYearInReview(makeInput({ books }));
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats.highestRated?.rating).toBe(5);
+      expect(result.review.stats.highestRated?.books.map((book) => book.id).sort()).toEqual([10, 11]);
+    });
+
+    it("leaves the highest-rated books out when no Finished Book is rated", () => {
+      const result = buildYearInReview(makeInput({ books: makeFinishedBooks(5, { rating: null }) }));
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats).not.toHaveProperty("highestRated");
+    });
+
+    it("ranks the top five rated books by rating, then by most recent finish", () => {
+      const books = [
+        makeBook({ id: 1, rating: 3, finishedAt: new Date("2025-12-01T12:00:00Z") }),
+        makeBook({ id: 2, rating: 5, finishedAt: new Date("2025-02-01T12:00:00Z") }),
+        makeBook({ id: 3, rating: 4, finishedAt: new Date("2025-03-01T12:00:00Z") }),
+        makeBook({ id: 4, rating: 5, finishedAt: new Date("2025-09-01T12:00:00Z") }),
+        makeBook({ id: 5, rating: 4, finishedAt: new Date("2025-10-01T12:00:00Z") }),
+        makeBook({ id: 6, rating: 2, finishedAt: new Date("2025-11-01T12:00:00Z") }),
+        makeBook({ id: 7, rating: 3, finishedAt: new Date("2025-04-01T12:00:00Z") }),
+      ];
+      const result = buildYearInReview(makeInput({ books }));
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats.highestRated?.topFive.map((book) => book.id)).toEqual([4, 2, 5, 3, 1]);
+    });
+
+    it("leaves unrated books out of the top five when fewer than five are rated", () => {
+      const books = [...makeFinishedBooks(4, { rating: null }), makeBook({ id: 10, rating: 4 })];
+      const result = buildYearInReview(makeInput({ books }));
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats.highestRated?.topFive.map((book) => book.id)).toEqual([10]);
+    });
+
+    it("ignores a rated book that is not a Finished Book", () => {
+      const books = [
+        ...makeFinishedBooks(5, { rating: 3 }),
+        makeBook({ id: 98, status: "DNF", rating: 5 }),
+        makeBook({ id: 99, pageCount: READING_THRESHOLD - 1, rating: 5 }),
+      ];
+      const result = buildYearInReview(makeInput({ books }));
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats.highestRated?.rating).toBe(3);
     });
   });
 });
