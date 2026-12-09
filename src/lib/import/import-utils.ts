@@ -38,3 +38,9 @@ export const importedFinishedAt = (
   status: ReadStatus,
   finishedAt: Date | null,
 ): Date | null => (status === "READ" ? finishedAt : null);
+
+/** abandonedAt only exists while a book is DNF (ADR 0001); any other imported date is dropped. */
+export const importedAbandonedAt = (
+  status: ReadStatus,
+  abandonedAt: Date | null | undefined,
+): Date | null => (status === "DNF" ? (abandonedAt ?? null) : null);

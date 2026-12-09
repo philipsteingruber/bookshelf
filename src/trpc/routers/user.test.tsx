@@ -607,6 +607,47 @@ describe("userRouter", () => {
   });
 
   describe("importData", () => {
+    const finishedAt = new Date("2025-09-12T19:00:00Z");
+
+    function csvBookRow(
+      status: ReadStatus,
+      overrides: Partial<z.input<typeof bookCSVSchema>> = {},
+    ): z.input<typeof bookCSVSchema> {
+      return {
+        id: "1",
+        title: "The Left Hand of Darkness",
+        author: "Ursula K. Le Guin",
+        review: "",
+        summary: "",
+        pageCount: "304",
+        progress: "40",
+        status,
+        rating: "",
+        goodreadsRating: "",
+        seriesIndex: "",
+        publishedYear: "",
+        goodreadsUrl: null,
+        googleBooksUrl: null,
+        coverUrl: null,
+        series: "",
+        isbn: "",
+        startedAt: new Date("2025-08-01T10:00:00Z"),
+        finishedAt,
+        abandonedAt: "",
+        createdAt: "2025-08-01T10:00:00.000Z",
+        updatedAt: "2025-09-12T19:00:00.000Z",
+        ...overrides,
+      };
+    }
+
+    function mockImportTransaction(mockDb: ReturnType<typeof createMockCaller>["mockDb"]): void {
+      vi.mocked(mockDb.book.create).mockResolvedValue(createFakeBook());
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.userStats.findUnique).mockResolvedValue(null);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(mockDb));
+    }
+
     it("restores abandonedAt when re-importing a JSON export of a DNF book", async () => {
       const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
@@ -628,44 +669,41 @@ describe("userRouter", () => {
       });
     });
 
+    describe("abandonedAt", () => {
+      const abandonedAt = new Date("2025-08-20T18:30:00Z");
+
+      it("drops abandonedAt from a non-DNF book imported from CSV", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+
+        await caller.importData({
+          format: "csv",
+          data: { books: [csvBookRow("READING", { abandonedAt })] },
+        });
+
+        expect(mockDb.book.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ status: "READING", abandonedAt: null }),
+        });
+      });
+
+      it("drops abandonedAt from a non-DNF book imported from JSON", async () => {
+        const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+        mockImportTransaction(mockDb);
+        const staleBook = createFakeBook({ userId: mockUser.id, status: "READING", abandonedAt });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([staleBook]);
+        vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+        const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+        await caller.importData({ format: "json", data: { json: exported } });
+
+        expect(mockDb.book.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ status: "READING", abandonedAt: null }),
+        });
+      });
+    });
+
     describe("finishedAt", () => {
-      const finishedAt = new Date("2025-09-12T19:00:00Z");
-
-      function csvBookRow(status: ReadStatus): z.input<typeof bookCSVSchema> {
-        return {
-          id: "1",
-          title: "The Left Hand of Darkness",
-          author: "Ursula K. Le Guin",
-          review: "",
-          summary: "",
-          pageCount: "304",
-          progress: "40",
-          status,
-          rating: "",
-          goodreadsRating: "",
-          seriesIndex: "",
-          publishedYear: "",
-          goodreadsUrl: null,
-          googleBooksUrl: null,
-          coverUrl: null,
-          series: "",
-          isbn: "",
-          startedAt: new Date("2025-08-01T10:00:00Z"),
-          finishedAt,
-          abandonedAt: "",
-          createdAt: "2025-08-01T10:00:00.000Z",
-          updatedAt: "2025-09-12T19:00:00.000Z",
-        };
-      }
-
-      function mockImportTransaction(mockDb: ReturnType<typeof createMockCaller>["mockDb"]): void {
-        vi.mocked(mockDb.book.create).mockResolvedValue(createFakeBook());
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-        vi.mocked(mockDb.userStats.findUnique).mockResolvedValue(null);
-        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(mockDb));
-      }
-
       it("drops finishedAt from a non-READ book imported from CSV", async () => {
         const { mockDb, caller } = createMockCaller(userRouter);
         mockImportTransaction(mockDb);
