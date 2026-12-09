@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detectCoverImageType } from "./cover-image";
+import { detectCoverImageType, isWithinCoverSizeLimit, MAX_COVER_BYTES, resolveCoverUrl } from "./cover-image";
 
 const bytes = (...values: number[]): Uint8Array => new Uint8Array([...values, 0, 0, 0, 0, 0, 0, 0, 0]);
 
@@ -24,5 +24,31 @@ describe("detectCoverImageType", () => {
 
   it("rejects bytes too short to hold a signature", () => {
     expect(detectCoverImageType(new Uint8Array([0xff]))).toBeNull();
+  });
+});
+
+describe("resolveCoverUrl", () => {
+  const baseUrl = "https://bookshelf.test";
+
+  it("resolves a cover path against the app's base URL", () => {
+    expect(resolveCoverUrl("/covers/1.jpg", baseUrl)?.href).toBe("https://bookshelf.test/covers/1.jpg");
+  });
+
+  it("refuses a cover URL whose protocol is neither http nor https", () => {
+    expect(resolveCoverUrl("file:///etc/passwd", baseUrl)).toBeNull();
+  });
+
+  it("refuses a cover URL that cannot be parsed", () => {
+    expect(resolveCoverUrl("https://[not-a-host", baseUrl)).toBeNull();
+  });
+});
+
+describe("isWithinCoverSizeLimit", () => {
+  it("accepts a cover exactly at the size limit", () => {
+    expect(isWithinCoverSizeLimit(MAX_COVER_BYTES)).toBe(true);
+  });
+
+  it("refuses a cover larger than the size limit", () => {
+    expect(isWithinCoverSizeLimit(MAX_COVER_BYTES + 1)).toBe(false);
   });
 });

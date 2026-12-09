@@ -45,7 +45,7 @@ const makeInput = (overrides: Partial<YearInReviewInput> = {}): YearInReviewInpu
 });
 
 describe("buildYearInReview", () => {
-  it("reports a year with fewer than five Finished Books as ineligible", () => {
+  it("reports a year below the minimum number of Finished Books as ineligible", () => {
     const result = buildYearInReview(makeInput({ books: makeFinishedBooks(4) }));
 
     expect(result.eligible).toBe(false);
@@ -342,7 +342,7 @@ describe("buildYearInReview", () => {
       expect(result.review.stats).not.toHaveProperty("highestRated");
     });
 
-    it("ranks the top five rated books by rating, then by most recent finish", () => {
+    it("ranks the Summary Card's top-rated books by rating, then by most recent finish", () => {
       const books = [
         makeBook({ id: 1, rating: 3, finishedAt: new Date("2025-12-01T12:00:00Z") }),
         makeBook({ id: 2, rating: 5, finishedAt: new Date("2025-02-01T12:00:00Z") }),
@@ -357,7 +357,7 @@ describe("buildYearInReview", () => {
       expect(result.review.stats.highestRated?.topFive.map((book) => book.id)).toEqual([4, 2, 5, 3, 1]);
     });
 
-    it("leaves unrated books out of the top five when fewer than five are rated", () => {
+    it("fills the Summary Card's top-rated books with rated books only", () => {
       const books = [...makeFinishedBooks(4, { rating: null }), makeBook({ id: 10, rating: 4 })];
       const result = buildYearInReview(makeInput({ books }));
       assert(result.eligible, "expected an eligible year");
@@ -468,7 +468,7 @@ describe("buildYearInReview longest streak", () => {
 describe("listEligibleYears", () => {
   const settings = { timezone: "UTC", readingThreshold: READING_THRESHOLD };
 
-  it("lists a year with at least five Finished Books", () => {
+  it("lists a year that reaches the minimum number of Finished Books", () => {
     const books = makeFinishedBooks(5, { finishedAt: new Date("2024-06-15T12:00:00Z") });
 
     expect(listEligibleYears(books, settings)).toEqual([2024]);
@@ -483,7 +483,7 @@ describe("listEligibleYears", () => {
     expect(listEligibleYears(books, settings)).toEqual([2025, 2023]);
   });
 
-  it("leaves out a year with fewer than five Finished Books", () => {
+  it("leaves out a year below the minimum number of Finished Books", () => {
     const books = makeFinishedBooks(4, { finishedAt: new Date("2024-06-15T12:00:00Z") });
 
     expect(listEligibleYears(books, settings)).toEqual([]);

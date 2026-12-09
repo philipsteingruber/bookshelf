@@ -13,3 +13,18 @@ const SIGNATURES: { type: CoverImageType; signature: number[] }[] = [
  */
 export const detectCoverImageType = (bytes: Uint8Array): CoverImageType | null =>
   SIGNATURES.find(({ signature }) => signature.every((byte, index) => bytes[index] === byte))?.type ?? null;
+
+/** The largest cover the server will inline into the Summary Card. */
+export const MAX_COVER_BYTES = 5 * 1024 * 1024;
+
+export const isWithinCoverSizeLimit = (byteLength: number): boolean => byteLength <= MAX_COVER_BYTES;
+
+/**
+ * Resolves a stored cover URL (absolute, or a path relative to the app) to the URL the server may fetch.
+ * Null means the cover must not be fetched: only http and https are allowed.
+ */
+export const resolveCoverUrl = (coverUrl: string, baseUrl: string): URL | null => {
+  if (!URL.canParse(coverUrl, baseUrl)) return null;
+  const url = new URL(coverUrl, baseUrl);
+  return url.protocol === "https:" || url.protocol === "http:" ? url : null;
+};

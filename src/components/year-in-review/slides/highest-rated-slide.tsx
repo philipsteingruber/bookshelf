@@ -1,4 +1,5 @@
 import { StarRating } from "@/components/ui/star-rating";
+import { withInProgressSuffix } from "@/lib/year-in-review/in-progress-label";
 import type { HighestRatedStat } from "@/lib/year-in-review/year-in-review";
 
 import SlideFrame from "../slide-frame";
@@ -12,7 +13,7 @@ const HighestRatedSlide = ({ stat, isInProgress }: HighestRatedSlideProps): Reac
   const { rating, books } = stat;
 
   return (
-    <SlideFrame eyebrow={isInProgress ? "Highest rated so far" : "Highest rated"}>
+    <SlideFrame eyebrow={withInProgressSuffix("Highest rated", isInProgress)}>
       <StarRating value={rating} onChange={() => {}} readOnly />
       <span className="text-muted-foreground text-sm">
         {books.length === 1 ? "Your top-rated book" : `${books.length} books tied for your top rating`}

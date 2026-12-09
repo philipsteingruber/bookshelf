@@ -1,4 +1,5 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
+import { statusHasAbandonedAt, statusHasFinishedAt } from "@/lib/book/status-transition";
 
 import { buildCompositeKey } from "./normalizer";
 import { deriveStatus, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
@@ -67,7 +68,12 @@ export interface SyncResults {
   readNextRemovals: CalibreBookSync[];
 }
 
-// A book the sync creates as DNF is dated to the sync run, like an update to DNF (ADR 0001).
+// Calibre's DNF flag has no date, so a book that becomes DNF is dated to the sync run (ADR 0001).
+function abandonedAtForStatus(status: ReadStatus | null, syncRunTime: Date): Date | null {
+  return status !== null && statusHasAbandonedAt(status) ? syncRunTime : null;
+}
+
+// A book the sync creates as DNF is dated to the sync run, like an update to DNF.
 export function abandonedAtForNewBook(
   calibreBook: CalibreBookSync,
   syncRunTime: Date,
@@ -78,13 +84,13 @@ export function abandonedAtForNewBook(
     calibreBook.dnf,
     calibreBook.isReadNext,
   );
-  return status === "DNF" ? syncRunTime : null;
+  return abandonedAtForStatus(status, syncRunTime);
 }
 
 export function computeResults(
   calibreBooks: CalibreBookSync[],
   bookshelfBooks: BookshelfBook[],
-  syncRunTime: Date = new Date(),
+  syncRunTime: Date,
 ): SyncResults {
   const bookshelfByIsbn = new Map<string, BookshelfBook>();
   const bookshelfByKey = new Map<string, BookshelfBook>();
@@ -140,12 +146,11 @@ export function computeResults(
         : null;
 
     const newFinishedAt =
-      bookshelfBook.finishedAt === null && effectiveStatus === "READ"
+      bookshelfBook.finishedAt === null && statusHasFinishedAt(effectiveStatus)
         ? new Date()
         : null;
 
-    // Calibre's DNF flag has no date, so abandonment is dated to the sync run (ADR 0001).
-    const newAbandonedAt = newStatus === "DNF" ? syncRunTime : null;
+    const newAbandonedAt = abandonedAtForStatus(newStatus, syncRunTime);
 
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({

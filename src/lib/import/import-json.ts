@@ -1,6 +1,6 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 import { createAuthorSort, createTitleSort, upsertSeries } from "@/lib/book";
-import { findConflictingBook, importedFinishedAt } from "@/lib/import/import-utils";
+import { findConflictingBook, importedAbandonedAt, importedFinishedAt } from "@/lib/import/import-utils";
 import type { ExportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
 
@@ -45,7 +45,7 @@ export const importFromJSON = async (
           summary: book.summary,
           startedAt: book.startedAt,
           finishedAt: importedFinishedAt(book.status, book.finishedAt),
-          abandonedAt: book.abandonedAt ?? null,
+          abandonedAt: importedAbandonedAt(book.status, book.abandonedAt),
           createdAt: book.createdAt,
           updatedAt: book.updatedAt,
         },

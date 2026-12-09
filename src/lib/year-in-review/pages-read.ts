@@ -1,8 +1,6 @@
-import { formatInTimeZone } from "date-fns-tz";
-
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { calculatePagesFromProgress } from "@/lib/book";
-import { getYearInTimezone } from "@/lib/reading/reading-stats-utils";
+import { getMonthInTimezone, getYearInTimezone } from "@/lib/reading/reading-stats-utils";
 
 export type PagesReadBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
 export type PagesReadProgress = Pick<ReadingProgress, "bookId" | "progress" | "createdAt">;
@@ -57,7 +55,7 @@ const calculatePagesByMonth = ({ year, timezone, books, progress }: PagesReadInp
 
       if (getYearInTimezone(entry.createdAt, timezone) !== year) return;
       const pageCount = pageCounts.get(entry.bookId) ?? null;
-      const monthIndex = parseInt(formatInTimeZone(entry.createdAt, timezone, "M"), 10) - 1;
+      const monthIndex = getMonthInTimezone(entry.createdAt, timezone) - 1;
       pagesByMonth[monthIndex] +=
         calculatePagesFromProgress(entry.progress, pageCount) - calculatePagesFromProgress(previous, pageCount);
     });

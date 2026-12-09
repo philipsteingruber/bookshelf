@@ -1,3 +1,4 @@
+import { withInProgressSuffix } from "@/lib/year-in-review/in-progress-label";
 import type { PagesReadStat } from "@/lib/year-in-review/pages-read";
 
 import SlideFrame from "../slide-frame";
@@ -11,7 +12,7 @@ const PagesReadSlide = ({ stat, isInProgress }: PagesReadSlideProps): React.Reac
   const { total } = stat;
 
   return (
-    <SlideFrame eyebrow={isInProgress ? "Pages read so far" : "Pages read"}>
+    <SlideFrame eyebrow={withInProgressSuffix("Pages read", isInProgress)}>
       <span className="text-6xl font-bold tabular-nums sm:text-8xl">{total.toLocaleString()}</span>
       <span className="text-muted-foreground text-lg">{total === 1 ? "page" : "pages"}</span>
       <p className="text-muted-foreground max-w-sm text-sm sm:text-base">

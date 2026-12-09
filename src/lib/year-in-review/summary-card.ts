@@ -1,3 +1,4 @@
+import { withInProgressSuffix } from "./in-progress-label";
 import type { BooksFinishedStat, LongestStreakStat, TopAuthorsStat, YearInReview } from "./year-in-review";
 
 export interface SummaryCardCover {
@@ -12,8 +13,7 @@ export interface SummaryCardContent {
   booksFinished: string;
   /** Absent when the year has no goal. */
   goalResult?: string;
-  /** Absent when the review has no pages read. */
-  pagesRead?: string;
+  pagesRead: string;
   /** At most two names, then "+N more"; absent when no author has more than one Finished Book. */
   topAuthor?: string;
   /** Absent when the year has no qualifying reading day. */
@@ -47,10 +47,10 @@ const formatStreak = ({ days }: LongestStreakStat): string => `${formatNumber(da
 export const buildSummaryCard = ({ year, isInProgress, stats }: YearInReview): SummaryCardContent => {
   const goalResult = formatGoalResult(stats.booksFinished, isInProgress);
   return {
-    yearLabel: isInProgress ? `${year} so far` : `${year}`,
+    yearLabel: withInProgressSuffix(`${year}`, isInProgress),
     booksFinished: formatNumber(stats.booksFinished.count),
     ...(goalResult && { goalResult }),
-    ...(stats.pagesRead && { pagesRead: formatNumber(stats.pagesRead.total) }),
+    pagesRead: formatNumber(stats.pagesRead.total),
     ...(stats.topAuthors && { topAuthor: formatTopAuthors(stats.topAuthors) }),
     ...(stats.longestStreak && { longestStreak: formatStreak(stats.longestStreak) }),
     covers: (stats.highestRated?.topFive ?? []).map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),

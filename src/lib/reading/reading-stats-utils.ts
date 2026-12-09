@@ -2,7 +2,7 @@ import { differenceInDays, startOfWeek, subDays } from "date-fns";
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
-import { calculatePagesFromProgress } from "@/lib/book";
+import { calculatePagesFromProgress, statusHasFinishedAt } from "@/lib/book";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import type {
   DailyStats,
@@ -18,6 +18,10 @@ import type {
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
 
+/** Calendar month, 1 (January) to 12 (December), in the given timezone. */
+export const getMonthInTimezone = (date: Date, timezone: string): number =>
+  parseInt(formatInTimeZone(date, timezone, "M"), 10);
+
 type FinishableBook = Pick<Book, "status" | "finishedAt" | "pageCount">;
 
 /**
@@ -28,7 +32,7 @@ export const isFinishedBook = <T extends FinishableBook>(
   book: T,
   readingThreshold: number,
 ): book is T & { finishedAt: Date; pageCount: number } =>
-  book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
+  statusHasFinishedAt(book.status) && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
 
 /**
  * Gets today's date key in a specific timezone.
