@@ -4,7 +4,7 @@ import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-u
 import type { BusiestMonthStat, PagesReadProgress, PagesReadStat } from "./pages-read";
 import { buildPagesReadStats } from "./pages-read";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "abandonedAt">;
 
 export interface YearInReviewSettings {
   timezone: string;
@@ -32,11 +32,17 @@ export interface BooksFinishedStat {
   goal?: GoalResult;
 }
 
+export interface AbandonedStat {
+  /** Zero is a valid stat: the Story celebrates a year with no Abandoned Books instead of skipping it. */
+  count: number;
+}
+
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
   pagesRead?: PagesReadStat;
   /** Absent when nothing was read in the year. */
   busiestMonth?: BusiestMonthStat;
+  abandoned: AbandonedStat;
 }
 
 export interface YearInReview {
@@ -67,6 +73,19 @@ const buildBooksFinishedStat = (finishedBooks: FinishedBook[], goal: number | nu
   return goal == null ? { count } : { count, goal: { target: goal, met: count >= goal } };
 };
 
+const buildAbandonedStat = (
+  books: YearInReviewBook[],
+  year: number,
+  settings: YearInReviewSettings,
+): AbandonedStat => ({
+  count: books.filter(
+    (book) =>
+      book.status === "DNF" &&
+      book.abandonedAt != null &&
+      getYearInTimezone(book.abandonedAt, settings.timezone) === year,
+  ).length,
+});
+
 /**
  * Builds the Year in Review for one year from plain data (no I/O).
  * Each stat has its own builder; a stat that lacks data is left out of `stats`, and the Story skips its slide.
@@ -88,6 +107,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
           books: input.books,
           progress: input.progress,
         }),
+        abandoned: buildAbandonedStat(input.books, input.year, input.settings),
       },
     },
   };
