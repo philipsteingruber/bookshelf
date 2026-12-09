@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findAuthorLinkIssues } from "./author-link-check";
+import { backfillBookAuthors, type BackfillBookAuthorsOptions, findAuthorLinkIssues } from "./author-link-check";
 
 describe("findAuthorLinkIssues", () => {
   it("reports a book with no BookAuthor links as missing", () => {
@@ -88,5 +88,97 @@ describe("findAuthorLinkIssues", () => {
         linked: ["Terry Pratchett & Neil Gaiman"],
       },
     ]);
+  });
+});
+
+describe("backfillBookAuthors", () => {
+  type Book = BackfillBookAuthorsOptions["books"][number];
+  type Relink = BackfillBookAuthorsOptions["relinkBook"];
+
+  const unlinked: Book = {
+    id: 1,
+    title: "Good Omens",
+    author: "Terry Pratchett & Neil Gaiman",
+    userId: "user-1",
+    linkedAuthors: [],
+  };
+  const linked: Book = {
+    id: 2,
+    title: "Mort",
+    author: "Terry Pratchett",
+    userId: "user-1",
+    linkedAuthors: [{ name: "Terry Pratchett", order: 0 }],
+  };
+
+  interface RunResult {
+    logged: string;
+    errors: string;
+    relinked: Parameters<Relink>[0][];
+  }
+
+  async function run(apply: boolean, books: Book[] = [unlinked, linked], relink?: Relink): Promise<RunResult> {
+    const lines: string[] = [];
+    const errorLines: string[] = [];
+    const relinked: Parameters<Relink>[0][] = [];
+    await backfillBookAuthors({
+      books,
+      apply,
+      log: (line) => lines.push(line),
+      logError: (line) => errorLines.push(line),
+      relinkBook: async (book) => {
+        relinked.push(book);
+        await relink?.(book);
+      },
+    });
+    return { logged: lines.join("\n"), errors: errorLines.join("\n"), relinked };
+  }
+
+  it("lists each book whose links don't match its author string", async () => {
+    const { logged } = await run(false);
+
+    expect(logged).toContain("[1] Good Omens — missing");
+  });
+
+  it("leaves books with matching links out of the listing", async () => {
+    const { logged } = await run(false);
+
+    expect(logged).not.toContain("Mort");
+  });
+
+  it("reports the number of books to relink for the maintenance runner", async () => {
+    const { logged } = await run(false);
+
+    expect(logged).toContain("MAINTENANCE_RESULT: changes=1");
+  });
+
+  it("writes nothing in dry-run mode", async () => {
+    const { relinked } = await run(false);
+
+    expect(relinked).toEqual([]);
+  });
+
+  it("relinks each flagged book to the authors parsed from its author string when applied", async () => {
+    const { relinked } = await run(true);
+
+    expect(relinked).toEqual([{ bookId: 1, userId: "user-1", authors: ["Terry Pratchett", "Neil Gaiman"] }]);
+  });
+
+  it("keeps relinking the remaining books after one relink fails", async () => {
+    const other: Book = { ...unlinked, id: 3, title: "The Long Earth", author: "Terry Pratchett & Stephen Baxter" };
+    const failFirst: Relink = async ({ bookId }) => {
+      if (bookId === 1) throw new Error("connection reset");
+    };
+
+    const { relinked } = await run(true, [unlinked, other], failFirst);
+
+    expect(relinked.map((book) => book.bookId)).toEqual([1, 3]);
+  });
+
+  it("logs a failed relink as an error naming the book", async () => {
+    const { errors } = await run(true, [unlinked], async () => {
+      throw new Error("connection reset");
+    });
+
+    expect(errors).toContain('Failed to relink [1] "Good Omens": connection reset');
   });
 });
