@@ -1,0 +1,28 @@
+# Calibre / CWA sync
+
+`scripts/sync-calibre.ts` imports reading state from two local SQLite databases on the maintainer's machine. Agents write and test the logic in `scripts/lib/`; only the maintainer runs the sync.
+
+Full table and column references: `docs/agents/calibre-schema.md` and `docs/agents/cwa-schema.md`.
+
+## Container lifecycle
+
+The sync stops the CWA container before reading either database and always restarts it on completion, including on error or early exit. `process.exit()` bypasses the `finally` block that restarts the container, so any new validation or early exit runs _before_ `stopContainer()`.
+
+## Calibre (`E:\docker\data\calibre-library\metadata.db`)
+
+- Standard tables: `books`, `authors`, `books_authors_link`, `series`, `books_series_link`, `identifiers`. In `identifiers`, type `goodreads` holds the Goodreads ID and type `isbn` holds the ISBN, ISBN-10 and ISBN-13 alike.
+- Custom columns the sync reads: `custom_column_23` is `datestarted` (DATETIME), `custom_column_29` is `dnf` (BOOL, did not finish).
+
+## CWA (`E:\docker\data\cwa\config\app.db`)
+
+- `book_read_link`: `book_id` (Calibre book ID) and `read_status` (0 unread, 1 read, 2 reading). Binary read state only.
+- `kobo_reading_state` + `kobo_bookmark`: KOReader progress. `readPercent` is `kobo_bookmark.progress_percent` (0 to 100), joined via `kobo_reading_state_id`, taking the most recent row per book by `last_modified`. The Calibre `koboreadpct` custom column is not read.
+- `shelf` + `book_shelf_link`: named shelves. Books on the `"Read Next"` shelf get `isReadNext`.
+
+## Matching
+
+Calibre/CWA IDs and bookshelf IDs are independent namespaces: CWA book 317 is not bookshelf book 317. ISBN is the cross-system key. The sync matches by ISBN first and falls back to a composite key (normalised title + author + series name + series index, from `scripts/lib/normalizer.ts`) only for books without an ISBN. Unmatched books are queued for creation.
+
+## Book creation and stats
+
+A book created with reading progress (`readPercent > 0`) also gets a `ReadingProgress` row in the same transaction, dated now, mirroring the web UI's log-progress action (`createReadingProgressInstance`), so it counts toward page and streak stats. A book created without progress, including one marked read in CWA with no KOReader progress (`read_status = 1`, `readPercent` null), gets no row, matching the UI's "mark as read"; it still counts in yearly books finished via `finishedAt`. Stats are recalculated whenever `ReadingProgress` rows are written, by updates or by creation.
