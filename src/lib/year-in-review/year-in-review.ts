@@ -1,12 +1,15 @@
 import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
+import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
+import { type AbandonedStat, buildAbandonedStat } from "./abandoned";
 import { type BookLengthStat, buildBookLengthStat } from "./book-length";
 import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
 import { buildHighestRatedStat } from "./highest-rated";
+import { buildLongestStreakStat, type LongestStreakStat } from "./longest-streak";
 import { buildTopAuthorsStat, type ReviewAuthor, type TopAuthorsStat } from "./top-authors";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt"> &
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> &
   RatedBookFields & {
     /** Credited authors from `BookAuthor`, in credited order. */
     authors: ReviewAuthor[];
@@ -27,6 +30,13 @@ export interface YearInReviewInput {
   /** The year's reading goal, or null when the year has no goal row. */
   goal: number | null;
   settings: YearInReviewSettings;
+  /**
+   * All of the reader's logged progress, not only the year's: earlier entries are the baseline for
+   * the pages read on each day of the year.
+   */
+  progress: ReadingProgressWithBook[];
+  /** The reader's minimum-pages-for-streak setting: a day with fewer pages read doesn't extend a streak. */
+  minimumPagesForStreak: number;
 }
 
 export interface GoalResult {
@@ -52,6 +62,10 @@ export interface YearInReviewStats {
   topAuthors?: TopAuthorsStat;
   /** Absent when no Finished Book is rated. */
   highestRated?: HighestRatedStat;
+  /** Absent when the year has no qualifying reading day. */
+  longestStreak?: LongestStreakStat;
+  /** Always present: zero is celebrated rather than skipped. */
+  abandoned: AbandonedStat;
 }
 
 export interface YearInReview {
@@ -90,6 +104,8 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
   const bookLength = buildBookLengthStat(finishedBooks);
   const topAuthors = buildTopAuthorsStat(finishedBooks);
 
+  const longestStreak = buildLongestStreakStat(input);
+
   return {
     eligible: true,
     review: {
@@ -100,6 +116,8 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
         ...(bookLength && { bookLength }),
         ...(topAuthors && { topAuthors }),
         highestRated: buildHighestRatedStat(finishedBooks),
+        ...(longestStreak && { longestStreak }),
+        abandoned: buildAbandonedStat(input.books, input.year, input.settings.timezone),
       },
     },
   };

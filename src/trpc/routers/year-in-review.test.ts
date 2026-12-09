@@ -31,6 +31,7 @@ describe("yearInReviewRouter", () => {
     it("returns the review of the requested year", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       const review = await caller.getReview(2025);
 
@@ -40,6 +41,7 @@ describe("yearInReviewRouter", () => {
     it("reports the year's Finished Book count", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       const review = await caller.getReview(2025);
 
@@ -49,6 +51,7 @@ describe("yearInReviewRouter", () => {
     it("marks a past year's review as complete", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       const review = await caller.getReview(2025);
 
@@ -58,6 +61,7 @@ describe("yearInReviewRouter", () => {
     it("marks the current year's review as in progress", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2026, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       const review = await caller.getReview(2026);
 
@@ -67,6 +71,7 @@ describe("yearInReviewRouter", () => {
     it("includes the goal result when the year has a goal", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.readingGoal.findUnique).mockResolvedValue(createFakeReadingGoal({ year: 2025, goal: 10 }));
 
       const review = await caller.getReview(2025);
@@ -77,6 +82,7 @@ describe("yearInReviewRouter", () => {
     it("leaves the goal result out when the year has no goal", async () => {
       const { caller, mockDb } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.readingGoal.findUnique).mockResolvedValue(null);
 
       const review = await caller.getReview(2025);
@@ -87,6 +93,7 @@ describe("yearInReviewRouter", () => {
     it("reads only the signed-in user's books", async () => {
       const { caller, mockDb, mockUser } = createMockCaller(yearInReviewRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       await caller.getReview(2025);
 
