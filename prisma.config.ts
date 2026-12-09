@@ -2,7 +2,7 @@
 // npm install --save-dev prisma dotenv
 import "dotenv/config";
 
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -11,6 +11,10 @@ export default defineConfig({
     seed: "tsx prisma/seed-books.ts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // Read process.env directly instead of Prisma's env() helper: env() throws when the
+    // variable is unset, which breaks `prisma generate` (postinstall) in a fresh clone.
+    // Commands that need a database still fail without it: Prisma requires datasource.url
+    // for db push, migrate, db pull, studio etc. and errors out when it is undefined.
+    url: process.env.DATABASE_URL,
   },
 });
