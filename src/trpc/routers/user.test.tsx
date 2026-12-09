@@ -703,6 +703,22 @@ describe("userRouter", () => {
           data: expect.objectContaining({ status: "DNF", finishedAt: null }),
         });
       });
+
+      it("keeps finishedAt on a READ book imported from JSON", async () => {
+        const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+        mockImportTransaction(mockDb);
+        const readBook = createFakeBook({ userId: mockUser.id, status: "READ", finishedAt });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([readBook]);
+        vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+        const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+        await caller.importData({ format: "json", data: { json: exported } });
+
+        expect(mockDb.book.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({ status: "READ", finishedAt }),
+        });
+      });
     });
   });
 
