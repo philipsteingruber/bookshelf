@@ -67,6 +67,20 @@ export interface SyncResults {
   readNextRemovals: CalibreBookSync[];
 }
 
+// A book the sync creates as DNF is dated to the sync run, like an update to DNF (ADR 0001).
+export function abandonedAtForNewBook(
+  calibreBook: CalibreBookSync,
+  syncRunTime: Date,
+): Date | null {
+  const status = deriveStatus(
+    calibreBook.readStatus,
+    calibreBook.readPercent,
+    calibreBook.dnf,
+    calibreBook.isReadNext,
+  );
+  return status === "DNF" ? syncRunTime : null;
+}
+
 export function computeResults(
   calibreBooks: CalibreBookSync[],
   bookshelfBooks: BookshelfBook[],

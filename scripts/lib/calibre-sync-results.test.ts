@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { computeResults } from "./calibre-sync-results";
+import { abandonedAtForNewBook, computeResults } from "./calibre-sync-results";
 import type { BookshelfBook } from "./calibre-sync-results";
 
 function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSync {
@@ -248,5 +248,19 @@ describe("computeResults — Read Next removals", () => {
     const calibre = makeCalibре({ isReadNext: true, readStatus: 0, readPercent: null });
     const { readNextRemovals } = computeResults([calibre], []);
     expect(readNextRemovals).toHaveLength(0);
+  });
+});
+
+describe("abandonedAtForNewBook", () => {
+  const syncRunTime = new Date("2026-03-14T09:30:00Z");
+
+  it("dates a book created as DNF to the sync run time", () => {
+    const calibre = makeCalibре({ dnf: true, readPercent: 40 });
+    expect(abandonedAtForNewBook(calibre, syncRunTime)).toEqual(syncRunTime);
+  });
+
+  it("leaves a book created with any other status undated", () => {
+    const calibre = makeCalibре({ readStatus: 1, dnf: false }); // READ
+    expect(abandonedAtForNewBook(calibre, syncRunTime)).toBeNull();
   });
 });
