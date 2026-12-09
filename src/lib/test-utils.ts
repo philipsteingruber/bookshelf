@@ -145,8 +145,6 @@ export function createFakeBook(overrides: Partial<BookWithSeries> = {}): BookWit
     updatedAt: new Date(),
     startedAt: null,
     finishedAt: null,
-    previousFinishedAt: [],
-    rereadAt: null,
     series: null,
     ...overrides,
   } as BookWithSeries;
