@@ -23,6 +23,8 @@ export interface AbsStatusUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
+  // True when the sync moves a book out of DNF (DNF-resume): dnfAt only exists while DNF (ADR 0001).
+  clearDnfAt: boolean;
 }
 
 export interface AbsProgressUpdate {
@@ -100,8 +102,10 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
     const newFinishedAt =
       bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? (absBook.finishedAt ?? new Date()) : null;
 
+    const clearDnfAt = bookshelfBook.status === "DNF" && newStatus !== null && newStatus !== "DNF";
+
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
-      results.statusUpdates.push({ absBook, bookshelfBook, newStatus, newStartedAt, newFinishedAt });
+      results.statusUpdates.push({ absBook, bookshelfBook, newStatus, newStartedAt, newFinishedAt, clearDnfAt });
     }
 
     if (

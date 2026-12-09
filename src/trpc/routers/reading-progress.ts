@@ -93,6 +93,7 @@ export const readingProgressRouter = createTRPCRouter({
             progress: number;
             status?: "READ";
             finishedAt?: Date;
+            dnfAt?: null;
           } = {
             progress,
           };
@@ -100,6 +101,10 @@ export const readingProgressRouter = createTRPCRouter({
           if (progress === 100) {
             updateData.status = "READ";
             updateData.finishedAt = new Date();
+            // Finishing a DNF book means it was resumed: dnfAt only exists while DNF (ADR 0001).
+            if (book.status === "DNF") {
+              updateData.dnfAt = null;
+            }
           }
 
           const updatedBook = await tx.book.update({

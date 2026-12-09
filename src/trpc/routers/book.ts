@@ -11,6 +11,7 @@ import {
   cleanupOrphanedSeries,
   computeAuthorFields,
   createTitleSort,
+  isStatusTransitionAllowed,
   parseAuthorString,
   syncBookAuthors,
   toOrderBy,
@@ -211,22 +212,40 @@ export const bookRouter = createTRPCRouter({
       ctx.logger.debug({ bookId, newStatus }, "Updating reading status");
       const book = await requireOwnedBook(ctx, bookId);
 
+      if (!isStatusTransitionAllowed(book.status, newStatus)) {
+        ctx.logger.warn({ bookId, oldStatus: book.status, newStatus }, "Rejected reading status transition");
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "A finished book can't be marked DNF. Change it to Reading first if it was marked Read by mistake.",
+        });
+      }
+
       const updateData: {
         status: ReadStatus;
         progress?: number;
         startedAt?: Date | null;
         finishedAt?: Date | null;
-        dnfAt?: Date;
+        dnfAt?: Date | null;
         resetAt?: Date;
       } = { status: newStatus };
 
+      // finishedAt only exists while a book is READ (#26), dnfAt only while it is DNF (ADR 0001).
+      if (newStatus !== "READ") {
+        updateData.finishedAt = null;
+      }
+      if (newStatus !== "DNF") {
+        updateData.dnfAt = null;
+      }
+
       if (newStatus === "READ") {
-        updateData.finishedAt = new Date();
+        // Re-submitting READ keeps the original finish date.
+        if (book.status !== "READ") {
+          updateData.finishedAt = new Date();
+        }
         updateData.progress = 100;
       } else if (newStatus === "TO_READ" || newStatus === "READ_NEXT") {
         updateData.progress = 0;
         updateData.startedAt = null;
-        updateData.finishedAt = null;
         // Mirrors mark-abandoned-books.ts's --reset-below branch: stamp when this
         // reset happened so a later sync can't use stale pre-reset source progress
         // to silently promote the book straight back to READING/READ — see
@@ -234,7 +253,8 @@ export const bookRouter = createTRPCRouter({
         updateData.resetAt = new Date();
       } else if (newStatus === "READING") {
         updateData.startedAt = new Date();
-      } else if (newStatus === "DNF") {
+      } else if (newStatus === "DNF" && book.status !== "DNF") {
+        // Re-submitting DNF keeps the original abandonment date.
         updateData.dnfAt = new Date();
       }
 

@@ -29,6 +29,8 @@ export interface BookUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
+  // True when the sync moves a book out of DNF (DNF-resume): dnfAt only exists while DNF (ADR 0001).
+  clearDnfAt: boolean;
 }
 
 export interface ProgressUpdate {
@@ -141,6 +143,8 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     const newFinishedAt = bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? new Date() : null;
 
+    const clearDnfAt = bookshelfBook.status === "DNF" && newStatus !== null && newStatus !== "DNF";
+
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({
         calibreBook,
@@ -148,6 +152,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newStatus,
         newStartedAt,
         newFinishedAt,
+        clearDnfAt,
       });
     }
 

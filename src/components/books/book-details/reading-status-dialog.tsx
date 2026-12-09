@@ -15,7 +15,7 @@ import { StarRating } from "@/components/ui/star-rating";
 import type { Book } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import { useDialogState } from "@/hooks/ui";
-import { getStatusButtonStyle, parseReadStatus } from "@/lib/book";
+import { getStatusButtonStyle, isStatusTransitionAllowed, parseReadStatus } from "@/lib/book";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
@@ -24,7 +24,9 @@ interface ReadingStatusDialogProps {
 }
 
 const ReadingStatusDialog = ({ book }: ReadingStatusDialogProps): React.ReactElement => {
-  const statusOptions: ReadStatus[] = ["TO_READ", "READ_NEXT", "READING", "READ", "DNF"];
+  const statusOptions = (["TO_READ", "READ_NEXT", "READING", "READ", "DNF"] as const).filter((status) =>
+    isStatusTransitionAllowed(book.status, status),
+  );
 
   const [selectedStatus, setSelectedStatus] = useState<ReadStatus>(book.status);
   const [pageCountInput, setPageCountInput] = useState("");

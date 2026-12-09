@@ -1,6 +1,6 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 import { computeAuthorFields, createTitleSort, parseAuthorString, syncBookAuthors, upsertSeries } from "@/lib/book";
-import { findConflictingBook } from "@/lib/import/import-utils";
+import { findConflictingBook, importedDnfAt, importedFinishedAt } from "@/lib/import/import-utils";
 import type { CSVImportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
 
@@ -49,7 +49,8 @@ export const importFromCSV = async (
             isbn: book.isbn,
             summary: book.summary,
             startedAt: book.startedAt,
-            finishedAt: book.finishedAt,
+            finishedAt: importedFinishedAt(book.status, book.finishedAt),
+            dnfAt: importedDnfAt(book.status, book.dnfAt),
             createdAt: book.createdAt,
             updatedAt: book.updatedAt,
           },
