@@ -16,6 +16,9 @@ const getSettings = (ctx: AuthedContext): YearInReviewSettings => ({
 /** The book fields the Year in Review builder reads. */
 const reviewBookSelect = { id: true, status: true, pageCount: true, finishedAt: true } as const;
 
+/** The reading progress fields Pages Read reads. */
+const reviewProgressSelect = { bookId: true, progress: true, createdAt: true } as const;
+
 export const yearInReviewRouter = createTRPCRouter({
   getReview: authedProcedure
     .input(z.number().int().positive())
@@ -24,16 +27,19 @@ export const yearInReviewRouter = createTRPCRouter({
 
       const loadTimer = performanceLogger("DB: Load Year in Review data", 1000, ctx.logger);
       loadTimer.start();
-      const [books, readingGoal] = await Promise.all([
+      const [books, progress, readingGoal] = await Promise.all([
         ctx.db.book.findMany({ where: { userId: ctx.currentUser.id }, select: reviewBookSelect }),
+        // All-time, not only the year's: earlier entries are the baseline for the year's Pages Read
+        ctx.db.readingProgress.findMany({ where: { userId: ctx.currentUser.id }, select: reviewProgressSelect }),
         ctx.db.readingGoal.findUnique({ where: { userId_year: { userId: ctx.currentUser.id, year } } }),
       ]);
-      loadTimer.end({ year, bookCount: books.length });
+      loadTimer.end({ year, bookCount: books.length, progressCount: progress.length });
 
       const result = buildYearInReview({
         year,
         now: new Date(),
         books,
+        progress,
         goal: readingGoal?.goal ?? null,
         settings: getSettings(ctx),
       });

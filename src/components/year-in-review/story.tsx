@@ -4,7 +4,9 @@ import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
 import BooksFinishedSlide from "./slides/books-finished-slide";
+import BusiestMonthSlide from "./slides/busiest-month-slide";
 import IntroSlide from "./slides/intro-slide";
+import PagesReadSlide from "./slides/pages-read-slide";
 
 interface StorySlide {
   key: string;
@@ -21,6 +23,16 @@ const storySlides: StorySlide[] = [
   {
     key: "books-finished",
     render: ({ stats, isInProgress }) => <BooksFinishedSlide stat={stats.booksFinished} isInProgress={isInProgress} />,
+  },
+  {
+    key: "pages-read",
+    render: ({ stats, isInProgress }) =>
+      stats.pagesRead ? <PagesReadSlide stat={stats.pagesRead} isInProgress={isInProgress} /> : null,
+  },
+  {
+    key: "busiest-month",
+    render: ({ stats, year }) =>
+      stats.busiestMonth ? <BusiestMonthSlide stat={stats.busiestMonth} year={year} /> : null,
   },
 ];
 
