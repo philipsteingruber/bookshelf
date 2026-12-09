@@ -2,11 +2,12 @@ import type { Book } from "@/generated/prisma/client";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
+import { type AbandonedStat, buildAbandonedStat } from "./abandoned";
 import type { HighestRatedStat, RatedBookFields } from "./highest-rated";
 import { buildHighestRatedStat } from "./highest-rated";
 import { buildLongestStreakStat, type LongestStreakStat } from "./longest-streak";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt"> & RatedBookFields;
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "dnfAt"> & RatedBookFields;
 
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 export type EligibilityBook = Pick<Book, "status" | "pageCount" | "finishedAt">;
@@ -53,6 +54,8 @@ export interface YearInReviewStats {
   highestRated?: HighestRatedStat;
   /** Absent when the year has no qualifying reading day. */
   longestStreak?: LongestStreakStat;
+  /** Always present: zero is celebrated rather than skipped. */
+  abandoned: AbandonedStat;
 }
 
 export interface YearInReview {
@@ -100,6 +103,7 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
         highestRated: buildHighestRatedStat(finishedBooks),
         ...(longestStreak && { longestStreak }),
+        abandoned: buildAbandonedStat(input.books, input.year, input.settings.timezone),
       },
     },
   };

@@ -17,6 +17,7 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   author: "An Author",
   coverUrl: null,
   rating: null,
+  dnfAt: null,
   ...overrides,
 });
 
@@ -161,6 +162,36 @@ describe("buildYearInReview", () => {
 
     if (!result.eligible) throw new Error("expected an eligible year");
     expect(result.review.stats).not.toHaveProperty("longestStreak");
+  });
+});
+
+describe("buildYearInReview Abandoned Books", () => {
+  const abandonedBook = (id: number): YearInReviewBook =>
+    makeBook({ id, status: "DNF", finishedAt: null, dnfAt: new Date("2025-03-10T12:00:00Z") });
+
+  it("reports the year's Abandoned Book count", () => {
+    const books = [...makeFinishedBooks(MINIMUM), abandonedBook(98), abandonedBook(99)];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { abandoned: { count: 2 } } } });
+  });
+
+  it("reports zero Abandoned Books rather than leaving the stat out", () => {
+    const result = buildYearInReview(makeInput({ books: makeFinishedBooks(MINIMUM) }));
+
+    expect(result).toMatchObject({ review: { stats: { abandoned: { count: 0 } } } });
+  });
+
+  it("never counts an Abandoned Book with a finish date as a Finished Book", () => {
+    const books = [
+      ...makeFinishedBooks(MINIMUM),
+      makeBook({ id: 99, status: "DNF", dnfAt: new Date("2025-03-10T12:00:00Z") }),
+    ];
+
+    const result = buildYearInReview(makeInput({ books }));
+
+    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM } } } });
   });
 });
 

@@ -15,6 +15,7 @@ const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook =
   author: "An Author",
   coverUrl: null,
   rating: null,
+  dnfAt: null,
   ...overrides,
 });
 

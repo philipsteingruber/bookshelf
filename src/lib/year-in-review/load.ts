@@ -13,6 +13,7 @@ const reviewBookSelect = {
   author: true,
   coverUrl: true,
   rating: true,
+  dnfAt: true,
 } as const;
 
 /** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
