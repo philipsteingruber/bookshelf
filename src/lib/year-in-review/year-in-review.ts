@@ -1,7 +1,7 @@
 import type { Book } from "@/generated/prisma/client";
 import { getYearInTimezone, isFinishedBook } from "@/lib/reading/reading-stats-utils";
 
-export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
+export type YearInReviewBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt" | "title" | "author">;
 
 export interface YearInReviewSettings {
   timezone: string;
@@ -27,8 +27,29 @@ export interface BooksFinishedStat {
   goal?: GoalResult;
 }
 
+export interface ReviewBookSummary {
+  id: number;
+  title: string;
+  author: string;
+  pageCount: number;
+}
+
+export interface BookLengthStat {
+  longest: ReviewBookSummary;
+  shortest: ReviewBookSummary;
+}
+
+export interface TopAuthorsStat {
+  /** Every author tied at the highest Finished Book count, alphabetically. */
+  authors: string[];
+  bookCount: number;
+}
+
 export interface YearInReviewStats {
   booksFinished: BooksFinishedStat;
+  bookLength?: BookLengthStat;
+  /** Absent when no author has more than one Finished Book. */
+  topAuthors?: TopAuthorsStat;
 }
 
 export interface YearInReview {
@@ -59,6 +80,36 @@ const buildBooksFinishedStat = (finishedBooks: FinishedBook[], goal: number | nu
   return goal == null ? { count } : { count, goal: { target: goal, met: count >= goal } };
 };
 
+const toBookSummary =({ id, title, author, pageCount }: FinishedBook): ReviewBookSummary => ({
+  id,
+  title,
+  author,
+  pageCount,
+});
+
+const buildBookLengthStat = (finishedBooks: FinishedBook[]): BookLengthStat | undefined => {
+  const byLengthDescending = [...finishedBooks].sort((a, b) => b.pageCount - a.pageCount);
+  const longest = byLengthDescending[0];
+  const shortest = byLengthDescending[byLengthDescending.length - 1];
+  if (!longest || !shortest) return undefined;
+  return { longest: toBookSummary(longest), shortest: toBookSummary(shortest) };
+};
+
+const buildTopAuthorsStat = (finishedBooks: FinishedBook[]): TopAuthorsStat | undefined => {
+  const countsByAuthor = new Map<string, number>();
+  finishedBooks.forEach(({ author }) => countsByAuthor.set(author, (countsByAuthor.get(author) ?? 0) + 1));
+
+  // A "top author" with a single book is meaningless, so the stat (and its slide) is left out
+  const bookCount = Math.max(0, ...countsByAuthor.values());
+  if (bookCount <= 1) return undefined;
+
+  const authors = Array.from(countsByAuthor)
+    .filter(([, count]) => count === bookCount)
+    .map(([author]) => author)
+    .sort((a, b) => a.localeCompare(b));
+  return { authors, bookCount };
+};
+
 /**
  * Builds the Year in Review for one year from plain data (no I/O).
  * Each stat has its own builder; a stat that lacks data is left out of `stats`, and the Story skips its slide.
@@ -67,6 +118,9 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
   const finishedBooks = getFinishedBooksInYear(input.books, input.year, input.settings);
   if (finishedBooks.length < MINIMUM_FINISHED_BOOKS) return { eligible: false };
 
+  const bookLength = buildBookLengthStat(finishedBooks);
+  const topAuthors = buildTopAuthorsStat(finishedBooks);
+
   return {
     eligible: true,
     review: {
@@ -74,6 +128,8 @@ export const buildYearInReview = (input: YearInReviewInput): YearInReviewResult 
       isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: {
         booksFinished: buildBooksFinishedStat(finishedBooks, input.goal),
+        ...(bookLength && { bookLength }),
+        ...(topAuthors && { topAuthors }),
       },
     },
   };

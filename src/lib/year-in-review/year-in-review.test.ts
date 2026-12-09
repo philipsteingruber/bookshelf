@@ -7,6 +7,8 @@ const READING_THRESHOLD = 200;
 
 const makeBook = (overrides: Partial<YearInReviewBook> = {}): YearInReviewBook => ({
   id: 1,
+  title: "A Book",
+  author: "An Author",
   status: "READ",
   pageCount: 300,
   finishedAt: new Date("2025-06-15T12:00:00Z"),
@@ -118,6 +120,90 @@ describe("buildYearInReview", () => {
 
       assert(result.eligible, "expected an eligible year");
       expect(result.review.stats.booksFinished).not.toHaveProperty("goal");
+    });
+  });
+
+  describe("book length", () => {
+    it("reports the Finished Book with the most pages as the longest", () => {
+      const books = [...makeFinishedBooks(5), makeBook({ id: 99, title: "Doorstopper", pageCount: 900 })];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { bookLength: { longest: { title: "Doorstopper", pageCount: 900 } } } } });
+    });
+
+    it("reports the Finished Book with the fewest pages as the shortest", () => {
+      const books = [...makeFinishedBooks(5), makeBook({ id: 99, title: "Novella", pageCount: 250 })];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { bookLength: { shortest: { title: "Novella", pageCount: 250 } } } } });
+    });
+
+    it("does not report a book below the Reading Threshold as the shortest", () => {
+      const books = [
+        ...makeFinishedBooks(5),
+        makeBook({ id: 98, title: "Novella", pageCount: READING_THRESHOLD }),
+        makeBook({ id: 99, title: "Pamphlet", pageCount: READING_THRESHOLD - 1 }),
+      ];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { bookLength: { shortest: { title: "Novella" } } } } });
+    });
+  });
+
+  describe("top authors", () => {
+    /** Finished Books that each have a different author. */
+    const makeBooksByDistinctAuthors = (count: number): YearInReviewBook[] =>
+      makeFinishedBooks(count).map((book) => ({ ...book, author: `Author ${book.id}` }));
+
+    it("reports the author with the most Finished Books", () => {
+      const books = [
+        ...makeBooksByDistinctAuthors(4),
+        makeBook({ id: 98, author: "Ursula K. Le Guin" }),
+        makeBook({ id: 99, author: "Ursula K. Le Guin" }),
+      ];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({ review: { stats: { topAuthors: { authors: ["Ursula K. Le Guin"], bookCount: 2 } } } });
+    });
+
+    it("reports every author tied at the highest Finished Book count in alphabetical order", () => {
+      const books = [
+        ...makeBooksByDistinctAuthors(3),
+        makeBook({ id: 96, author: "Ursula K. Le Guin" }),
+        makeBook({ id: 97, author: "Ursula K. Le Guin" }),
+        makeBook({ id: 98, author: "Iain M. Banks" }),
+        makeBook({ id: 99, author: "Iain M. Banks" }),
+      ];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      expect(result).toMatchObject({
+        review: { stats: { topAuthors: { authors: ["Iain M. Banks", "Ursula K. Le Guin"], bookCount: 2 } } },
+      });
+    });
+
+    it("leaves top authors out when no author has more than one Finished Book", () => {
+      const result = buildYearInReview(makeInput({ books: makeBooksByDistinctAuthors(6) }));
+
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats).not.toHaveProperty("topAuthors");
+    });
+
+    it("does not count an author's book below the Reading Threshold", () => {
+      const books = [
+        ...makeBooksByDistinctAuthors(5),
+        makeBook({ id: 98, author: "Ursula K. Le Guin" }),
+        makeBook({ id: 99, author: "Ursula K. Le Guin", pageCount: READING_THRESHOLD - 1 }),
+      ];
+
+      const result = buildYearInReview(makeInput({ books }));
+
+      assert(result.eligible, "expected an eligible year");
+      expect(result.review.stats).not.toHaveProperty("topAuthors");
     });
   });
 

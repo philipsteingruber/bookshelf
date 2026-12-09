@@ -3,8 +3,10 @@
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from "@/components/ui/carousel";
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
+import BookLengthSlide from "./slides/book-length-slide";
 import BooksFinishedSlide from "./slides/books-finished-slide";
 import IntroSlide from "./slides/intro-slide";
+import TopAuthorsSlide from "./slides/top-authors-slide";
 
 interface StorySlide {
   key: string;
@@ -22,6 +24,8 @@ const storySlides: StorySlide[] = [
     key: "books-finished",
     render: ({ stats, isInProgress }) => <BooksFinishedSlide stat={stats.booksFinished} isInProgress={isInProgress} />,
   },
+  { key: "book-length", render: ({ stats }) => (stats.bookLength ? <BookLengthSlide stat={stats.bookLength} /> : null) },
+  { key: "top-authors", render: ({ stats }) => (stats.topAuthors ? <TopAuthorsSlide stat={stats.topAuthors} /> : null) },
 ];
 
 interface StoryProps {
