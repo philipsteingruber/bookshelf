@@ -179,18 +179,9 @@ describe("userRouter", () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-06-15"),
-          pageCount: 300,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2025-09-01"),
-          pageCount: 250,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2024-03-10"),
-          pageCount: 400,
-        }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 250 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2024-03-10"), pageCount: 400 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -208,12 +199,7 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ timezone: "America/New_York" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
-      const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-01-01T03:00:00Z"),
-          pageCount: 300,
-        }),
-      ];
+      const books = [createFakeBook({ status: "READ", finishedAt: new Date("2025-01-01T03:00:00Z"), pageCount: 300 })];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
 
@@ -229,14 +215,8 @@ describe("userRouter", () => {
       });
 
       const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-06-15"),
-          pageCount: 300,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2025-09-01"),
-          pageCount: 50,
-        }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -266,14 +246,8 @@ describe("userRouter", () => {
       });
 
       const books = [
-        createFakeBook({
-          finishedAt: new Date("2025-06-15"),
-          pageCount: 150,
-        }),
-        createFakeBook({
-          finishedAt: new Date("2025-09-01"),
-          pageCount: 50,
-        }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 150 }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);

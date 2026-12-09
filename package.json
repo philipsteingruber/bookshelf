@@ -26,6 +26,7 @@
     "backfill:cover-urls": "tsx scripts/backfill-cover-urls.ts",
     "backfill:dnf-at": "tsx scripts/backfill-dnf-at.ts",
     "cleanup:stale-status-dates": "tsx scripts/cleanup-stale-status-dates.ts",
+    "list:reread-data": "tsx scripts/list-reread-data.ts",
     "enrich:goodreads-url": "tsx scripts/enrich-goodreads-url.ts",
     "enrich:isbns": "tsx scripts/enrich-isbns.ts",
     "sync:calibre": "tsx scripts/sync-calibre.ts",
