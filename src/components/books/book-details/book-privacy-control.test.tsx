@@ -6,12 +6,26 @@ import { createFakeBook } from "@/lib/test-utils";
 
 import BookPrivacyControl from "./book-privacy-control";
 
+const { mockInvalidate, mutationOptions } = vi.hoisted(() => ({
+  mockInvalidate: vi.fn(),
+  mutationOptions: { current: undefined as { onSuccess?: (data: { privacyMode: "PRIVATE" }) => void } | undefined },
+}));
+
 vi.mock("@/trpc/client", () => ({
   trpc: {
-    useUtils: () => ({}),
-    book: { setPrivacy: { useMutation: () => ({ mutate: vi.fn(), isPending: false, variables: undefined }) } },
+    useUtils: () => ({ invalidate: mockInvalidate }),
+    book: {
+      setPrivacy: {
+        useMutation: (options: typeof mutationOptions.current) => {
+          mutationOptions.current = options;
+          return { mutate: vi.fn(), isPending: false, variables: undefined };
+        },
+      },
+    },
   },
 }));
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe("BookPrivacyControl", () => {
   it("names the Private Genre that made an Automatic book private", () => {
@@ -38,5 +52,13 @@ describe("BookPrivacyControl", () => {
     render(<BookPrivacyControl book={book} />);
 
     expect(screen.queryByText(/Erotica/)).not.toBeInTheDocument();
+  });
+
+  it("refetches every query once a privacy change is saved", () => {
+    render(<BookPrivacyControl book={withEffectivePrivacy(createFakeBook())} />);
+
+    mutationOptions.current?.onSuccess?.({ privacyMode: "PRIVATE" });
+
+    expect(mockInvalidate).toHaveBeenCalledWith();
   });
 });
