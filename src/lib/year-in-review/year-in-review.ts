@@ -1,5 +1,5 @@
 import type { Book } from "@/generated/prisma/client";
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE, type PrivacyInput } from "@/lib/book/privacy";
+import { isBookPrivate, PRIVACY_SELECT, type PrivacyInput } from "@/lib/book/privacy";
 import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
@@ -7,10 +7,10 @@ import type { StatInput, YearInReviewSettings } from "./stat-module";
 import { buildStats, type YearInReviewBook, type YearInReviewStats } from "./stats";
 
 /**
- * The book fields that decide whether a book is private (ADR 0003). The builder reads them to drop
- * Private Books before any stat runs, so no stat module selects them.
+ * The book fields that decide whether a book is private (ADR 0003): an alias of `PRIVACY_SELECT`.
+ * The builder reads them to drop Private Books before any stat runs, so no stat module selects them.
  */
-export const reviewPrivacySelect = { privacyMode: true, ...PRIVACY_GENRES_INCLUDE } as const;
+export const reviewPrivacySelect = PRIVACY_SELECT;
 
 /** The fields that decide whether, and in which year, a book is a Finished Book. */
 type FinishedYearBook = Pick<Book, "status" | "pageCount" | "finishedAt">;

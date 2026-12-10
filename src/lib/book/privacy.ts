@@ -59,7 +59,14 @@ export const PRIVACY_GENRES_INCLUDE = {
   genres: { select: { name: true, isPrivate: true } },
 } as const;
 
-/** Adds the book's effective privacy to a book loaded with `PRIVACY_GENRES_INCLUDE`. */
+/**
+ * Prisma `select` fragment with every field `getEffectivePrivacy` reads. Spread it into a
+ * book `select`; use `PRIVACY_GENRES_INCLUDE` when the query `include`s instead, since that
+ * loads the scalar `privacyMode` already.
+ */
+export const PRIVACY_SELECT = { privacyMode: true, ...PRIVACY_GENRES_INCLUDE } as const;
+
+/** Adds the book's effective privacy to a book loaded with `PRIVACY_GENRES_INCLUDE` or `PRIVACY_SELECT`. */
 export const withEffectivePrivacy = <T extends PrivacyInput>(book: T): T & { privacy: EffectivePrivacy } => ({
   ...book,
   privacy: getEffectivePrivacy(book),

@@ -1,6 +1,6 @@
 import type { PrismaClient, User } from "@/generated/prisma/client";
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book/privacy";
+import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book/privacy";
 
 import { calculateOverallStats, calculateStreakDetails, getQualifyingDays } from "./reading-stats-utils";
 
@@ -26,8 +26,7 @@ export const recalculateAllUserStats = async (db: TransactionClient | PrismaClie
           id: true,
           title: true,
           finishedAt: true,
-          privacyMode: true,
-          ...PRIVACY_GENRES_INCLUDE,
+          ...PRIVACY_SELECT,
         },
       },
     },

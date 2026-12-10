@@ -6,7 +6,7 @@ import z from "zod";
 
 import { env } from "@/env";
 import { ReadStatus } from "@/generated/prisma/enums";
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book/privacy";
+import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book/privacy";
 import { performanceLogger } from "@/lib/common/logger";
 import { CLASSIFICATION_MODEL, RECOMMENDATIONS_MODEL } from "@/lib/constants";
 
@@ -417,7 +417,7 @@ export const recommendationsRouter = createTRPCRouter({
             status: ReadStatus.READ,
             finishedAt: { gte: subMonths(new Date(), 6) },
           },
-          select: { title: true, author: true, rating: true, privacyMode: true, ...PRIVACY_GENRES_INCLUDE },
+          select: { title: true, author: true, rating: true, ...PRIVACY_SELECT },
           orderBy: { rating: { sort: "desc", nulls: "last" } },
         }),
         // Every owned book, Private Books included, so none of them is recommended.
