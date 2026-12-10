@@ -196,11 +196,11 @@ export const userRouter = createTRPCRouter({
     const exportDataTimer = performanceLogger("DB: Fetch all export data", 1000, ctx.logger);
 
     exportDataTimer.start();
-    const [rawBooks, readingProgress, readingGoals, userStats] = await Promise.all([
+    const [rawBooks, readingProgress, readingGoals, userStats, genres] = await Promise.all([
       ctx.db.book.findMany({
         where: { userId: ctx.currentUser.id },
         orderBy: { createdAt: "asc" },
-        include: { series: true },
+        include: { series: true, genres: { select: { name: true }, orderBy: { name: "asc" } } },
       }),
       ctx.db.readingProgress.findMany({
         where: { userId: ctx.currentUser.id },
@@ -214,12 +214,19 @@ export const userRouter = createTRPCRouter({
         orderBy: { year: "asc" },
       }),
       ctx.db.userStats.findUnique({ where: { userId: ctx.currentUser.id } }),
+      ctx.db.genre.findMany({
+        where: { userId: ctx.currentUser.id },
+        select: { name: true, isPrivate: true },
+        orderBy: { name: "asc" },
+      }),
     ]);
 
-    // Flatten series relation to a plain name string to preserve export format
-    const books: BookForExport[] = rawBooks.map(({ series, seriesId: _seriesId, ...book }) => ({
+    // Flatten series relation to a plain name string to preserve export format,
+    // and Genres to their names (their private flags are exported once, below).
+    const books: BookForExport[] = rawBooks.map(({ series, seriesId: _seriesId, genres, ...book }) => ({
       ...book,
       series: series?.name ?? null,
+      genres: genres.map((genre) => genre.name),
     }));
 
     const user = await ctx.db.user.findUnique({
@@ -250,6 +257,7 @@ export const userRouter = createTRPCRouter({
       books,
       readingProgress,
       readingGoals,
+      genres,
       userStats,
       exportDate: new Date().toISOString(),
     };

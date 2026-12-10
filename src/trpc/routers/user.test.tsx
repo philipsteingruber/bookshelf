@@ -566,6 +566,41 @@ describe("userRouter", () => {
     });
   });
 
+  describe("getExportData", () => {
+    it("exports each book's Genre names", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      const genres = [
+        { name: "Fantasy", isPrivate: false },
+        { name: "Romance", isPrivate: true },
+      ];
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([createFakeBook({ genres })]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+      const exported = await caller.getExportData();
+
+      expect(exported.books[0]?.genres).toEqual(["Fantasy", "Romance"]);
+    });
+
+    it("exports the user's Genres with their private flags", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.genre.findMany).mockResolvedValue([
+        { name: "Fantasy", isPrivate: false },
+        { name: "Romance", isPrivate: true },
+      ] as never);
+
+      const exported = await caller.getExportData();
+
+      expect(exported.genres).toEqual([
+        { name: "Fantasy", isPrivate: false },
+        { name: "Romance", isPrivate: true },
+      ]);
+    });
+  });
+
   describe("importData", () => {
     const finishedAt = new Date("2025-09-12T19:00:00Z");
     const dnfAt = new Date("2025-10-03T08:00:00Z");
@@ -774,6 +809,75 @@ describe("userRouter", () => {
       const mockDb = await importExportedBook(createFakeBook());
 
       expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ resetAt: null }) });
+    });
+
+    it("restores a JSON book's privacy mode", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ privacyMode: "PUBLIC" }));
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ privacyMode: "PUBLIC" }) });
+    });
+
+    // An export made before Private Books: no privacy mode or Genres anywhere.
+    async function importPrePrivacyExport(): Promise<MockDb> {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      mockImportTransaction(mockDb);
+      const book = createFakeBook({ userId: mockUser.id, privacyMode: "PRIVATE" });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([book]);
+
+      const { genres: _genres, ...exported } = JSON.parse(JSON.stringify(await caller.getExportData()));
+      exported.books = exported.books.map(
+        ({ privacyMode: _privacyMode, genres: _bookGenres, ...rest }: Record<string, unknown>) => rest,
+      );
+      await caller.importData({ format: "json", data: { json: exported } });
+      return mockDb;
+    }
+
+    it("imports a JSON book from an export that predates privacy as Automatic", async () => {
+      const mockDb = await importPrePrivacyExport();
+
+      expect(mockDb.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ privacyMode: "AUTOMATIC" }) });
+    });
+
+    it("imports an export that predates privacy without creating any Genres", async () => {
+      const mockDb = await importPrePrivacyExport();
+
+      expect(mockDb.genre.upsert).not.toHaveBeenCalled();
+    });
+
+    it("recalculates the user's stats after a JSON import", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ genres: [{ name: "Fantasy", isPrivate: true }] }));
+
+      expect(mockDb.userStats.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: "cluser000000001" } }),
+      );
+    });
+
+    it("links a JSON book to its exported Genres", async () => {
+      const genres = [{ name: "Fantasy", isPrivate: false }];
+      // mockImportTransaction creates every book as id 1.
+      const mockDb = await importExportedBook(createFakeBook({ genres }));
+
+      expect(mockDb.book.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { genres: { set: [{ id: "mock-genre-id" }] } },
+      });
+    });
+
+    it("restores the user's Genres with their private flags from JSON", async () => {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.genre.findMany).mockResolvedValue([{ name: "Romance", isPrivate: true }] as never);
+
+      const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      await caller.importData({ format: "json", data: { json: exported } });
+
+      expect(mockDb.genre.upsert).toHaveBeenCalledWith({
+        where: { userId_name: { userId: mockUser.id, name: "Romance" } },
+        create: { userId: mockUser.id, name: "Romance", isPrivate: true },
+        update: { isPrivate: true },
+      });
     });
 
     it("looks up an existing book for a CSV progress row by the row's author", async () => {
