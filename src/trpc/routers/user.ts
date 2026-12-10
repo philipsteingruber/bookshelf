@@ -190,6 +190,42 @@ export const userRouter = createTRPCRouter({
     return { timezone: ctx.currentUser.timezone };
   }),
 
+  getGenres: authedProcedure.query(async ({ ctx }) => {
+    ctx.logger.debug("Getting genres");
+
+    const genres = await ctx.db.genre.findMany({
+      where: { userId: ctx.currentUser.id },
+      select: { id: true, name: true, isPrivate: true },
+      orderBy: { name: "asc" },
+    });
+
+    return { genres };
+  }),
+
+  setPrivateGenres: authedProcedure
+    .input(z.object({ genreIds: z.array(z.string().min(1)) }))
+    .mutation(async ({ ctx, input: { genreIds } }) => {
+      ctx.logger.debug({ genreIds }, "Setting Private Genres");
+
+      await ctx.db.$transaction([
+        ctx.db.genre.updateMany({
+          where: { userId: ctx.currentUser.id, id: { in: genreIds } },
+          data: { isPrivate: true },
+        }),
+        ctx.db.genre.updateMany({
+          where: { userId: ctx.currentUser.id, id: { notIn: genreIds } },
+          data: { isPrivate: false },
+        }),
+      ]);
+
+      // Automatic books change privacy with their Genres, and private reading is
+      // left out of every stat (ADR 0003), so the stored stats must be rebuilt.
+      await recalculateAllUserStats(ctx.db, ctx.currentUser);
+
+      ctx.logger.info({ privateGenreCount: genreIds.length }, "Private Genres updated");
+      return { success: true };
+    }),
+
   getExportData: authedProcedure.mutation(async ({ ctx }) => {
     ctx.logger.debug("Getting export data");
 

@@ -11,7 +11,15 @@ import {
   createFakeUserStats,
   createMockCaller,
 } from "@/lib/test-utils";
+import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { userRouter } from "@/trpc/routers/user";
+
+// Pass through to the real implementation so existing tests keep exercising it,
+// while letting tests assert that a procedure triggered a recalculation.
+vi.mock("@/lib/reading/stats-updates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/reading/stats-updates")>();
+  return { ...actual, recalculateAllUserStats: vi.fn(actual.recalculateAllUserStats) };
+});
 
 const mockDate = new Date("2026-01-15T12:00:00Z");
 
@@ -563,6 +571,61 @@ describe("userRouter", () => {
       const result = await caller.getTimezone();
 
       expect(result.timezone).toBe("America/Los_Angeles");
+    });
+  });
+
+  describe("getGenres", () => {
+    it("lists only the user's Genres with their private flag, by name", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      const genres = [
+        { id: "g1", name: "Erotica", isPrivate: true, userId: mockUser.id },
+        { id: "g2", name: "Fantasy", isPrivate: false, userId: mockUser.id },
+      ];
+      vi.mocked(mockDb.genre.findMany).mockResolvedValue(genres);
+
+      const result = await caller.getGenres();
+
+      expect(mockDb.genre.findMany).toHaveBeenCalledWith({
+        where: { userId: mockUser.id },
+        select: { id: true, name: true, isPrivate: true },
+        orderBy: { name: "asc" },
+      });
+      expect(result).toEqual({ genres });
+    });
+  });
+
+  describe("setPrivateGenres", () => {
+    it("marks the chosen Genres private, matching only the user's own Genres", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+
+      await caller.setPrivateGenres({ genreIds: ["g1", "g2"] });
+
+      expect(mockDb.genre.updateMany).toHaveBeenCalledWith({
+        where: { userId: mockUser.id, id: { in: ["g1", "g2"] } },
+        data: { isPrivate: true },
+      });
+    });
+
+    it("clears the private flag on the user's Genres that were not chosen", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+
+      await caller.setPrivateGenres({ genreIds: ["g1"] });
+
+      expect(mockDb.genre.updateMany).toHaveBeenCalledWith({
+        where: { userId: mockUser.id, id: { notIn: ["g1"] } },
+        data: { isPrivate: false },
+      });
+    });
+
+    it("recalculates the user's stats after saving", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+
+      await caller.setPrivateGenres({ genreIds: ["g1"] });
+
+      expect(recalculateAllUserStats).toHaveBeenCalledWith(mockDb, mockUser);
     });
   });
 
