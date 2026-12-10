@@ -7,7 +7,9 @@ import { ThemeProvider } from "next-themes";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "sonner";
 
+import ThemeAttributeSync from "@/components/theme/theme-attribute-sync";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { THEME_PRE_PAINT_SCRIPT } from "@/lib/theme/themes";
 import { TRPCProvider } from "@/trpc/client";
 
 // Self-hosted at build time by next/font; globals.css maps the sans, serif and mono tokens onto these variables.
@@ -30,7 +32,13 @@ const Layout = ({ children }: { children: React.ReactNode }): React.ReactElement
           suppressHydrationWarning
           style={{ scrollbarGutter: "stable" }}
         >
+          <head>
+            {/* Applies this device's Theme before the first paint; see THEME_PRE_PAINT_SCRIPT. */}
+            <script dangerouslySetInnerHTML={{ __html: THEME_PRE_PAINT_SCRIPT }} />
+          </head>
           <body className={`flex h-full w-full flex-col overflow-y-scroll antialiased`} suppressHydrationWarning>
+            <ThemeAttributeSync />
+            {/* next-themes owns Appearance (the light/dark class); the Theme is a separate data-theme attribute. */}
             <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
               <SidebarProvider className="h-full w-full" style={{ "--sidebar-width": "13rem" } as React.CSSProperties}>
                 <NuqsAdapter>{children}</NuqsAdapter>

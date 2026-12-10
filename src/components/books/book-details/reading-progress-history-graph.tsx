@@ -15,11 +15,11 @@ import { cn } from "@/lib/utils";
 const chartConfig = {
   progress: {
     label: "Progress",
-    color: "oklch(0.5854 0.2041 277.1173)",
+    color: "var(--chart-1)",
   },
   trend: {
     label: "Projected",
-    color: "oklch(0.5106 0.2301 276.9656)",
+    color: "var(--chart-2)",
   },
 } satisfies ChartConfig;
 
