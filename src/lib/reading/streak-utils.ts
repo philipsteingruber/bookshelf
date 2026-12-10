@@ -1,7 +1,6 @@
 import { subDays } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 
-import type { UserStats } from "@/generated/prisma/client";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 
 export const isToday = (date: Date, timezone: string = DEFAULT_TIMEZONE): boolean => {
@@ -31,15 +30,4 @@ export const calculateStreakUpdate = (
     return { newStreak: currentStreak + 1, shouldUpdate: true };
   }
   return { newStreak: 1, shouldUpdate: true };
-};
-
-export const validateCurrentStreak = (stats: UserStats, timezone: string = DEFAULT_TIMEZONE): number => {
-  if (!stats.lastQualifyingReadingDate) {
-    return 0;
-  }
-  if (isToday(stats.lastQualifyingReadingDate, timezone) || isYesterday(stats.lastQualifyingReadingDate, timezone)) {
-    return stats.currentStreak;
-  }
-
-  return 0;
 };

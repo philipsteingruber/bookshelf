@@ -1,9 +1,7 @@
 import { subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createFakeUserStats } from "@/lib/test-utils";
-
-import { calculateStreakUpdate, isToday, isYesterday, validateCurrentStreak } from "./streak-utils";
+import { calculateStreakUpdate, isToday, isYesterday } from "./streak-utils";
 
 const mockDate = new Date("2026-01-15T12:00:00Z");
 
@@ -85,91 +83,6 @@ describe("streak-utils", () => {
     it("uses UTC as default timezone", () => {
       const date = new Date("2026-01-14T12:00:00Z");
       expect(isYesterday(date)).toBe(true);
-    });
-  });
-
-  describe("validateCurrentStreak", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(mockDate);
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it("returns 0 when lastQualifyingReadingDate is null", () => {
-      const stats = createFakeUserStats({
-        currentStreak: 10,
-        lastQualifyingReadingDate: null,
-      });
-
-      expect(validateCurrentStreak(stats, "UTC")).toBe(0);
-    });
-
-    it("returns currentStreak when lastQualifyingReadingDate is today", () => {
-      const stats = createFakeUserStats({
-        currentStreak: 5,
-        lastQualifyingReadingDate: mockDate,
-      });
-
-      expect(validateCurrentStreak(stats, "UTC")).toBe(5);
-    });
-
-    it("returns currentStreak when lastQualifyingReadingDate is yesterday", () => {
-      const stats = createFakeUserStats({
-        currentStreak: 5,
-        lastQualifyingReadingDate: subDays(mockDate, 1),
-      });
-
-      expect(validateCurrentStreak(stats, "UTC")).toBe(5);
-    });
-
-    it("returns 0 when lastQualifyingReadingDate is older than yesterday", () => {
-      const stats = createFakeUserStats({
-        currentStreak: 10,
-        lastQualifyingReadingDate: subDays(mockDate, 2),
-      });
-
-      expect(validateCurrentStreak(stats, "UTC")).toBe(0);
-    });
-
-    it("respects timezone when validating streak", () => {
-      // 2026-01-14T22:00:00Z is Jan 14 in UTC (yesterday), but Jan 15 in UTC+5 (today)
-      const date = new Date("2026-01-14T22:00:00Z");
-      const stats = createFakeUserStats({
-        currentStreak: 5,
-        lastQualifyingReadingDate: date,
-      });
-
-      // In UTC, this is yesterday, so streak is valid
-      expect(validateCurrentStreak(stats, "UTC")).toBe(5);
-
-      // In UTC+5, this is today, so streak is also valid
-      expect(validateCurrentStreak(stats, "Asia/Karachi")).toBe(5);
-    });
-
-    it("invalidates streak based on timezone", () => {
-      // 2026-01-13T22:00:00Z is Jan 13 in UTC (2 days ago), but Jan 14 in UTC+5 (yesterday)
-      const date = new Date("2026-01-13T22:00:00Z");
-      const stats = createFakeUserStats({
-        currentStreak: 5,
-        lastQualifyingReadingDate: date,
-      });
-
-      // In UTC, this is 2 days ago, so streak is broken
-      expect(validateCurrentStreak(stats, "UTC")).toBe(0);
-
-      // In UTC+5, this is yesterday, so streak is valid
-      expect(validateCurrentStreak(stats, "Asia/Karachi")).toBe(5);
-    });
-
-    it("uses UTC as default timezone", () => {
-      const stats = createFakeUserStats({
-        currentStreak: 5,
-        lastQualifyingReadingDate: mockDate,
-      });
-
-      expect(validateCurrentStreak(stats)).toBe(5);
     });
   });
 
