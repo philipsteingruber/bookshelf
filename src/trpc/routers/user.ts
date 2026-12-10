@@ -1,9 +1,9 @@
 import z from "zod";
 
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book";
+import { isBookPrivate, PRIVACY_GENRES_INCLUDE, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
-import { calculateYearlyStats, getYearInTimezone, isToday, validateCurrentStreak } from "@/lib/reading";
+import { calculateYearlyStats, computeReadingStats, getYearInTimezone } from "@/lib/reading";
 import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
@@ -126,23 +126,30 @@ export const userRouter = createTRPCRouter({
   getUserStats: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Getting user stats");
 
-    const stats = await ctx.db.userStats.upsert({
-      where: { userId: ctx.currentUser.id },
-      create: { userId: ctx.currentUser.id },
-      update: {},
-    });
+    const { minimumPagesForStreak, timezone } = ctx.currentUser;
 
-    const timezone = ctx.currentUser.timezone;
-    const validatedStreak = validateCurrentStreak(stats, timezone);
+    const progress = await ctx.db.readingProgress.findMany({
+      where: { userId: ctx.currentUser.id },
+      include: {
+        book: {
+          select: { pageCount: true, id: true, title: true, finishedAt: true, ...PRIVACY_SELECT },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    // Progress on Private Books counts toward none of the reading stats (ADR 0003).
+    const countedProgress = progress.filter((entry) => !isBookPrivate(entry.book));
+
+    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, new Date());
 
     return {
-      currentStreak: validatedStreak,
+      currentStreak: stats.currentStreak,
       longestStreak: stats.longestStreak,
       lastReadingDate: stats.lastReadingDate,
-      isActiveToday: stats.lastReadingDate ? isToday(stats.lastReadingDate, timezone) : false,
+      isActiveToday: stats.isActiveToday,
       totalPagesRead: stats.totalPagesRead,
       totalActiveDays: stats.totalActiveDays,
-      streakThreshold: ctx.currentUser.minimumPagesForStreak,
+      streakThreshold: minimumPagesForStreak,
       timezone,
     };
   }),
