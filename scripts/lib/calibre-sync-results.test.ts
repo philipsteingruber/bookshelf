@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { computeResults } from "./calibre-sync-results";
+import { computeResults, hasGenreChanges } from "./calibre-sync-results";
 import type { BookshelfBook } from "./calibre-sync-results";
 
 function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSync {
@@ -48,6 +48,7 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     publishedYear: null,
     summary: null,
     rating: null,
+    genres: [],
     ...overrides,
   };
 }
@@ -430,7 +431,50 @@ describe("computeResults — progress drop on a READ book", () => {
       progressSkips: [],
       metadataUpdates: [],
       ratingUpdates: [],
+      genreUpdates: [],
       notInCalibre: [],
     });
+  });
+});
+
+describe("computeResults — genre updates", () => {
+  it("replaces a matched book's Genres with the canonical genres of its Calibre tags", () => {
+    const calibre = makeCalibре({ tags: ["fantasy", "Uncategorized", "Horror"] });
+    const bookshelf = makeBookshelf({ genres: ["Romance"] });
+    const { genreUpdates } = computeResults([calibre], [bookshelf]);
+    expect(genreUpdates).toEqual([
+      { calibreBook: calibre, bookshelfBook: bookshelf, newGenres: ["Fantasy", "Horror"] },
+    ]);
+  });
+
+  it("leaves a matched book alone when it already has exactly its tags' Genres, in any order", () => {
+    const calibre = makeCalibре({ tags: ["Horror", "Fantasy"] });
+    const bookshelf = makeBookshelf({ genres: ["Horror", "Fantasy"] });
+    const { genreUpdates } = computeResults([calibre], [bookshelf]);
+    expect(genreUpdates).toEqual([]);
+  });
+
+  it("removes every Genre from a matched book whose tags no longer include a canonical genre", () => {
+    const calibre = makeCalibре({ tags: ["Uncategorized"] });
+    const bookshelf = makeBookshelf({ genres: ["Horror"] });
+    const { genreUpdates } = computeResults([calibre], [bookshelf]);
+    expect(genreUpdates[0]!.newGenres).toEqual([]);
+  });
+});
+
+describe("hasGenreChanges", () => {
+  it("reports a change when a matched book's Genres are replaced", () => {
+    const results = computeResults([makeCalibре({ tags: ["Horror"] })], [makeBookshelf()]);
+    expect(hasGenreChanges(results)).toBe(true);
+  });
+
+  it("reports a change when a book to create has a canonical genre", () => {
+    const results = computeResults([makeCalibре({ tags: ["Horror"] })], []);
+    expect(hasGenreChanges(results)).toBe(true);
+  });
+
+  it("reports no change when books to create have no canonical genre", () => {
+    const results = computeResults([makeCalibре({ tags: ["Uncategorized"] })], []);
+    expect(hasGenreChanges(results)).toBe(false);
   });
 });

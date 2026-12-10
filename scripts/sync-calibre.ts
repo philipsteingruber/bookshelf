@@ -13,6 +13,7 @@ import {
   createTitleSort,
   estimateKepubPageCount,
   syncBookAuthors,
+  syncBookGenres,
   upsertSeries,
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
@@ -21,9 +22,12 @@ import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
 import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
+import { toGenreNames } from "./lib/genre-allowlist";
 import {
   computeResults,
+  hasGenreChanges,
   type BookUpdate,
+  type GenreUpdate,
   type MetadataUpdate,
   type ProgressUpdate,
   type RatingUpdate,
@@ -75,8 +79,10 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
     const pct = b.readPercent ? ` (${b.readPercent}%)` : "";
     const pages = pageCountMap.has(b.calibreId) ? ` | Pages: ${pageCountMap.get(b.calibreId)}` : "";
     const started = b.datestarted ? ` | Started: ${b.datestarted.toISOString().slice(0, 10)}` : "";
+    const genres = toGenreNames(b.tags);
+    const genreSuffix = genres.length > 0 ? ` | Genres: ${genres.join(", ")}` : "";
     console.log(`  • ${formatBook(b.title, b.author, b.seriesName, b.seriesIndex)}`);
-    console.log(`    Status: ${derived}${pct}${pages}${started}`);
+    console.log(`    Status: ${derived}${pct}${pages}${started}${genreSuffix}`);
   }
 
   const bookUpdatesWithStatus = results.bookUpdates.filter((u) => u.newStatus !== null);
@@ -126,6 +132,15 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
     console.log(`    ${oldStars} → ${newRating}★`);
   }
 
+  const genreLabel = apply ? "UPDATED GENRES" : "WOULD UPDATE GENRES";
+  console.log(`\n${genreLabel} (${results.genreUpdates.length})`);
+  for (const { bookshelfBook, newGenres } of results.genreUpdates) {
+    const from = bookshelfBook.genres.length > 0 ? bookshelfBook.genres.join(", ") : "(none)";
+    const to = newGenres.length > 0 ? newGenres.join(", ") : "(none)";
+    console.log(`  • ${formatBook(bookshelfBook.title, bookshelfBook.author, null, null)}`);
+    console.log(`    ${from} → ${to}`);
+  }
+
   const progressLabel = apply ? "LOGGED PROGRESS" : "WOULD LOG PROGRESS";
   console.log(`\n${progressLabel} (${results.progressUpdates.length})`);
   for (const { calibreBook, bookshelfBook, newProgress } of results.progressUpdates) {
@@ -160,6 +175,7 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
     console.log(`Would log:            ${pad(results.progressUpdates.length)}`);
     console.log(`Would update meta:    ${pad(results.metadataUpdates.length)}${renameSuffix}`);
     console.log(`Would update ratings: ${pad(results.ratingUpdates.length)}`);
+    console.log(`Would update genres:  ${pad(results.genreUpdates.length)}`);
     if (results.progressSkips.length > 0) {
       console.log(`Skipped (no change):  ${pad(results.progressSkips.length)}`);
     }
@@ -174,6 +190,7 @@ function printApplySummary(
   updateErrors: string[],
   metadataErrors: string[],
   ratingErrors: string[],
+  genreErrors: string[],
   progressErrors: string[],
 ): void {
   const pad = (n: number): string => String(n).padStart(3);
@@ -187,6 +204,7 @@ function printApplySummary(
   console.log(`Logged progress:      ${pad(results.progressUpdates.length - progressErrors.length)}`);
   console.log(`Updated metadata:     ${pad(results.metadataUpdates.length - metadataErrors.length)}${renameSuffix}`);
   console.log(`Updated ratings:      ${pad(results.ratingUpdates.length - ratingErrors.length)}`);
+  console.log(`Updated genres:       ${pad(results.genreUpdates.length - genreErrors.length)}`);
   if (results.progressSkips.length > 0) {
     console.log(`Skipped (no change):  ${pad(results.progressSkips.length)}`);
   }
@@ -258,6 +276,7 @@ async function applyCreates(
         });
 
         await syncBookAuthors(tx, authorNames, created.id, userId);
+        await syncBookGenres(tx, toGenreNames(b.tags), created.id, userId);
 
         // Mirror the web UI's "log progress" action (createReadingProgressInstance):
         // a book imported with real reading progress gets a ReadingProgress row,
@@ -390,6 +409,21 @@ async function applyRatingUpdates(ratingUpdates: RatingUpdate[]): Promise<string
   return errors;
 }
 
+// Replaces Genre links only; privacyMode is never touched by the sync (ADR 0003).
+async function applyGenreUpdates(genreUpdates: GenreUpdate[], userId: string): Promise<string[]> {
+  const errors: string[] = [];
+  for (const { bookshelfBook, newGenres } of genreUpdates) {
+    try {
+      await prisma.$transaction(async (tx) => {
+        await syncBookGenres(tx, newGenres, bookshelfBook.id, userId);
+      });
+    } catch (err) {
+      errors.push(`Failed to update genres for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
+    }
+  }
+  return errors;
+}
+
 async function applyProgressUpdates(progressUpdates: ProgressUpdate[], userId: string): Promise<string[]> {
   const errors: string[] = [];
   for (const { bookshelfBook, newProgress } of progressUpdates) {
@@ -493,11 +527,15 @@ async function main(): Promise<void> {
         publishedYear: true,
         summary: true,
         rating: true,
+        genres: { select: { name: true } },
       },
     });
     console.log(`Loaded ${bookshelfBooks.length} books from bookshelf`);
 
-    const results = computeResults(calibreBooks, bookshelfBooks);
+    const results = computeResults(
+      calibreBooks,
+      bookshelfBooks.map((b) => ({ ...b, genres: b.genres.map((g) => g.name) })),
+    );
     const pageCountMap = await computePageCounts(results.toCreate);
     printResults(results, apply, pageCountMap);
 
@@ -510,15 +548,24 @@ async function main(): Promise<void> {
       const updateErrors = await applyBookUpdates(results.bookUpdates);
       const metadataErrors = await applyMetadataUpdates(results.metadataUpdates, user.id);
       const ratingErrors = await applyRatingUpdates(results.ratingUpdates);
+      const genreErrors = await applyGenreUpdates(results.genreUpdates, user.id);
       const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
 
-      if (results.progressUpdates.length > 0 || createdProgressLogged > 0) {
+      // Genre changes can flip a book's automatic privacy, which changes what the stats count.
+      if (results.progressUpdates.length > 0 || createdProgressLogged > 0 || hasGenreChanges(results)) {
         await recalculateAllUserStats(prisma, user);
       }
 
-      printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, progressErrors);
+      printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, genreErrors, progressErrors);
 
-      const allErrors = [...createErrors, ...updateErrors, ...metadataErrors, ...ratingErrors, ...progressErrors];
+      const allErrors = [
+        ...createErrors,
+        ...updateErrors,
+        ...metadataErrors,
+        ...ratingErrors,
+        ...genreErrors,
+        ...progressErrors,
+      ];
       if (allErrors.length > 0) {
         console.log(`\n=== Errors (${allErrors.length}) ===`);
         for (const msg of allErrors) {
