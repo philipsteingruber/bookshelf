@@ -15,7 +15,7 @@ const Page = async (): Promise<React.ReactElement> => {
     <>
       <PageHeader
         title="Add a book"
-        description="Fill in the form below, and click the Upload button to upload a cover image."
+        description="Fill in the form below. For a cover image, drop in a file or enter an image URL."
       />
       <div className="flex h-full w-full flex-col items-center justify-center">
         <CreateBookForm />
