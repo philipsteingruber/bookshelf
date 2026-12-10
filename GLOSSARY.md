@@ -9,7 +9,7 @@ A retrospective of one calendar year of reading, made up of a **Story** followed
 _Avoid_: Wrapped, recap, annual report
 
 **Story**:
-The click-through sequence of full-screen slides that presents a **Year in Review** one stat at a time.
+The sequence of full-screen slides that presents a **Year in Review** one stat at a time. It plays on its own, each slide staying up for its own duration (longer for slides with lists), and stops on the **Summary Card**; the reader can pause it, or move between slides at any time. It starts paused when the reader prefers reduced motion.
 _Avoid_: Slideshow, carousel
 
 **Summary Card**:
