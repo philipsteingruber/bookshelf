@@ -123,6 +123,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   return NextResponse.json({
     books,
-    streak: computeAutomationStreak(allProgress, user),
+    streak: computeAutomationStreak(allProgress, user, new Date()),
   });
 }

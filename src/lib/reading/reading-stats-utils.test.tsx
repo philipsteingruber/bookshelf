@@ -30,7 +30,7 @@ describe("reading-stats-utils", () => {
       vi.useRealTimers();
     });
     it("returns zero streak when given an empty array", () => {
-      const result = calculateStreakDetails([]);
+      const result = calculateStreakDetails([], 0, "UTC", mockDate);
 
       expect(result).toEqual({
         currentStreak: 0,
@@ -45,7 +45,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateStreakDetails([readingProgress]);
+      const result = calculateStreakDetails([readingProgress], 0, "UTC", mockDate);
 
       expect(result.isActiveToday).toEqual(true);
     });
@@ -55,7 +55,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateStreakDetails([readingProgress]);
+      const result = calculateStreakDetails([readingProgress], 0, "UTC", mockDate);
 
       expect(result.currentStreak).toEqual(1);
     });
@@ -65,7 +65,7 @@ describe("reading-stats-utils", () => {
         createdAt: subDays(new Date(), 1),
       });
 
-      const result = calculateStreakDetails([readingProgress]);
+      const result = calculateStreakDetails([readingProgress], 0, "UTC", mockDate);
 
       expect(result.currentStreak).toEqual(1);
       expect(result.isActiveToday).toEqual(false);
@@ -76,7 +76,7 @@ describe("reading-stats-utils", () => {
         createdAt: subDays(new Date(), 3),
       });
 
-      const result = calculateStreakDetails([readingProgress]);
+      const result = calculateStreakDetails([readingProgress], 0, "UTC", mockDate);
 
       expect(result.currentStreak).toEqual(0);
       expect(result.isActiveToday).toEqual(false);
@@ -87,7 +87,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateStreakDetails([readingProgress]);
+      const result = calculateStreakDetails([readingProgress], 0, "UTC", mockDate);
 
       expect(result.currentStreak).toEqual(1);
       expect(result.longestStreak).toEqual(1);
@@ -104,7 +104,12 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateStreakDetails([firstReadingProgress, secondReadingProgress, thirdReadingProgress]);
+      const result = calculateStreakDetails(
+        [firstReadingProgress, secondReadingProgress, thirdReadingProgress],
+        0,
+        "UTC",
+        mockDate,
+      );
 
       expect(result.currentStreak).toEqual(3);
       expect(result.longestStreak).toEqual(3);
@@ -130,13 +135,18 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateStreakDetails([
-        firstOldReadingProgress,
-        secondOldReadingProgress,
-        thirdOldReadingProgress,
-        firstNewReadingProgress,
-        secondNewReadingProgress,
-      ]);
+      const result = calculateStreakDetails(
+        [
+          firstOldReadingProgress,
+          secondOldReadingProgress,
+          thirdOldReadingProgress,
+          firstNewReadingProgress,
+          secondNewReadingProgress,
+        ],
+        0,
+        "UTC",
+        mockDate,
+      );
 
       expect(result.currentStreak).toEqual(2);
       expect(result.longestStreak).toEqual(3);
@@ -157,12 +167,12 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateStreakDetails([
-        firstOldReadingProgress,
-        secondOldReadingProgress,
-        firstNewReadingProgress,
-        secondNewReadingProgress,
-      ]);
+      const result = calculateStreakDetails(
+        [firstOldReadingProgress, secondOldReadingProgress, firstNewReadingProgress, secondNewReadingProgress],
+        0,
+        "UTC",
+        mockDate,
+      );
 
       expect(result.currentStreak).toEqual(2);
       expect(result.longestStreak).toEqual(2);
@@ -191,7 +201,7 @@ describe("reading-stats-utils", () => {
       });
 
       // With threshold of 30, only day 2 and 3 qualify
-      const result = calculateStreakDetails([firstProgress, secondProgress, thirdProgress], 30);
+      const result = calculateStreakDetails([firstProgress, secondProgress, thirdProgress], 30, "UTC", mockDate);
 
       expect(result.currentStreak).toEqual(2);
       expect(result.longestStreak).toEqual(2);
@@ -220,11 +230,16 @@ describe("reading-stats-utils", () => {
       });
 
       // In UTC, these are on different days (Jan 14 and Jan 15)
-      const resultUTC = calculateStreakDetails([lateNightProgress, earlyMorningProgress], 0, "UTC");
+      const resultUTC = calculateStreakDetails([lateNightProgress, earlyMorningProgress], 0, "UTC", mockDate);
       expect(resultUTC.longestStreak).toEqual(2);
 
       // In Europe/Paris, both are on Jan 15 (same day)
-      const resultParis = calculateStreakDetails([lateNightProgress, earlyMorningProgress], 0, "Europe/Paris");
+      const resultParis = calculateStreakDetails(
+        [lateNightProgress, earlyMorningProgress],
+        0,
+        "Europe/Paris",
+        mockDate,
+      );
       expect(resultParis.longestStreak).toEqual(1);
     });
   });
@@ -337,7 +352,7 @@ describe("reading-stats-utils", () => {
       vi.useRealTimers();
     });
     it("returns zero stats when given empty array", () => {
-      const result = calculateDailyStats([]);
+      const result = calculateDailyStats([], "UTC", mockDate);
 
       expect(result).toEqual({
         averagePagesPerDay: 0,
@@ -353,7 +368,7 @@ describe("reading-stats-utils", () => {
         progress: 100,
       });
 
-      const result = calculateDailyStats([readingProgress]);
+      const result = calculateDailyStats([readingProgress], "UTC", mockDate);
 
       expect(result).toEqual({
         averagePagesPerDay: 0,
@@ -374,7 +389,11 @@ describe("reading-stats-utils", () => {
         progress: 100,
       });
 
-      const result = calculateDailyStats([firstReadingProgressWithBook, secondReadingProgressWithBook]);
+      const result = calculateDailyStats(
+        [firstReadingProgressWithBook, secondReadingProgressWithBook],
+        "UTC",
+        mockDate,
+      );
 
       expect(result.pagesToday).toEqual(fakeBook.pageCount);
     });
@@ -400,12 +419,11 @@ describe("reading-stats-utils", () => {
         progress: 100,
       });
 
-      const result = calculateDailyStats([
-        firstReadingProgressBook1,
-        firstReadingProgressBook2,
-        secondReadingProgressBook1,
-        secondReadingProgressBook2,
-      ]);
+      const result = calculateDailyStats(
+        [firstReadingProgressBook1, firstReadingProgressBook2, secondReadingProgressBook1, secondReadingProgressBook2],
+        "UTC",
+        mockDate,
+      );
 
       expect(result.pagesToday).toEqual((firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0));
     });
@@ -428,7 +446,7 @@ describe("reading-stats-utils", () => {
       const totalPagesRead = (endProgress / 100) * (fakeBook.pageCount ?? 0);
       const activeDays = 2;
 
-      const result = calculateDailyStats([firstProgress, secondProgress]);
+      const result = calculateDailyStats([firstProgress, secondProgress], "UTC", mockDate);
 
       expect(result.averagePagesPerDay).toEqual(totalPagesRead / activeDays);
     });
@@ -462,12 +480,11 @@ describe("reading-stats-utils", () => {
         progress: 100,
       });
 
-      const result = calculateDailyStats([
-        firstReadingProgressBook1,
-        firstReadingProgressBook2,
-        secondReadingProgressBook1,
-        secondReadingProgressBook2,
-      ]);
+      const result = calculateDailyStats(
+        [firstReadingProgressBook1, firstReadingProgressBook2, secondReadingProgressBook1, secondReadingProgressBook2],
+        "UTC",
+        mockDate,
+      );
 
       expect(result.pagesToday).toEqual(fakeBookWithPages.pageCount);
     });
@@ -491,7 +508,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress]);
+      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress], "UTC", mockDate);
 
       expect(result.pagesToday).toEqual(totalPagesRead);
     });
@@ -510,7 +527,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress]);
+      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress], "UTC", mockDate);
 
       expect(result.pagesToday).toEqual(100);
     });
@@ -530,7 +547,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date("2026-02-01T10:00:00Z"),
       });
 
-      const result = calculateDailyStats([firstProgress, secondProgress], "UTC");
+      const result = calculateDailyStats([firstProgress, secondProgress], "UTC", mockDate);
 
       expect(result.averagePagesPerDay).toBeGreaterThanOrEqual(0);
     });
@@ -928,7 +945,7 @@ describe("reading-stats-utils", () => {
     });
 
     it("returns combined stats from all calculation functions", () => {
-      const result = calculateReadingStats([]);
+      const result = calculateReadingStats([], 0, "UTC", mockDate);
 
       expect(result).toMatchObject({
         daily: {
