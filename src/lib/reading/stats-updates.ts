@@ -1,6 +1,6 @@
 import type { PrismaClient, User } from "@/generated/prisma/client";
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book/privacy";
+import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book/privacy";
 
 import { calculateOverallStats, calculateStreakDetails, getQualifyingDays } from "./reading-stats-utils";
 
@@ -26,22 +26,22 @@ export const recalculateAllUserStats = async (db: TransactionClient | PrismaClie
           id: true,
           title: true,
           finishedAt: true,
-          privacyMode: true,
-          ...PRIVACY_GENRES_INCLUDE,
+          ...PRIVACY_SELECT,
         },
       },
     },
     orderBy: { createdAt: "asc" },
   });
-  const allProgress = allUserProgress.filter((entry) => !isBookPrivate(entry.book));
+  const nonPrivateProgress = allUserProgress.filter((entry) => !isBookPrivate(entry.book));
 
-  const streakDetails = calculateStreakDetails(allProgress, user.minimumPagesForStreak, user.timezone);
-  const overallStats = calculateOverallStats(allProgress, user.timezone);
-  const qualifyingDayKeys = getQualifyingDays(allProgress, user.minimumPagesForStreak, user.timezone);
+  const streakDetails = calculateStreakDetails(nonPrivateProgress, user.minimumPagesForStreak, user.timezone);
+  const overallStats = calculateOverallStats(nonPrivateProgress, user.timezone);
+  const qualifyingDayKeys = getQualifyingDays(nonPrivateProgress, user.minimumPagesForStreak, user.timezone);
   const lastQualifyingReadingDate =
     qualifyingDayKeys.length > 0 ? parseDateKey(qualifyingDayKeys[qualifyingDayKeys.length - 1]) : null;
 
-  const lastReadingDate = allProgress.length > 0 ? allProgress[allProgress.length - 1].createdAt : null;
+  const lastReadingDate =
+    nonPrivateProgress.length > 0 ? nonPrivateProgress[nonPrivateProgress.length - 1].createdAt : null;
 
   await db.userStats.upsert({
     where: { userId: user.id },

@@ -10,6 +10,7 @@ import {
   createFakeUser,
   createFakeUserStats,
   createMockCaller,
+  createMockDb,
 } from "@/lib/test-utils";
 import type * as StatsUpdates from "@/lib/reading/stats-updates";
 import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
@@ -635,9 +636,29 @@ describe("userRouter", () => {
   });
 
   describe("setPrivateGenres", () => {
+    type MockDb = ReturnType<typeof createMockCaller>["mockDb"];
+
+    // setPrivateGenres recalculates stats; give each mock DB an empty reading
+    // history to recalculate from, and run its transaction on the same client.
+    const createSetPrivateGenresCaller = (): ReturnType<typeof createMockCaller<typeof userRouter>> => {
+      const mockCaller = createMockCaller(userRouter);
+      vi.mocked(mockCaller.mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockCaller.mockDb.$transaction).mockImplementation(async (callback) => callback(mockCaller.mockDb));
+      return mockCaller;
+    };
+
+    // A transaction client separate from ctx.db, so a test can tell a write made
+    // inside the transaction from one made outside it. A callback that throws
+    // rejects the transaction, which Prisma rolls back.
+    const createTransactionClient = (mockDb: MockDb): MockDb => {
+      const tx = createMockDb();
+      vi.mocked(tx.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(tx));
+      return tx;
+    };
+
     it("marks the chosen Genres private, matching only the user's own Genres", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
 
       await caller.setPrivateGenres({ genreIds: ["g1", "g2"] });
 
@@ -648,8 +669,7 @@ describe("userRouter", () => {
     });
 
     it("clears the private flag on the user's Genres that were not chosen", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
 
       await caller.setPrivateGenres({ genreIds: ["g1"] });
 
@@ -660,12 +680,29 @@ describe("userRouter", () => {
     });
 
     it("recalculates the user's stats after saving", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
 
       await caller.setPrivateGenres({ genreIds: ["g1"] });
 
       expect(recalculateAllUserStats).toHaveBeenCalledWith(mockDb, mockUser);
+    });
+
+    it("recalculates stats inside the transaction that saves the Private Genres", async () => {
+      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
+      const tx = createTransactionClient(mockDb);
+
+      await caller.setPrivateGenres({ genreIds: ["g1"] });
+
+      expect(recalculateAllUserStats).toHaveBeenCalledWith(tx, mockUser);
+    });
+
+    it("leaves the Private Genres uncommitted when recalculating stats fails", async () => {
+      const { mockDb, caller } = createSetPrivateGenresCaller();
+      const tx = createTransactionClient(mockDb);
+      vi.mocked(tx.userStats.upsert).mockRejectedValue(new Error("stats write failed"));
+
+      await expect(caller.setPrivateGenres({ genreIds: ["g1"] })).rejects.toThrow();
+      expect(mockDb.genre.updateMany).not.toHaveBeenCalled();
     });
   });
 

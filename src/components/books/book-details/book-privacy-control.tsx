@@ -33,8 +33,9 @@ const BookPrivacyControl = ({ book }: { book: BookWithPrivacy }): React.ReactEle
   } = trpc.book.setPrivacy.useMutation({
     onSuccess: ({ privacyMode }) => {
       toast.success(`Privacy set to ${PRIVACY_MODE_LABELS[privacyMode]}`);
-      trpcUtils.book.getBook.invalidate(book.id);
-      trpcUtils.book.getBooks.invalidate();
+      // Privacy feeds the dashboard lists, stats, goal and Year in Review as well as
+      // the book itself, so refetch everything rather than guess which queries moved.
+      trpcUtils.invalidate();
     },
     onError: () => {
       toast.error("Failed to update privacy");

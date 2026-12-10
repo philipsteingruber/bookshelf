@@ -3,7 +3,7 @@ import { subDays } from "date-fns";
 import z from "zod";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book";
+import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 
@@ -428,8 +428,7 @@ export const readingProgressRouter = createTRPCRouter({
               title: true,
               pageCount: true,
               finishedAt: true,
-              privacyMode: true,
-              ...PRIVACY_GENRES_INCLUDE,
+              ...PRIVACY_SELECT,
             },
           },
         },

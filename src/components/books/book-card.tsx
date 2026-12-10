@@ -6,8 +6,8 @@ import Link from "next/link";
 import BookCoverFallback from "@/components/books/book-cover-fallback";
 import PrivateBadge from "@/components/books/private-badge";
 import { useImageError } from "@/hooks/ui";
-import type { BookWithSeries } from "@/lib/types/book";
-import { type EffectivePrivacy, formatSeriesIndex } from "@/lib/book";
+import type { BookWithSeries, WithPrivacy } from "@/lib/types/book";
+import { formatSeriesIndex } from "@/lib/book";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
@@ -18,7 +18,7 @@ import { StarRating } from "../ui/star-rating";
 import ReadStatusButton from "./readstatus-button";
 
 interface BookCardProps {
-  book: BookWithSeries & { privacy: EffectivePrivacy };
+  book: WithPrivacy<BookWithSeries>;
   showStatusButton: boolean;
   showRating?: boolean;
   className?: string;

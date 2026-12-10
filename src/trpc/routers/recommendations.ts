@@ -6,7 +6,7 @@ import z from "zod";
 
 import { env } from "@/env";
 import { ReadStatus } from "@/generated/prisma/enums";
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book/privacy";
+import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book/privacy";
 import { performanceLogger } from "@/lib/common/logger";
 import { CLASSIFICATION_MODEL, RECOMMENDATIONS_MODEL } from "@/lib/constants";
 
@@ -409,7 +409,7 @@ export const recommendationsRouter = createTRPCRouter({
       const fetchHistoryTimer = performanceLogger("DB: Fetch reading history and classify intent", 1000, ctx.logger);
       fetchHistoryTimer.start();
 
-      const [intent, recentlyReadBooks, allBooks] = await Promise.all([
+      const [intent, recentlyReadBooksIncludingPrivate, allBooks] = await Promise.all([
         classifyIntent(input.prompt, ctx.logger),
         ctx.db.book.findMany({
           where: {
@@ -417,7 +417,7 @@ export const recommendationsRouter = createTRPCRouter({
             status: ReadStatus.READ,
             finishedAt: { gte: subMonths(new Date(), 6) },
           },
-          select: { title: true, author: true, rating: true, privacyMode: true, ...PRIVACY_GENRES_INCLUDE },
+          select: { title: true, author: true, rating: true, ...PRIVACY_SELECT },
           orderBy: { rating: { sort: "desc", nulls: "last" } },
         }),
         // Every owned book, Private Books included, so none of them is recommended.
@@ -427,8 +427,8 @@ export const recommendationsRouter = createTRPCRouter({
         }),
       ]);
       // Private Books aren't a taste signal, but stay in allBooks above (ADR 0003).
-      const readBooks = recentlyReadBooks.filter((book) => !isBookPrivate(book));
-      fetchHistoryTimer.end({ readCount: readBooks.length, totalCount: allBooks.length });
+      const nonPrivateRecentlyReadBooks = recentlyReadBooksIncludingPrivate.filter((book) => !isBookPrivate(book));
+      fetchHistoryTimer.end({ readCount: nonPrivateRecentlyReadBooks.length, totalCount: allBooks.length });
 
       const excludedStatuses: ReadStatus[] = [ReadStatus.READ, ReadStatus.READING, ReadStatus.DNF];
       const ownedUnreadStatuses: ReadStatus[] = [ReadStatus.TO_READ, ReadStatus.READ_NEXT];
@@ -439,7 +439,9 @@ export const recommendationsRouter = createTRPCRouter({
       const excludedSet = new Set(excludedBooks.map((b) => b.title.trim().toLowerCase()));
       const ownedUnreadSet = new Set(ownedUnreadBooks.map((b) => b.title.trim().toLowerCase()));
 
-      const readBooksContext = readBooks.map((b) => `- ${b.title} by ${b.author} ${ratingStars(b.rating)}`).join("\n");
+      const readBooksContext = nonPrivateRecentlyReadBooks
+        .map((b) => `- ${b.title} by ${b.author} ${ratingStars(b.rating)}`)
+        .join("\n");
       const excludedContext = excludedBooks.map((b) => `${b.title} by ${b.author}`).join(", ");
       const ownedUnreadContext = ownedUnreadBooks.map((b) => `${b.title} by ${b.author}`).join(", ");
 

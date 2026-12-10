@@ -21,6 +21,7 @@ export {
   isPrivateBookWhere,
   notPrivateBookWhere,
   PRIVACY_GENRES_INCLUDE,
+  PRIVACY_SELECT,
   withEffectivePrivacy,
 } from "./privacy";
 export type { EffectivePrivacy, PrivacyGenre, PrivacyInput } from "./privacy";
