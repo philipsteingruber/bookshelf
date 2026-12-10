@@ -6,7 +6,7 @@ Full table and column references: `docs/agents/calibre-schema.md` and `docs/agen
 
 ## Container lifecycle
 
-The sync stops the CWA container before reading either database and always restarts it on completion, including on error or early exit. `process.exit()` bypasses the `finally` block that restarts the container, so any new validation or early exit runs _before_ `stopContainer()`.
+The sync opens both databases read-only and never stops the CWA container. The scripts that still stop it (`backfill-page-count`, `check-missing-goodreads-ids`, `enrich-isbns`) stop it with `stopContainer()` and always restart it on completion, including on error or early exit. In those scripts, `process.exit()` bypasses the `finally` block that restarts the container, so any new validation or early exit runs _before_ `stopContainer()`.
 
 ## Calibre (`E:\docker\data\calibre-library\metadata.db`)
 
@@ -26,3 +26,9 @@ Calibre/CWA IDs and bookshelf IDs are independent namespaces: CWA book 317 is no
 ## Book creation and stats
 
 A book created with reading progress (`readPercent > 0`) also gets a `ReadingProgress` row in the same transaction, dated now, mirroring the web UI's log-progress action (`createReadingProgressInstance`), so it counts toward page and streak stats. A book created without progress, including one marked read in CWA with no KOReader progress (`read_status = 1`, `readPercent` null), gets no row, matching the UI's "mark as read"; it still counts in yearly books finished via `finishedAt`. Stats are recalculated whenever `ReadingProgress` rows are written, by updates or by creation.
+
+## Genres
+
+The sync reads each book's Calibre tags (`tags` + `books_tags_link`) and turns the ones on the canonical genre allowlist into Genres; every other tag, including `Uncategorized`, is ignored. Matching is case-insensitive and stores the canonical spelling. On every run it upserts the user's Genres by name (never touching `isPrivate`, never deleting a Genre) and replaces each created or updated book's Genre links. Genres are only ever looked up within the book's own user. Stats are recalculated when any book's Genres change, since that can flip automatic privacy. Nothing is written back to Calibre, and `privacyMode` is never touched.
+
+The allowlist lives in `scripts/lib/genre-allowlist.ts`, copied from `CANONICAL_TAGS` (minus `Uncategorized`) in `scripts/shared/tag_taxonomy.py` in the homelab repo. **Update it whenever the homelab taxonomy changes**, or new genres will be silently dropped.

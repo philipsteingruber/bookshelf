@@ -1,5 +1,6 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
 
+import { toGenreNames } from "./genre-allowlist";
 import { buildCompositeKey } from "./normalizer";
 import { deriveStatus, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
 import type { CalibreBookSync } from "./calibre-sync-reader";
@@ -21,6 +22,7 @@ export interface BookshelfBook {
   publishedYear: number | null;
   summary: string | null;
   rating: number | null; // bookshelf scale: 1–5
+  genres: string[]; // names of the Genres currently linked to the book
 }
 
 export interface BookUpdate {
@@ -69,6 +71,13 @@ export interface RatingUpdate {
   newRating: number; // bookshelf scale: 1–5
 }
 
+export interface GenreUpdate {
+  calibreBook: CalibreBookSync;
+  bookshelfBook: BookshelfBook;
+  // The book's complete new set of Genre names; it replaces the current links.
+  newGenres: string[];
+}
+
 export interface SyncResults {
   toCreate: CalibreBookSync[];
   bookUpdates: BookUpdate[];
@@ -76,6 +85,7 @@ export interface SyncResults {
   progressSkips: ProgressSkip[];
   metadataUpdates: MetadataUpdate[];
   ratingUpdates: RatingUpdate[];
+  genreUpdates: GenreUpdate[];
   notInCalibre: BookshelfBook[];
 }
 
@@ -98,6 +108,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
     progressSkips: [],
     metadataUpdates: [],
     ratingUpdates: [],
+    genreUpdates: [],
     notInCalibre: [],
   };
 
@@ -223,6 +234,14 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       const calibreStars = calibreBook.rating / 2;
       results.ratingUpdates.push({ calibreBook, bookshelfBook, newRating: calibreStars });
     }
+
+    const newGenres = toGenreNames(calibreBook.tags);
+    const currentGenres = new Set(bookshelfBook.genres);
+    const genresChanged =
+      newGenres.length !== currentGenres.size || newGenres.some((genre) => !currentGenres.has(genre));
+    if (genresChanged) {
+      results.genreUpdates.push({ calibreBook, bookshelfBook, newGenres });
+    }
   }
 
   for (const b of bookshelfBooks) {
@@ -230,4 +249,13 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
   }
 
   return results;
+}
+
+/**
+ * Whether applying these results changes any book's Genre links: a matched
+ * book's Genres are replaced, or a created book gets at least one Genre.
+ * Either can flip a book's automatic privacy, so stats must be recalculated.
+ */
+export function hasGenreChanges(results: SyncResults): boolean {
+  return results.genreUpdates.length > 0 || results.toCreate.some((book) => toGenreNames(book.tags).length > 0);
 }

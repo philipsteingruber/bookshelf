@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extractYear, stripHtml } from "./calibre-sync-reader";
+import { extractYear, groupTagsByBook, stripHtml } from "./calibre-sync-reader";
 
 describe("stripHtml", () => {
   it("removes simple inline tags", () => {
@@ -59,5 +59,20 @@ describe("extractYear", () => {
 
   it("accepts the earliest four-digit year", () => {
     expect(extractYear("1000-01-01")).toBe(1000);
+  });
+});
+
+describe("groupTagsByBook", () => {
+  it("collects each book's tag names under its Calibre id", () => {
+    const tags = groupTagsByBook([
+      { book: 1, name: "Fantasy" },
+      { book: 2, name: "Horror" },
+      { book: 1, name: "Adventure" },
+    ]);
+    expect(tags.get(1)).toEqual(["Fantasy", "Adventure"]);
+  });
+
+  it("has no entry for a book without tags", () => {
+    expect(groupTagsByBook([{ book: 1, name: "Fantasy" }]).has(2)).toBe(false);
   });
 });
