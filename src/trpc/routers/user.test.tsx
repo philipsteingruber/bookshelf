@@ -2,14 +2,12 @@ import { subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type z from "zod";
 
-import type { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
-import type { PrivacyInput } from "@/lib/book/privacy";
+import type { ReadStatus } from "@/generated/prisma/enums";
 import type { bookCSVSchema } from "@/lib/schemas/import";
-import type { ReadingProgressWithBook } from "@/lib/types/reading";
 import {
   createFakeBook,
+  createFakeProgressOnHundredPageBook as progressOn,
   createFakeReadingGoal,
-  createFakeReadingProgressWithBook,
   createFakeUser,
   createFakeUserStats,
   createMockCaller,
@@ -333,18 +331,6 @@ describe("userRouter", () => {
     });
     afterEach(() => {
       vi.useRealTimers();
-    });
-
-    const STATS_BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
-
-    /** A progress entry on a 100-page book, so each percentage point is one page. */
-    const progressOn = (
-      createdAt: Date,
-      progress: number,
-      privacyMode: PrivacyMode = "AUTOMATIC",
-    ): ReadingProgressWithBook & { book: PrivacyInput } => ({
-      ...createFakeReadingProgressWithBook({ bookId: STATS_BOOK.id, book: STATS_BOOK, createdAt, progress }),
-      book: { ...STATS_BOOK, privacyMode, genres: [] },
     });
 
     it("loads only the current reader's progress", async () => {

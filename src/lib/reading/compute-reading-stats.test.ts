@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createFakeReadingProgressWithBook } from "@/lib/test-utils";
+import { createFakeProgressOnHundredPageBook as progressAt, createFakeReadingProgressWithBook } from "@/lib/test-utils";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 import { computeReadingStats } from "./compute-reading-stats";
-
-const BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
-
-/** A progress entry on a 100-page book, so each percentage point is one page. */
-const progressAt = (createdAt: string, progress: number): ReadingProgressWithBook =>
-  createFakeReadingProgressWithBook({ bookId: BOOK.id, book: BOOK, createdAt: new Date(createdAt), progress });
 
 const UTC = { minimumPagesForStreak: 0, timezone: "UTC" };
 const NOW = new Date("2026-03-10T12:00:00Z");

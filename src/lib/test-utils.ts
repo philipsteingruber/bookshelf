@@ -3,7 +3,8 @@ import type { Logger } from "pino";
 import { vi } from "vitest";
 
 import type { PrismaClient, ReadingGoal, ReadingProgress, User, UserStats } from "@/generated/prisma/client";
-import type { PrivacyGenre } from "@/lib/book";
+import type { PrivacyMode } from "@/generated/prisma/enums";
+import type { PrivacyGenre, PrivacyInput } from "@/lib/book";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { formatRelativeDateCompact } from "@/lib/reading";
 import type { ChartDataPoint, ReadingProgressWithBook, ReadingProgressWithProgressSinceLast } from "@/lib/types";
@@ -210,6 +211,26 @@ export const createFakeReadingProgressWithBook = (
     ...overrides,
   };
 };
+
+const HUNDRED_PAGE_BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
+
+/**
+ * A progress entry on an unfinished 100-page book, so each percentage point is one page. The book carries its
+ * privacy fields, so the entry also fits queries that load progress for the privacy filter.
+ */
+export const createFakeProgressOnHundredPageBook = (
+  createdAt: Date | string,
+  progress: number,
+  privacyMode: PrivacyMode = "AUTOMATIC",
+): ReadingProgressWithBook & { book: PrivacyInput } => ({
+  ...createFakeReadingProgressWithBook({
+    bookId: HUNDRED_PAGE_BOOK.id,
+    book: HUNDRED_PAGE_BOOK,
+    createdAt: new Date(createdAt),
+    progress,
+  }),
+  book: { ...HUNDRED_PAGE_BOOK, privacyMode, genres: [] },
+});
 
 export const createFakeReadingGoal = (overrides?: Partial<ReadingGoal>): ReadingGoal => {
   const currentYear = new Date().getFullYear();
