@@ -50,9 +50,9 @@ export const columns: ColumnDef<EnrichedGoalHistoryEntry>[] = [
       return (
         <span
           className={cn(
-            progress >= 100 && "text-green-600 dark:text-green-400",
-            progress >= 50 && progress < 100 && "text-yellow-600 dark:text-yellow-400",
-            progress < 50 && "text-red-600 dark:text-red-400",
+            progress >= 100 && "text-success",
+            progress >= 50 && progress < 100 && "text-warning",
+            progress < 50 && "text-destructive",
           )}
         >
           {progress}%
@@ -75,12 +75,7 @@ export const columns: ColumnDef<EnrichedGoalHistoryEntry>[] = [
       const isNegative = difference < 0;
 
       return (
-        <span
-          className={cn(
-            isPositive && "text-green-600 dark:text-green-400",
-            isNegative && "text-red-600 dark:text-red-400",
-          )}
-        >
+        <span className={cn(isPositive && "text-success", isNegative && "text-destructive")}>
           {isPositive && "+"}
           {difference}
         </span>
@@ -101,12 +96,7 @@ export const columns: ColumnDef<EnrichedGoalHistoryEntry>[] = [
       const isNegative = diff < 0;
 
       return (
-        <span
-          className={cn(
-            isPositive && "text-green-600 dark:text-green-400",
-            isNegative && "text-red-600 dark:text-red-400",
-          )}
-        >
+        <span className={cn(isPositive && "text-success", isNegative && "text-destructive")}>
           {isPositive && "+"}
           {diff}
         </span>

@@ -20,7 +20,7 @@ const Header = (): React.ReactElement => {
     <>
       <header className="relative flex w-full items-center justify-between gap-4 overflow-hidden p-2 py-4">
         {process.env.NODE_ENV === "development" && (
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded bg-amber-500 px-3 py-0.5 text-xl font-medium text-black">
+          <div className="bg-warning text-warning-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded px-3 py-0.5 text-xl font-medium">
             Development
           </div>
         )}
@@ -84,7 +84,7 @@ const StreakIndicator = ({ className }: { className?: string }): React.ReactElem
     >
       {isPending ? null : (
         <>
-          <FlameIcon className={cn(hasStreak ? "text-red-400" : "text-white")} />
+          <FlameIcon className={cn(hasStreak ? "text-warning" : "text-white")} />
           <span className="text-primary hidden lg:flex">{getMessage()}</span>
           <span className="text-primary flex lg:hidden">{getShortMessage()}</span>
         </>
