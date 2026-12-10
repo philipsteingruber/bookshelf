@@ -73,6 +73,10 @@
   --shadow-opacity: var(--shadow-opacity);
   --color-shadow-color: var(--shadow-color);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
 }
 
 :root {
@@ -109,6 +113,10 @@
   --sidebar-border: oklch(0.8687 0.0043 56.366);
   --sidebar-ring: oklch(0.5854 0.2041 277.1173);
   --destructive-foreground: oklch(1 0 0);
+  --success: oklch(0.527 0.154 150.069);
+  --success-foreground: oklch(1 0 0);
+  --warning: oklch(0.555 0.163 48.998);
+  --warning-foreground: oklch(1 0 0);
   --font-sans: var(--font-josefin-sans), ui-sans-serif, sans-serif, system-ui;
   --font-serif: var(--font-lora), serif;
   --font-mono: var(--font-roboto-mono), monospace;
@@ -164,6 +172,10 @@
   --sidebar-border: oklch(0.3359 0.0077 59.4197);
   --sidebar-ring: oklch(0.6801 0.1583 276.9349);
   --destructive-foreground: oklch(0.2244 0.0074 67.437);
+  --success: oklch(0.792 0.209 151.711);
+  --success-foreground: oklch(0.2244 0.0074 67.437);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-foreground: oklch(0.2244 0.0074 67.437);
   --radius: 0.5rem;
   --font-sans: var(--font-josefin-sans), ui-sans-serif, sans-serif, system-ui;
   --font-serif: var(--font-lora), serif;

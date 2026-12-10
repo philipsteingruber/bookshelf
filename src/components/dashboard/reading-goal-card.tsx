@@ -110,9 +110,9 @@ const ReadingGoalCard = ({
             <div className="flex items-center gap-x-2">
               <span className="text-sm">{`${progressPercentage}% complete`}</span>
               {isOnTrack ? (
-                <TrendingUp className="size-8 text-green-500" />
+                <TrendingUp className="text-success size-8" />
               ) : (
-                <AlertCircle className="size-8 text-amber-500" />
+                <AlertCircle className="text-warning size-8" />
               )}
             </div>
             <Tooltip>

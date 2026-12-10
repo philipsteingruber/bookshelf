@@ -59,7 +59,7 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
                 id="value"
                 type="number"
                 step="1"
-                className={`rounded-md ${progressValidationError ? "border-red-500" : ""}`}
+                className={`rounded-md ${progressValidationError ? "border-destructive" : ""}`}
                 placeholder={
                   selectedProgressType === "%"
                     ? Math.round(progress).toString()
@@ -71,7 +71,7 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
                 onChange={(e) => handleProgressChange(e.target.value)}
               />
               {progressValidationError && (
-                <p className="absolute -bottom-6 left-0 text-xs whitespace-nowrap text-red-400">
+                <p className="text-destructive absolute -bottom-6 left-0 text-xs whitespace-nowrap">
                   {progressValidationError}
                 </p>
               )}
