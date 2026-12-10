@@ -86,9 +86,9 @@ const ExportDataDialog = (): React.ReactElement => {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant={"outline"} className="gap-2">
+        <Button variant={"outline"} className="gap-2" aria-label="Export data">
           <DownloadIcon className="size-4" />
-          Export data
+          <span className="hidden 2xl:inline">Export data</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">

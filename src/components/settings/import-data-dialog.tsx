@@ -109,9 +109,9 @@ const ImportDataDialog = (): React.ReactElement => {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant={"outline"} className="gap-2">
+        <Button variant={"outline"} className="gap-2" aria-label="Import data">
           <UploadIcon className="size-4" />
-          Import data
+          <span className="hidden 2xl:inline">Import data</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
