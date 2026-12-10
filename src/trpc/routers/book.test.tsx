@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
-import { createAuthorSort, createTitleSort } from "@/lib/book";
+import { createAuthorSort, createTitleSort, PRIVACY_GENRES_INCLUDE } from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
 
@@ -605,7 +605,18 @@ describe("bookRouter", () => {
 
       const result = await caller.getBook(fakeBook.id);
 
-      expect(result.book).toEqual(fakeBook);
+      expect(result.book).toMatchObject(fakeBook);
+    });
+    it("returns the book's effective privacy", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      const fakeBook = createFakeBook({ genres: [{ name: "Erotica", isPrivate: true }] });
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
+
+      const result = await caller.getBook(fakeBook.id);
+
+      expect(result.book.privacy).toEqual({ isPrivate: true, privateGenre: "Erotica" });
     });
     it("throws FORBIDDEN when user doesn't own book", async () => {
       const fakeOwner = createFakeUser({ id: "1" });
@@ -635,7 +646,7 @@ describe("bookRouter", () => {
   });
   describe("getBooks", () => {
     const baseQuery = {
-      include: { series: true },
+      include: { series: true, ...PRIVACY_GENRES_INCLUDE },
       orderBy: { titleSort: "asc" },
       take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
       skip: 0,
@@ -659,11 +670,24 @@ describe("bookRouter", () => {
 
       const result = await caller.getBooks();
 
-      expect(result.books).toEqual([fakeBook1, fakeBook2]);
+      expect(result.books).toMatchObject([fakeBook1, fakeBook2]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: { userId: fakeBook1.userId },
         ...baseQuery,
       });
+    });
+
+    it("returns each book's effective privacy", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      const privateBook = createFakeBook({ id: 1, privacyMode: "PRIVATE" });
+      const publicBook = createFakeBook({ id: 2 });
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([privateBook, publicBook]);
+
+      const result = await caller.getBooks();
+
+      expect(result.books.map((book) => book.privacy.isPrivate)).toEqual([true, false]);
     });
 
     it("filters by status (READING, READ, TO_READ)", async () => {
@@ -675,7 +699,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getBooks({ status: "READING" });
 
-      expect(result.books).toEqual([fakeBook1]);
+      expect(result.books).toMatchObject([fakeBook1]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: fakeBook1.userId,
@@ -696,7 +720,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getBooks({ search: "filter" });
 
-      expect(result.books).toEqual([fakeBook]);
+      expect(result.books).toMatchObject([fakeBook]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: fakeBook.userId,
@@ -724,7 +748,7 @@ describe("bookRouter", () => {
         sortDirection: "asc",
       });
 
-      expect(result.books).toEqual([fakeBook1, fakeBook2]);
+      expect(result.books).toMatchObject([fakeBook1, fakeBook2]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -746,7 +770,7 @@ describe("bookRouter", () => {
         sortDirection: "desc",
       });
 
-      expect(result.books).toEqual([fakeBook2, fakeBook1]);
+      expect(result.books).toMatchObject([fakeBook2, fakeBook1]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -768,7 +792,7 @@ describe("bookRouter", () => {
         sortDirection: "asc",
       });
 
-      expect(result.books).toEqual([fakeBook1, fakeBook2]);
+      expect(result.books).toMatchObject([fakeBook1, fakeBook2]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -790,7 +814,7 @@ describe("bookRouter", () => {
         sortDirection: "desc",
       });
 
-      expect(result.books).toEqual([fakeBook2, fakeBook1]);
+      expect(result.books).toMatchObject([fakeBook2, fakeBook1]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -809,7 +833,7 @@ describe("bookRouter", () => {
       const limit = 1;
       const result = await caller.getBooks({ limit });
 
-      expect(result.books).toEqual([fakeBook]);
+      expect(result.books).toMatchObject([fakeBook]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook.userId },
@@ -832,7 +856,7 @@ describe("bookRouter", () => {
         sortDirection: "desc",
       });
 
-      expect(result.books).toEqual([fakeBook2, fakeBook1]);
+      expect(result.books).toMatchObject([fakeBook2, fakeBook1]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: {
@@ -1485,6 +1509,76 @@ describe("bookRouter", () => {
       const { caller } = createMockCaller(bookRouter);
 
       await expect(caller.updateRating({ bookId: 1, rating: 6 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+  });
+
+  describe("setPrivacy", () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    it("saves the requested privacy mode on the book", async () => {
+      const { caller, mockDb } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1 }));
+      vi.mocked(mockDb.book.update).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PRIVATE" }));
+
+      await caller.setPrivacy({ bookId: 1, privacyMode: "PRIVATE" });
+
+      expect(mockDb.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 1 }, data: { privacyMode: "PRIVATE" } }),
+      );
+    });
+
+    it("returns a book marked Private as private", async () => {
+      const { caller, mockDb } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1 }));
+      vi.mocked(mockDb.book.update).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PRIVATE" }));
+
+      const result = await caller.setPrivacy({ bookId: 1, privacyMode: "PRIVATE" });
+
+      expect(result.privacy).toEqual({ isPrivate: true, privateGenre: null });
+    });
+
+    it("returns the responsible Private Genre for an Automatic book made private by its Genres", async () => {
+      const { caller, mockDb } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PUBLIC" }));
+      vi.mocked(mockDb.book.update).mockResolvedValue(
+        createFakeBook({ id: 1, privacyMode: "AUTOMATIC", genres: [{ name: "Erotica", isPrivate: true }] }),
+      );
+
+      const result = await caller.setPrivacy({ bookId: 1, privacyMode: "AUTOMATIC" });
+
+      expect(result.privacy).toEqual({ isPrivate: true, privateGenre: "Erotica" });
+    });
+
+    it("throws FORBIDDEN without changing a book that belongs to another user", async () => {
+      const { caller, mockDb } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1, userId: "other-user-456" }));
+
+      await expect(caller.setPrivacy({ bookId: 1, privacyMode: "PRIVATE" })).rejects.toMatchObject({
+        code: "FORBIDDEN",
+      });
+      expect(mockDb.book.update).not.toHaveBeenCalled();
+    });
+
+    it("throws NOT_FOUND when the book does not exist", async () => {
+      const { caller, mockDb } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
+
+      await expect(caller.setPrivacy({ bookId: 999, privacyMode: "PRIVATE" })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
+    });
+
+    it("rejects an unknown privacy mode", async () => {
+      const { caller } = createMockCaller(bookRouter);
+
+      await expect(
+        caller.setPrivacy({ bookId: 1, privacyMode: "HIDDEN" as unknown as "PRIVATE" }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
     });
   });
 

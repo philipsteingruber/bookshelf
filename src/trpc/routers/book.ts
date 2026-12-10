@@ -4,18 +4,21 @@ import { del } from "@vercel/blob";
 import z from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
-import { ReadStatus } from "@/generated/prisma/enums";
+import { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
 import { type BookWhereInput } from "@/generated/prisma/internal/prismaNamespace";
 import {
   cleanupOrphanedAuthors,
   cleanupOrphanedSeries,
   computeAuthorFields,
   createTitleSort,
+  getEffectivePrivacy,
   isStatusTransitionAllowed,
   parseAuthorString,
+  PRIVACY_GENRES_INCLUDE,
   syncBookAuthors,
   toOrderBy,
   upsertSeries,
+  withEffectivePrivacy,
 } from "@/lib/book";
 import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
@@ -28,6 +31,8 @@ import { requireOwnedBook } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
 
 const SERIES_INCLUDE = { series: true } as const;
+// What the library and book detail show: the series plus what effective privacy is derived from.
+const BOOK_WITH_PRIVACY_INCLUDE = { ...SERIES_INCLUDE, ...PRIVACY_GENRES_INCLUDE } as const;
 
 export const bookRouter = createTRPCRouter({
   getBooks: authedProcedure.input(bookFiltersSchema).query(async ({ ctx, input: filters }) => {
@@ -74,14 +79,14 @@ export const bookRouter = createTRPCRouter({
         orderBy,
         skip,
         take: limit,
-        include: SERIES_INCLUDE,
+        include: BOOK_WITH_PRIVACY_INCLUDE,
       }),
       ctx.db.book.count({ where }),
     ]);
     findBooksTimer.end({ ...filters, count: books.length });
 
     ctx.logger.debug({ count: books.length }, "Books query completed");
-    return { books, totalCount };
+    return { books: books.map(withEffectivePrivacy), totalCount };
   }),
 
   getBook: authedProcedure.input(z.number().min(0)).query(async ({ ctx, input: bookId }) => {
@@ -89,7 +94,7 @@ export const bookRouter = createTRPCRouter({
 
     const book = await ctx.db.book.findUnique({
       where: { id: bookId },
-      include: SERIES_INCLUDE,
+      include: BOOK_WITH_PRIVACY_INCLUDE,
     });
 
     if (!book) {
@@ -102,7 +107,7 @@ export const bookRouter = createTRPCRouter({
     }
 
     ctx.logger.debug({ bookId }, "Successfully fetched book");
-    return { book };
+    return { book: withEffectivePrivacy(book) };
   }),
 
   createBook: authedProcedure.input(createBookInputSchema).mutation(async ({ ctx, input }) => {
@@ -343,6 +348,34 @@ export const bookRouter = createTRPCRouter({
       ctx.logger.info({ bookId: input.bookId, oldRating: book.rating, newRating: input.rating }, "Book rating updated");
 
       return { book: updatedBook };
+    }),
+
+  setPrivacy: authedProcedure
+    .input(z.object({ bookId: z.number().int().nonnegative(), privacyMode: z.enum(Object.values(PrivacyMode)) }))
+    .mutation(async ({ ctx, input }) => {
+      const { bookId, privacyMode } = input;
+
+      ctx.logger.debug({ bookId, privacyMode }, "Setting book privacy mode");
+      const book = await requireOwnedBook(ctx, bookId);
+
+      const setPrivacyTimer = performanceLogger("DB: Set book privacy mode", 1000, ctx.logger);
+
+      setPrivacyTimer.start();
+      const updatedBook = await ctx.db.book.update({
+        where: { id: bookId },
+        data: { privacyMode },
+        include: PRIVACY_GENRES_INCLUDE,
+      });
+      setPrivacyTimer.end({ bookId });
+
+      const privacy = getEffectivePrivacy(updatedBook);
+
+      ctx.logger.info(
+        { bookId, oldPrivacyMode: book.privacyMode, newPrivacyMode: updatedBook.privacyMode, privacy },
+        "Book privacy mode updated",
+      );
+
+      return { bookId, privacyMode: updatedBook.privacyMode, privacy };
     }),
 
   deleteBook: authedProcedure.input(z.number().int().nonnegative()).mutation(async ({ input: bookId, ctx }) => {
