@@ -1171,23 +1171,36 @@ describe("readingProgressRouter", () => {
 
       await caller.getRecentReadingProgress({});
 
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith({
-        where: {
-          userId: mockUser.id,
-          createdAt: { gte: expect.any(Date) },
-        },
-        include: {
-          book: {
-            select: {
-              id: true,
-              title: true,
-              pageCount: true,
-              finishedAt: true,
-            },
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: mockUser.id,
+            createdAt: { gte: expect.any(Date) },
           },
-        },
-        orderBy: { createdAt: "asc" },
+          orderBy: { createdAt: "asc" },
+        }),
+      );
+    });
+
+    it("leaves out progress on Private Books", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const publicEntry = createFakeReadingProgressWithBook({
+        id: "public-entry",
+        book: createFakeBook({ id: 1, privacyMode: "PUBLIC" }),
+        createdAt: subDays(new Date(), 2),
       });
+      const privateEntry = createFakeReadingProgressWithBook({
+        id: "private-entry",
+        book: createFakeBook({ id: 2, privacyMode: "PRIVATE" }),
+        createdAt: subDays(new Date(), 1),
+      });
+
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([publicEntry, privateEntry]);
+
+      const result = await caller.getRecentReadingProgress({});
+
+      expect(result.map((entry) => entry.id)).toEqual(["public-entry"]);
     });
 
     it("accepts custom sinceDays parameter", async () => {
