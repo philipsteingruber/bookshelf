@@ -6,7 +6,7 @@ import type { ReadStatus } from "@/generated/prisma/enums";
 import type { bookCSVSchema } from "@/lib/schemas/import";
 import {
   createFakeBook,
-  createFakeProgressOnHundredPageBook as progressOn,
+  createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
   createFakeReadingGoal,
   createFakeUser,
   createMockCaller,
@@ -336,8 +336,8 @@ describe("userRouter", () => {
     it("leaves progress on Private Books out of the stats", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOn(subDays(mockDate, 1), 30),
-        progressOn(mockDate, 80, "PRIVATE"),
+        progressOnHundredPageBook(subDays(mockDate, 1), 30),
+        progressOnHundredPageBook(mockDate, 80, "PRIVATE"),
       ]);
 
       const result = await caller.getUserStats();
@@ -348,8 +348,8 @@ describe("userRouter", () => {
     it("judges the current streak against the current time", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOn(subDays(mockDate, 3), 10),
-        progressOn(subDays(mockDate, 2), 20),
+        progressOnHundredPageBook(subDays(mockDate, 3), 10),
+        progressOnHundredPageBook(subDays(mockDate, 2), 20),
       ]);
 
       const result = await caller.getUserStats();
@@ -361,8 +361,8 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 10 });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOn(subDays(mockDate, 1), 30),
-        progressOn(mockDate, 35),
+        progressOnHundredPageBook(subDays(mockDate, 1), 30),
+        progressOnHundredPageBook(mockDate, 35),
       ]);
 
       const result = await caller.getUserStats();

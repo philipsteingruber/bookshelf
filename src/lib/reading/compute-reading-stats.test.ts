@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createFakeProgressOnHundredPageBook as progressAt, createFakeReadingProgressWithBook } from "@/lib/test-utils";
+import {
+  createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
+  createFakeReadingProgressWithBook,
+} from "@/lib/test-utils";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 import { computeReadingStats } from "./compute-reading-stats";
@@ -10,9 +13,9 @@ const NOW = new Date("2026-03-10T12:00:00Z");
 
 /** Three consecutive reading days ending on the given day of March 2026. */
 const threeDayRunEndingOn = (lastDay: number): ReadingProgressWithBook[] => [
-  progressAt(`2026-03-${String(lastDay - 2).padStart(2, "0")}T12:00:00Z`, 10),
-  progressAt(`2026-03-${String(lastDay - 1).padStart(2, "0")}T12:00:00Z`, 20),
-  progressAt(`2026-03-${String(lastDay).padStart(2, "0")}T12:00:00Z`, 30),
+  progressOnHundredPageBook(`2026-03-${String(lastDay - 2).padStart(2, "0")}T12:00:00Z`, 10),
+  progressOnHundredPageBook(`2026-03-${String(lastDay - 1).padStart(2, "0")}T12:00:00Z`, 20),
+  progressOnHundredPageBook(`2026-03-${String(lastDay).padStart(2, "0")}T12:00:00Z`, 30),
 ];
 
 describe("computeReadingStats", () => {
@@ -36,17 +39,20 @@ describe("computeReadingStats", () => {
 
   it("ends the current streak at a day with fewer pages than the Streak Minimum", () => {
     const progress = [
-      progressAt("2026-03-07T12:00:00Z", 10),
-      progressAt("2026-03-08T12:00:00Z", 12),
-      progressAt("2026-03-09T12:00:00Z", 22),
-      progressAt("2026-03-10T12:00:00Z", 32),
+      progressOnHundredPageBook("2026-03-07T12:00:00Z", 10),
+      progressOnHundredPageBook("2026-03-08T12:00:00Z", 12),
+      progressOnHundredPageBook("2026-03-09T12:00:00Z", 22),
+      progressOnHundredPageBook("2026-03-10T12:00:00Z", 32),
     ];
 
     expect(computeReadingStats(progress, { ...UTC, minimumPagesForStreak: 10 }, NOW).currentStreak).toBe(2);
   });
 
   it("breaks the current streak when its only recent day falls below the Streak Minimum", () => {
-    const progress = [progressAt("2026-03-08T12:00:00Z", 30), progressAt("2026-03-09T12:00:00Z", 35)];
+    const progress = [
+      progressOnHundredPageBook("2026-03-08T12:00:00Z", 30),
+      progressOnHundredPageBook("2026-03-09T12:00:00Z", 35),
+    ];
 
     expect(computeReadingStats(progress, { ...UTC, minimumPagesForStreak: 10 }, NOW).currentStreak).toBe(0);
   });
@@ -54,9 +60,9 @@ describe("computeReadingStats", () => {
   it("draws day boundaries in the reader's timezone", () => {
     // 23:30 UTC on 8 March is already 9 March in Stockholm, so the run has a gap on 8 March there.
     const progress = [
-      progressAt("2026-03-07T12:00:00Z", 10),
-      progressAt("2026-03-08T23:30:00Z", 20),
-      progressAt("2026-03-10T08:00:00Z", 30),
+      progressOnHundredPageBook("2026-03-07T12:00:00Z", 10),
+      progressOnHundredPageBook("2026-03-08T23:30:00Z", 20),
+      progressOnHundredPageBook("2026-03-10T08:00:00Z", 30),
     ];
 
     expect(computeReadingStats(progress, UTC, NOW).currentStreak).toBe(1);
@@ -74,18 +80,21 @@ describe("computeReadingStats", () => {
 
   it("reports the longest run of qualifying days even after the current streak broke", () => {
     const progress = [
-      progressAt("2026-02-01T12:00:00Z", 10),
-      progressAt("2026-02-02T12:00:00Z", 20),
-      progressAt("2026-02-03T12:00:00Z", 30),
-      progressAt("2026-02-04T12:00:00Z", 40),
-      progressAt("2026-03-10T12:00:00Z", 50),
+      progressOnHundredPageBook("2026-02-01T12:00:00Z", 10),
+      progressOnHundredPageBook("2026-02-02T12:00:00Z", 20),
+      progressOnHundredPageBook("2026-02-03T12:00:00Z", 30),
+      progressOnHundredPageBook("2026-02-04T12:00:00Z", 40),
+      progressOnHundredPageBook("2026-03-10T12:00:00Z", 50),
     ];
 
     expect(computeReadingStats(progress, UTC, NOW).longestStreak).toBe(4);
   });
 
   it("counts an unfinished book's pages up to its furthest progress toward total pages read", () => {
-    const progress = [progressAt("2026-03-01T12:00:00Z", 20), progressAt("2026-03-02T12:00:00Z", 45)];
+    const progress = [
+      progressOnHundredPageBook("2026-03-01T12:00:00Z", 20),
+      progressOnHundredPageBook("2026-03-02T12:00:00Z", 45),
+    ];
 
     expect(computeReadingStats(progress, UTC, NOW).totalPagesRead).toBe(45);
   });
@@ -93,7 +102,7 @@ describe("computeReadingStats", () => {
   it("counts a finished book at its full length toward total pages read", () => {
     const finishedBook = { id: 2, pageCount: 300, title: "Finished", finishedAt: new Date("2026-03-05T12:00:00Z") };
     const progress = [
-      progressAt("2026-03-01T12:00:00Z", 20),
+      progressOnHundredPageBook("2026-03-01T12:00:00Z", 20),
       createFakeReadingProgressWithBook({
         bookId: finishedBook.id,
         book: finishedBook,
@@ -107,16 +116,16 @@ describe("computeReadingStats", () => {
 
   it("counts every day with logged progress as an active day, whatever the Streak Minimum", () => {
     const progress = [
-      progressAt("2026-03-01T08:00:00Z", 1),
-      progressAt("2026-03-01T20:00:00Z", 2),
-      progressAt("2026-03-04T12:00:00Z", 3),
+      progressOnHundredPageBook("2026-03-01T08:00:00Z", 1),
+      progressOnHundredPageBook("2026-03-01T20:00:00Z", 2),
+      progressOnHundredPageBook("2026-03-04T12:00:00Z", 3),
     ];
 
     expect(computeReadingStats(progress, { ...UTC, minimumPagesForStreak: 50 }, NOW).totalActiveDays).toBe(2);
   });
 
   it("reports activity today when any progress was logged today, even below the Streak Minimum", () => {
-    const progress = [progressAt("2026-03-10T08:00:00Z", 1)];
+    const progress = [progressOnHundredPageBook("2026-03-10T08:00:00Z", 1)];
 
     expect(computeReadingStats(progress, { ...UTC, minimumPagesForStreak: 50 }, NOW).isActiveToday).toBe(true);
   });
