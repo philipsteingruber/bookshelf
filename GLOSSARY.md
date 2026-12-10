@@ -47,3 +47,7 @@ _Avoid_: Hidden genre
 **Top Author**:
 An author with the most **Finished Books** in a year, counting each credited author of a co-written book separately.
 _Avoid_: Favourite author
+
+**Top Genre**:
+One of the (at most three) **Genres** with the most **Finished Books** in a year, ranked by that count and then by name. A **Private Genre** is never a Top Genre, even on a book the reader marked public.
+_Avoid_: Favourite genre
