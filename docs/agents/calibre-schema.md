@@ -144,8 +144,6 @@ Canonical genre/category labels.
 | `name` | TEXT NOT NULL | Tag name (e.g. `"Science Fiction"`, `"Fantasy"`). |
 | `link` | TEXT NOT NULL | Often empty string.                               |
 
-**Bookshelf usage:** `enrich-tags` reads existing tags per book and writes new canonical tags here (inserting a new row if the tag name doesn't exist yet).
-
 ---
 
 ### `books_tags_link`
@@ -155,8 +153,6 @@ Canonical genre/category labels.
 | `id`   | INTEGER PK       |                 |
 | `book` | INTEGER NOT NULL | FK → `books.id` |
 | `tag`  | INTEGER NOT NULL | FK → `tags.id`  |
-
-**Bookshelf usage:** `enrich-tags` reads this to determine which tags a book already has, and inserts new rows here when adding tags.
 
 ---
 
