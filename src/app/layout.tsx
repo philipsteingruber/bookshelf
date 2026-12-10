@@ -2,7 +2,7 @@ import "@/app/globals.css";
 
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
-import { Josefin_Sans, Lora, Roboto_Mono } from "next/font/google";
+import { Bricolage_Grotesque, Josefin_Sans, Lora, Roboto_Mono } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "sonner";
@@ -16,6 +16,12 @@ import { TRPCProvider } from "@/trpc/client";
 const josefinSans = Josefin_Sans({ subsets: ["latin"], variable: "--font-josefin-sans" });
 const lora = Lora({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-lora" });
 const robotoMono = Roboto_Mono({ subsets: ["latin"], variable: "--font-roboto-mono" });
+// Bold & playful's heading face. Not preloaded: only that Theme references it, so other Themes never download it.
+const bricolageGrotesque = Bricolage_Grotesque({
+  subsets: ["latin"],
+  variable: "--font-bricolage-grotesque",
+  preload: false,
+});
 
 export const metadata: Metadata = {
   title: "Bookshelf",
@@ -28,7 +34,7 @@ const Layout = ({ children }: { children: React.ReactNode }): React.ReactElement
       <TRPCProvider>
         <html
           lang="en"
-          className={`${josefinSans.variable} ${lora.variable} ${robotoMono.variable}`}
+          className={`${josefinSans.variable} ${lora.variable} ${robotoMono.variable} ${bricolageGrotesque.variable}`}
           suppressHydrationWarning
           style={{ scrollbarGutter: "stable" }}
         >

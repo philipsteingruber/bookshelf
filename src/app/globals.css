@@ -3,6 +3,7 @@
 /* Theme token sets beyond Classic (Classic is the :root and .dark blocks below). */
 @import "./themes/paper-ink.css";
 @import "./themes/library-green.css";
+@import "./themes/bold-playful.css";
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
