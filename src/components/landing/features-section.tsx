@@ -9,22 +9,22 @@ interface Feature {
 const features: Feature[] = [
   {
     Icon: ImageIcon,
-    title: "Book Management with Cover Images",
+    title: "Book management with cover images",
     description: "View your library using a sortable/filterable view with full resolution cover images",
   },
   {
     Icon: TrendingUpIcon,
-    title: "Reading Progress Tracking",
+    title: "Reading progress tracking",
     description: "Log your progress and visualize your reading pace",
   },
   {
     Icon: ImportIcon,
-    title: "Data Import from Goodreads",
-    description: "Get started quickly by importing book data from GoodReads",
+    title: "Data import from Goodreads",
+    description: "Get started quickly by importing book data from Goodreads",
   },
   {
     Icon: HistoryIcon,
-    title: "Look Back on Your Past Progress",
+    title: "Look back on your past progress",
     description: "Keep your library organized and keep track of which books you've read, and when",
   },
 ];
@@ -32,7 +32,7 @@ const features: Feature[] = [
 const FeaturesSection = (): React.ReactElement => {
   return (
     <div className="flex flex-col items-center justify-center gap-y-8">
-      <h3 className="text-primary text-4xl font-semibold">What You Get</h3>
+      <h3 className="text-primary text-4xl font-semibold">What you get</h3>
       {features.map((item) => (
         <div
           key={item.title}
