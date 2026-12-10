@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { createFakeReadingProgressWithBook } from "@/lib/test-utils";
-
 import type { PagesReadBook, PagesReadInput, PagesReadProgress } from "./pages-read";
 import { buildPagesReadStats } from "./pages-read";
-import { makeFinishedBooks, makeReviewBook, makeReviewInput } from "./test-fixtures";
+import { makeFinishedBooks, makeReviewBook, makeReviewInput, makeReviewProgress } from "./test-fixtures";
 import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
 const makeBook = (overrides: Partial<PagesReadBook> = {}): PagesReadBook => ({
@@ -115,8 +113,7 @@ describe("buildYearInReview", () => {
       makeReviewBook({ id: 99, status: "READING", pageCount: 100, finishedAt: null }),
     ];
     const progress = [
-      createFakeReadingProgressWithBook({
-        bookId: 99,
+      makeReviewProgress({
         book: { id: 99, pageCount: 100, title: "A Short Book", finishedAt: null },
         progress: 50,
         createdAt: new Date("2025-04-01T12:00:00Z"),
@@ -132,8 +129,7 @@ describe("buildYearInReview", () => {
     const shortBook = { id: 99, pageCount: 100, title: "A Short Book", finishedAt: new Date("2025-04-01T12:00:00Z") };
     const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook(shortBook)];
     const progress = [
-      createFakeReadingProgressWithBook({
-        bookId: shortBook.id,
+      makeReviewProgress({
         book: shortBook,
         progress: 40,
         createdAt: new Date("2025-03-01T12:00:00Z"),
