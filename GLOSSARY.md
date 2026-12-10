@@ -13,7 +13,7 @@ The sequence of full-screen slides that presents a **Year in Review** one stat a
 _Avoid_: Slideshow, carousel
 
 **Summary Card**:
-The final, single-image condensation of a **Year in Review**, designed to be exported and shared outside the app. Comes in two formats chosen on the last slide: square (1:1, for chats, the default) and portrait (9:16, for phone stories).
+The final, single-image condensation of a **Year in Review**, designed to be exported and shared outside the app. Comes in two formats chosen on the last slide: square (1:1, for chats, the default) and portrait (9:16, for phone stories). The portrait card also shows the **Top Genres** and **Completed Series**.
 _Avoid_: Share image, overview page
 
 **Finished Book**:

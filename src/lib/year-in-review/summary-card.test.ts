@@ -140,4 +140,79 @@ describe("buildSummaryCard", () => {
 
     expect(card.covers).toEqual([]);
   });
+
+  describe("in the portrait format", () => {
+    it("names the Top Genres in rank order", () => {
+      const card = buildSummaryCard(
+        makeReview(
+          {},
+          {
+            topGenres: {
+              genres: [
+                { name: "Science Fiction", bookCount: 5 },
+                { name: "Fantasy", bookCount: 3 },
+                { name: "Horror", bookCount: 2 },
+              ],
+            },
+          },
+        ),
+        "portrait",
+      );
+
+      expect(card.topGenres).toBe("Science Fiction, Fantasy, Horror");
+    });
+
+    it("leaves the Top Genres off when the review has none", () => {
+      const card = buildSummaryCard(makeReview(), "portrait");
+
+      expect(card).not.toHaveProperty("topGenres");
+    });
+
+    it("names the Completed Series in the order the review lists them", () => {
+      const card = buildSummaryCard(
+        makeReview({}, { series: { started: [], completed: ["Imperial Radch", "The Expanse"] } }),
+        "portrait",
+      );
+
+      expect(card.seriesCompleted).toBe("Imperial Radch, The Expanse");
+    });
+
+    it("counts Completed Series beyond the two named as more", () => {
+      const card = buildSummaryCard(
+        makeReview(
+          {},
+          { series: { started: [], completed: ["Discworld", "Earthsea", "Imperial Radch", "The Expanse"] } },
+        ),
+        "portrait",
+      );
+
+      expect(card.seriesCompleted).toBe("Discworld, Earthsea +2 more");
+    });
+
+    it("leaves the Completed Series off when the reader only started series", () => {
+      const card = buildSummaryCard(
+        makeReview({}, { series: { started: ["The Expanse"], completed: [] } }),
+        "portrait",
+      );
+
+      expect(card).not.toHaveProperty("seriesCompleted");
+    });
+  });
+
+  describe("in the square format", () => {
+    it("leaves the Top Genres off even when the review has them", () => {
+      const card = buildSummaryCard(
+        makeReview({}, { topGenres: { genres: [{ name: "Fantasy", bookCount: 3 }] } }),
+        "square",
+      );
+
+      expect(card).not.toHaveProperty("topGenres");
+    });
+
+    it("leaves the Completed Series off even when the reader completed some", () => {
+      const card = buildSummaryCard(makeReview({}, { series: { started: [], completed: ["The Expanse"] } }), "square");
+
+      expect(card).not.toHaveProperty("seriesCompleted");
+    });
+  });
 });

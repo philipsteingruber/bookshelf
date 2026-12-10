@@ -45,6 +45,9 @@ export const statTiles = (content: SummaryCardContent): StatTileProps[] => [
   { label: "Pages read", value: content.pagesRead },
   ...(content.topAuthor ? [{ label: "Top author", value: content.topAuthor, compact: true }] : []),
   ...(content.longestStreak ? [{ label: "Longest streak", value: content.longestStreak }] : []),
+  // Only the portrait content carries these, so the square card never shows them
+  ...(content.topGenres ? [{ label: "Top genres", value: content.topGenres, compact: true }] : []),
+  ...(content.seriesCompleted ? [{ label: "Series completed", value: content.seriesCompleted, compact: true }] : []),
 ];
 
 export const SectionLabel = ({ children }: { children: string }): React.ReactElement => (

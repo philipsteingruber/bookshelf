@@ -41,7 +41,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const review = await createCaller(createTRPCContext).yearInReview.getReview(year);
-    const content = buildSummaryCard(review);
+    const content = buildSummaryCard(review, format);
 
     const covers = await Promise.all(
       content.covers.map(async ({ id, title, coverUrl }) => ({
