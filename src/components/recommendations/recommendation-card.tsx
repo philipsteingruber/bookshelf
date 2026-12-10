@@ -27,38 +27,50 @@ type StyleConfig = {
   divider: string;
 };
 
-type BadgeConfig = {
-  label: string;
-  variant: "safe" | "stretch" | "risky";
+type Status = "success" | "warning" | "destructive";
+
+// The one place a pick type is tied to a status token; the card and its badge both read their colours from it.
+const PICK_TYPES: Record<
+  Exclude<NonNullable<RecommendationBook["type"]>, "standard">,
+  { label: string; status: Status }
+> = {
+  safe: { label: "Safe pick", status: "success" },
+  stretch: { label: "Stretch pick", status: "warning" },
+  risky: { label: "Risky pick", status: "destructive" },
 };
 
-const BADGE_CONFIGS: Partial<Record<NonNullable<RecommendationBook["type"]>, BadgeConfig>> = {
-  safe: { label: "Safe pick", variant: "safe" },
-  stretch: { label: "Stretch pick", variant: "stretch" },
-  risky: { label: "Risky pick", variant: "risky" },
-};
-
-const TYPE_STYLES: Record<NonNullable<RecommendationBook["type"]>, StyleConfig> = {
-  safe: {
+// Full class strings, not interpolated, so Tailwind can find them.
+const STATUS_STYLES: Record<Status, StyleConfig & { badge: string }> = {
+  success: {
     card: "bg-success/10",
     border: "border-success/40",
     divider: "border-success/25",
+    badge: "border-success/40 bg-success/15 text-success",
   },
-  standard: {
-    card: "bg-card",
-    border: "border-border",
-    divider: "border-border",
-  },
-  stretch: {
+  warning: {
     card: "bg-warning/10",
     border: "border-warning/40",
     divider: "border-warning/25",
+    badge: "border-warning/40 bg-warning/15 text-warning",
   },
-  risky: {
+  destructive: {
     card: "bg-destructive/10",
     border: "border-destructive/40",
     divider: "border-destructive/25",
+    badge: "border-destructive/40 bg-destructive/15 text-destructive",
   },
+};
+
+const STANDARD_STYLE: StyleConfig = {
+  card: "bg-card",
+  border: "border-border",
+  divider: "border-border",
+};
+
+const getPickStyle = (type: RecommendationBook["type"]): StyleConfig => {
+  if (!type) return CONVERSATIONAL_STYLE;
+  if (type === "standard") return STANDARD_STYLE;
+  return STATUS_STYLES[PICK_TYPES[type].status];
 };
 
 const CONVERSATIONAL_STYLE: StyleConfig = {
@@ -72,10 +84,10 @@ interface RecommendationCardProps {
 }
 
 export const RecommendationCard = ({ recommendation }: RecommendationCardProps): React.ReactElement => {
-  const styles = recommendation.type ? TYPE_STYLES[recommendation.type] : CONVERSATIONAL_STYLE;
+  const styles = getPickStyle(recommendation.type);
   const { imageError, handleImageError } = useImageError(recommendation.coverUrl);
   const showFallback = !recommendation.coverUrl || imageError;
-  const badgeConfig = recommendation.type ? (BADGE_CONFIGS[recommendation.type] ?? null) : null;
+  const pick = recommendation.type && recommendation.type !== "standard" ? PICK_TYPES[recommendation.type] : null;
   const goodreadsUrl = `https://www.goodreads.com/search?utf8=%E2%9C%93&q=${encodeURIComponent(recommendation.title)}+${encodeURIComponent(recommendation.author)}&search_type=books&search%5Bfield%5D=on`;
 
   return (
@@ -96,14 +108,14 @@ export const RecommendationCard = ({ recommendation }: RecommendationCardProps):
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <Badge
-          variant={badgeConfig?.variant ?? "outline"}
+          variant="outline"
           className={cn(
             "self-start rounded px-1.5 py-0.5 text-[0.65rem] font-semibold tracking-wide uppercase",
-            !badgeConfig && "invisible",
+            pick ? STATUS_STYLES[pick.status].badge : "invisible",
           )}
-          {...(!badgeConfig && { "aria-hidden": true, "data-testid": "badge-placeholder" })}
+          {...(!pick && { "aria-hidden": true, "data-testid": "badge-placeholder" })}
         >
-          {badgeConfig?.label ?? "placeholder"}
+          {pick?.label ?? "placeholder"}
         </Badge>
         {recommendation.inLibrary && (
           <Badge
