@@ -18,7 +18,7 @@ import type { ScrapeData } from "@/lib/types";
 import { trpc } from "@/trpc/client";
 
 import { Button } from "../ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../ui/card";
+import { Card, CardContent, CardFooter, CardHeader } from "../ui/card";
 import { Field } from "../ui/field";
 import { Separator } from "../ui/separator";
 import { Spinner } from "../ui/spinner";
@@ -130,8 +130,6 @@ const CreateBookForm = (): React.ReactElement => {
   return (
     <Card className="w-full md:w-2/3 xl:w-1/2">
       <CardHeader className="flex flex-col items-center">
-        <CardTitle>Add a new Book to your Bookshelf</CardTitle>
-        <CardDescription>Fill in the form below, and click the Upload button to upload a cover image.</CardDescription>
         <GoodreadsImportPanel
           onImportSuccess={handleGoodReadsImport}
           onPanelClose={() => titleRef.current?.focus()}
