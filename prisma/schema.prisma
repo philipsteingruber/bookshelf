@@ -122,7 +122,7 @@ enum PrivacyMode {
 }
 
 // A category from the reader's ebook library (GLOSSARY: Genre). isPrivate marks
-// a Private Genre. Filled by the Calibre sync; never edited in the app.
+// a Private Genre. Names are filled by the Calibre sync; isPrivate is set in settings.
 model Genre {
     id        String  @id @default(cuid())
     name      String
