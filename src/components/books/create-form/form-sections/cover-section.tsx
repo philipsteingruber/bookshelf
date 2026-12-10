@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import z from "zod";
 
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -150,13 +151,11 @@ const CoverSection = ({
         </TabsList>
 
         <TabsContent value="upload">
-          <div
+          <Empty
             {...getRootProps()}
             className={cn(
-              "relative flex min-h-[180px] w-full cursor-pointer flex-col items-center justify-center",
-              isDragActive
-                ? "border-primary bg-primary/5 border"
-                : "border-muted-foreground/25 hover:border-primary/50 border",
+              "relative min-h-[180px] w-full cursor-pointer gap-2 border p-4 md:p-4",
+              isDragActive ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-primary/50",
               disabled && "cursor-not-allowed opacity-50",
             )}
           >
@@ -190,16 +189,18 @@ const CoverSection = ({
                 )}
               </div>
             ) : (
-              <div className="text-muted-foreground flex flex-col items-center gap-y-2">
-                <Upload className="size-10" />
-                <div className="text-center">
-                  <p className="font-medium">{isDragActive ? "Drop image here" : "Drag & drop an image"}</p>
-                  <p className="text-sm">or click to select</p>
-                </div>
-                <p className="text-xs">PNG, JPG, JPEG, WebP - Max 4MB</p>
-              </div>
+              <EmptyHeader className="text-muted-foreground">
+                <EmptyMedia>
+                  <Upload className="size-10" />
+                </EmptyMedia>
+                <EmptyTitle className="text-base">
+                  {isDragActive ? "Drop image here" : "Drag & drop an image"}
+                </EmptyTitle>
+                <EmptyDescription>or click to select</EmptyDescription>
+                <EmptyDescription className="text-xs">PNG, JPG, JPEG, WebP - Max 4MB</EmptyDescription>
+              </EmptyHeader>
             )}
-          </div>
+          </Empty>
         </TabsContent>
 
         <TabsContent value="url">
