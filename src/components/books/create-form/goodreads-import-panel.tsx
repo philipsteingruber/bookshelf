@@ -113,7 +113,7 @@ const GoodreadsImportPanel = ({
                 }
               }}
             />
-            {urlError && <span className="text-xs text-red-500">{urlError}</span>}
+            {urlError && <span className="text-destructive text-xs">{urlError}</span>}
           </div>
           <Button
             className="mt-[22px]"

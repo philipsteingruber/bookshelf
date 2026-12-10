@@ -333,7 +333,7 @@ const Page = (): React.ReactElement => {
                 if (message.type === "error") {
                   return (
                     <div key={message.id} className="flex justify-start">
-                      <div className="max-w-[75%] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
+                      <div className="border-destructive/40 bg-destructive/10 text-destructive max-w-[75%] rounded-xl border px-4 py-3 text-sm leading-relaxed">
                         {message.text}
                       </div>
                     </div>
