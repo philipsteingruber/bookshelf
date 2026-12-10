@@ -8,6 +8,7 @@ import { type LongestStreakStat, longestStreakStat } from "./longest-streak";
 import { type BusiestMonthStat, type PagesReadStat, pagesReadStat } from "./pages-read";
 import { baseBookSelect, type StatBook, type StatInput } from "./stat-module";
 import { type TopAuthorsStat, topAuthorsStat } from "./top-authors";
+import { type TopGenresStat, topGenresStat } from "./top-genres";
 
 /**
  * Every stat of a Year in Review, one key per slide. A stat that lacks data is left out,
@@ -22,6 +23,8 @@ export interface YearInReviewStats {
   bookLength?: BookLengthStat;
   /** Absent when no author has more than one Finished Book. */
   topAuthors?: TopAuthorsStat;
+  /** Absent when no Finished Book has a Genre that isn't private. */
+  topGenres?: TopGenresStat;
   /** Absent when no Finished Book is rated. */
   highestRated?: HighestRatedStat;
   /** Absent when the year has no qualifying reading day. */
@@ -49,6 +52,7 @@ export const statModules = [
   pagesReadStat,
   bookLengthStat,
   topAuthorsStat,
+  topGenresStat,
   highestRatedStat,
   longestStreakStat,
   abandonedStat,
