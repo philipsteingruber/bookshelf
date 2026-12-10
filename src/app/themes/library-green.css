@@ -1,0 +1,112 @@
+/*
+ * Library green Theme: a classic reading room. Parchment pages, deep green and brass, serif
+ * display headings, slightly heavier borders. Registered in src/lib/theme/themes.ts.
+ *
+ * Selected by data-theme on the root element. The :root prefix gives these blocks higher
+ * specificity than Classic's :root and .dark, so they win regardless of import order; the dark
+ * block must redeclare every token the light block sets.
+ *
+ * "Heavier borders" is expressed through tokens: the border color sits further from the
+ * background than in the other Themes, so the same 1px lines read heavier without overriding
+ * any border-width utility.
+ */
+
+:root[data-theme="library-green"] {
+  --radius: 0.25rem;
+  --heading-font-family: var(--font-lora), serif;
+  --background: oklch(0.955 0.017 92);
+  --foreground: oklch(0.24 0.035 162);
+  --card: oklch(0.977 0.011 94);
+  --card-foreground: oklch(0.24 0.035 162);
+  --popover: oklch(0.977 0.011 94);
+  --popover-foreground: oklch(0.24 0.035 162);
+  --primary: oklch(0.4 0.08 160);
+  --primary-foreground: oklch(0.977 0.011 94);
+  --secondary: oklch(0.915 0.024 94);
+  --secondary-foreground: oklch(0.32 0.05 160);
+  --muted: oklch(0.93 0.02 92);
+  --muted-foreground: oklch(0.47 0.03 150);
+  --accent: oklch(0.89 0.055 88);
+  --accent-foreground: oklch(0.33 0.06 70);
+  --destructive: oklch(0.52 0.19 27);
+  --destructive-foreground: oklch(0.977 0.011 94);
+  --success: oklch(0.5 0.13 140);
+  --success-foreground: oklch(0.977 0.011 94);
+  --warning: oklch(0.53 0.13 62);
+  --warning-foreground: oklch(0.977 0.011 94);
+  --border: oklch(0.8 0.035 100);
+  --input: oklch(0.8 0.035 100);
+  --ring: oklch(0.62 0.11 82);
+  --chart-1: oklch(0.4 0.08 160);
+  --chart-2: oklch(0.62 0.11 82);
+  --chart-3: oklch(0.55 0.07 195);
+  --chart-4: oklch(0.45 0.1 30);
+  --chart-5: oklch(0.68 0.08 130);
+  --sidebar: oklch(0.925 0.024 94);
+  --sidebar-foreground: oklch(0.24 0.035 162);
+  --sidebar-primary: oklch(0.4 0.08 160);
+  --sidebar-primary-foreground: oklch(0.977 0.011 94);
+  --sidebar-accent: oklch(0.89 0.055 88);
+  --sidebar-accent-foreground: oklch(0.33 0.06 70);
+  --sidebar-border: oklch(0.8 0.035 100);
+  --sidebar-ring: oklch(0.62 0.11 82);
+  --shadow-color: hsl(155 30% 15%);
+  --shadow-2xs: 0 1px 2px hsl(155 30% 15% / 0.05);
+  --shadow-xs: 0 1px 2px hsl(155 30% 15% / 0.07);
+  --shadow-sm: 0 1px 3px hsl(155 30% 15% / 0.1), 0 1px 2px hsl(155 30% 15% / 0.06);
+  --shadow: 0 1px 3px hsl(155 30% 15% / 0.1), 0 1px 2px hsl(155 30% 15% / 0.06);
+  --shadow-md: 0 3px 8px hsl(155 30% 15% / 0.1), 0 1px 3px hsl(155 30% 15% / 0.06);
+  --shadow-lg: 0 8px 18px hsl(155 30% 15% / 0.11), 0 2px 6px hsl(155 30% 15% / 0.06);
+  --shadow-xl: 0 14px 28px hsl(155 30% 15% / 0.12), 0 4px 10px hsl(155 30% 15% / 0.06);
+  --shadow-2xl: 0 24px 48px hsl(155 30% 15% / 0.16);
+}
+
+:root[data-theme="library-green"].dark {
+  --radius: 0.25rem;
+  --heading-font-family: var(--font-lora), serif;
+  --background: oklch(0.19 0.025 162);
+  --foreground: oklch(0.92 0.02 90);
+  --card: oklch(0.23 0.03 162);
+  --card-foreground: oklch(0.92 0.02 90);
+  --popover: oklch(0.23 0.03 162);
+  --popover-foreground: oklch(0.92 0.02 90);
+  --primary: oklch(0.77 0.11 84);
+  --primary-foreground: oklch(0.19 0.025 162);
+  --secondary: oklch(0.29 0.035 162);
+  --secondary-foreground: oklch(0.87 0.025 90);
+  --muted: oklch(0.25 0.03 162);
+  --muted-foreground: oklch(0.73 0.03 110);
+  --accent: oklch(0.33 0.05 160);
+  --accent-foreground: oklch(0.9 0.03 90);
+  --destructive: oklch(0.68 0.17 27);
+  --destructive-foreground: oklch(0.19 0.025 162);
+  --success: oklch(0.76 0.15 140);
+  --success-foreground: oklch(0.19 0.025 162);
+  --warning: oklch(0.78 0.14 60);
+  --warning-foreground: oklch(0.19 0.025 162);
+  --border: oklch(0.37 0.035 162);
+  --input: oklch(0.37 0.035 162);
+  --ring: oklch(0.77 0.11 84);
+  --chart-1: oklch(0.77 0.11 84);
+  --chart-2: oklch(0.68 0.1 160);
+  --chart-3: oklch(0.7 0.07 195);
+  --chart-4: oklch(0.64 0.11 30);
+  --chart-5: oklch(0.82 0.08 130);
+  --sidebar: oklch(0.23 0.03 162);
+  --sidebar-foreground: oklch(0.92 0.02 90);
+  --sidebar-primary: oklch(0.77 0.11 84);
+  --sidebar-primary-foreground: oklch(0.19 0.025 162);
+  --sidebar-accent: oklch(0.33 0.05 160);
+  --sidebar-accent-foreground: oklch(0.9 0.03 90);
+  --sidebar-border: oklch(0.37 0.035 162);
+  --sidebar-ring: oklch(0.77 0.11 84);
+  --shadow-color: hsl(0 0% 0%);
+  --shadow-2xs: 0 1px 2px hsl(0 0% 0% / 0.15);
+  --shadow-xs: 0 1px 2px hsl(0 0% 0% / 0.2);
+  --shadow-sm: 0 1px 3px hsl(0 0% 0% / 0.25), 0 1px 2px hsl(0 0% 0% / 0.15);
+  --shadow: 0 1px 3px hsl(0 0% 0% / 0.25), 0 1px 2px hsl(0 0% 0% / 0.15);
+  --shadow-md: 0 3px 8px hsl(0 0% 0% / 0.28), 0 1px 3px hsl(0 0% 0% / 0.15);
+  --shadow-lg: 0 8px 18px hsl(0 0% 0% / 0.3), 0 2px 6px hsl(0 0% 0% / 0.15);
+  --shadow-xl: 0 14px 28px hsl(0 0% 0% / 0.32), 0 4px 10px hsl(0 0% 0% / 0.15);
+  --shadow-2xl: 0 24px 48px hsl(0 0% 0% / 0.4);
+}

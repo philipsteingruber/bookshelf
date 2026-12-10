@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 /* Theme token sets beyond Classic (Classic is the :root and .dark blocks below). */
 @import "./themes/paper-ink.css";
+@import "./themes/library-green.css";
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
