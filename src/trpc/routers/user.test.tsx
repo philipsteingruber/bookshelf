@@ -6,6 +6,7 @@ import type { ReadStatus } from "@/generated/prisma/enums";
 import type { bookCSVSchema } from "@/lib/schemas/import";
 import {
   createFakeBook,
+  createFakeProgressOnHundredPageBook as progressOn,
   createFakeReadingGoal,
   createFakeUser,
   createFakeUserStats,
@@ -332,141 +333,54 @@ describe("userRouter", () => {
       vi.useRealTimers();
     });
 
-    it("returns UserStats for current user", async () => {
+    it("loads only the current reader's progress", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 5,
-        longestStreak: 10,
-        lastReadingDate: mockDate,
-        lastQualifyingReadingDate: mockDate,
-        totalPagesRead: 1000,
-        totalActiveDays: 30,
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.currentStreak).toBe(5);
-      expect(result.longestStreak).toBe(10);
-      expect(result.totalPagesRead).toBe(1000);
-      expect(result.totalActiveDays).toBe(30);
-    });
-
-    it("creates UserStats with defaults if it doesn't exist", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({ userId: mockUser.id });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       await caller.getUserStats();
 
-      expect(mockDb.userStats.upsert).toHaveBeenCalledWith({
-        where: { userId: mockUser.id },
-        create: { userId: mockUser.id },
-        update: {},
-      });
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: mockUser.id } }),
+      );
     });
 
-    it("returns currentStreak as-is when lastQualifyingReadingDate is today", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 7,
-        lastQualifyingReadingDate: mockDate,
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+    it("leaves progress on Private Books out of the stats", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOn(subDays(mockDate, 1), 30),
+        progressOn(mockDate, 80, "PRIVATE"),
+      ]);
 
       const result = await caller.getUserStats();
 
-      expect(result.currentStreak).toBe(7);
+      expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1, isActiveToday: false });
     });
 
-    it("returns currentStreak as-is when lastQualifyingReadingDate is yesterday", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 7,
-        lastQualifyingReadingDate: subDays(mockDate, 1),
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.currentStreak).toBe(7);
-    });
-
-    it("returns currentStreak as 0 when lastQualifyingReadingDate is older than yesterday", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 7,
-        lastQualifyingReadingDate: subDays(mockDate, 2),
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+    it("judges the current streak against the current time", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOn(subDays(mockDate, 3), 10),
+        progressOn(subDays(mockDate, 2), 20),
+      ]);
 
       const result = await caller.getUserStats();
 
       expect(result.currentStreak).toBe(0);
     });
 
-    it("returns isActiveToday true only when lastReadingDate is today", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+    it("computes the stats without reading the UserStats cache", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        lastReadingDate: mockDate,
-        lastQualifyingReadingDate: mockDate,
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+      await caller.getUserStats();
 
-      const result = await caller.getUserStats();
-
-      expect(result.isActiveToday).toBe(true);
-    });
-
-    it("returns isActiveToday false when lastReadingDate is yesterday", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        lastReadingDate: subDays(mockDate, 1),
-        lastQualifyingReadingDate: subDays(mockDate, 1),
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.isActiveToday).toBe(false);
-    });
-
-    it("returns correct longestStreak regardless of current streak validity", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 5,
-        longestStreak: 20,
-        lastQualifyingReadingDate: subDays(mockDate, 5), // Streak is broken
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.currentStreak).toBe(0); // Streak is broken
-      expect(result.longestStreak).toBe(20); // longestStreak preserved
+      expect(mockDb.userStats.upsert).not.toHaveBeenCalled();
     });
 
     it("returns streakThreshold from user", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 25 });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      const fakeStats = createFakeUserStats({ userId: mockUser.id });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       const result = await caller.getUserStats();
 

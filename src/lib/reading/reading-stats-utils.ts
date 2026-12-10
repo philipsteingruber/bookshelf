@@ -31,18 +31,19 @@ export const isFinishedBook = <T extends FinishableBook>(book: T, readingThresho
   book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
 
 /**
- * Gets today's date key in a specific timezone.
+ * The day (YYYY-MM-DD) a moment falls on in a specific timezone.
  */
-const getTodayKey = (timezone: string): string => {
-  return formatInTimeZone(new Date(), timezone, "yyyy-MM-dd");
-};
+export const toDateKey = (date: Date, timezone: string): string => formatInTimeZone(date, timezone, "yyyy-MM-dd");
 
 /**
- * Gets yesterday's date key in a specific timezone.
+ * Gets today's date key in a specific timezone, as of `now`.
  */
-const getYesterdayKey = (timezone: string): string => {
-  return formatInTimeZone(subDays(new Date(), 1), timezone, "yyyy-MM-dd");
-};
+const getTodayKey = (timezone: string, now: Date = new Date()): string => toDateKey(now, timezone);
+
+/**
+ * Gets yesterday's date key in a specific timezone, as of `now`.
+ */
+const getYesterdayKey = (timezone: string, now: Date = new Date()): string => toDateKey(subDays(now, 1), timezone);
 
 /**
  * Transforms a chronologically-ordered array of reading progress entries
@@ -425,6 +426,7 @@ export const calculateStreakDetails = (
   progress: ReadingProgressWithBook[],
   minimumPagesForStreak: number = 0,
   timezone: string = DEFAULT_TIMEZONE,
+  now: Date = new Date(),
 ): StreakDetails => {
   if (progress.length === 0) {
     return {
@@ -446,8 +448,8 @@ export const calculateStreakDetails = (
     };
   }
 
-  const todayKey = getTodayKey(timezone);
-  const yesterdayKey = getYesterdayKey(timezone);
+  const todayKey = getTodayKey(timezone, now);
+  const yesterdayKey = getYesterdayKey(timezone, now);
   const isActiveToday = activeDateKeys.includes(todayKey);
 
   let currentStreak = 0;

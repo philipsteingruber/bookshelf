@@ -9,6 +9,8 @@ export {
   formatRelativeDateCompact,
   formatRelativeDatePrecise,
 } from "./chart-utils";
+export { computeReadingStats } from "./compute-reading-stats";
+export type { ComputedReadingStats, ReadingStatsSettings } from "./compute-reading-stats";
 export {
   getDashboardMaxReadingBooksCount,
   getDashboardMaxReadNextBooksCount,
