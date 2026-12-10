@@ -62,14 +62,6 @@ async function seedDevUser(): Promise<void> {
   });
   console.log(`✅ User created: ${user.id} (${user.email})`);
 
-  // Create UserStats
-  await prisma.userStats.upsert({
-    where: { userId: user.id },
-    create: { userId: user.id },
-    update: {},
-  });
-  console.log("✅ User stats created");
-
   // Optionally seed test data
   if (SEED_TEST_DATA) {
     console.log("\n📚 Creating test books...");

@@ -13,7 +13,6 @@ import {
   type AbsSyncResults,
 } from "./lib/abs-sync-results";
 import prisma from "@/lib/prisma";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 
 // ─── Output ───────────────────────────────────────────────────────────────────
 
@@ -197,10 +196,6 @@ async function main(): Promise<void> {
   if (apply) {
     const statusErrors = await applyStatusUpdates(results.statusUpdates.filter((u) => u.newStatus !== null));
     const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
-
-    if (results.progressUpdates.length > 0) {
-      await recalculateAllUserStats(prisma, user);
-    }
 
     printApplySummary(results, statusErrors, progressErrors);
 

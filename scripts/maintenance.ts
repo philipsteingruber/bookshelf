@@ -32,11 +32,6 @@ const SCRIPTS: ScriptDef[] = [
     applyCmd: "pnpm backfill:sort-fields -- --apply",
   },
   {
-    name: "Backfill User Stats",
-    file: "scripts/backfill-user-stats.ts",
-    applyCmd: "pnpm backfill:user-stats -- --apply",
-  },
-  {
     name: "Backfill Page Count",
     file: "scripts/backfill-page-count.ts",
     applyCmd: "pnpm backfill:page-count -- --apply",

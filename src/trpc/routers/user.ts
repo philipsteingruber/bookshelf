@@ -4,7 +4,6 @@ import { isBookPrivate, PRIVACY_GENRES_INCLUDE, PRIVACY_SELECT } from "@/lib/boo
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
 import { calculateYearlyStats, computeReadingStats, getYearInTimezone } from "@/lib/reading";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 
@@ -164,11 +163,6 @@ export const userRouter = createTRPCRouter({
         data: { minimumPagesForStreak: newThreshold },
       });
 
-      await recalculateAllUserStats(ctx.db, {
-        ...ctx.currentUser,
-        minimumPagesForStreak: newThreshold,
-      });
-
       ctx.logger.info({ newThreshold }, "Streak threshold updated");
       return { success: true };
     }),
@@ -181,12 +175,6 @@ export const userRouter = createTRPCRouter({
       await ctx.db.user.update({
         where: { id: ctx.currentUser.id },
         data: { timezone },
-      });
-
-      // Recalculate streaks with new timezone
-      await recalculateAllUserStats(ctx.db, {
-        ...ctx.currentUser,
-        timezone,
       });
 
       ctx.logger.info({ timezone }, "User timezone updated");
@@ -217,10 +205,8 @@ export const userRouter = createTRPCRouter({
     .mutation(async ({ ctx, input: { genreIds } }) => {
       ctx.logger.debug({ genreIds }, "Setting Private Genres");
 
-      // Automatic books change privacy with their Genres, and private reading is
-      // left out of every stat (ADR 0003), so the stored stats must be rebuilt.
-      // The rebuild shares the writes' transaction, so a failed one rolls the
-      // Private Genres back instead of leaving the stats stale.
+      // Both writes share a transaction so a failure can't leave the Genres
+      // half-updated.
       await ctx.db.$transaction(async (tx) => {
         await tx.genre.updateMany({
           where: { userId: ctx.currentUser.id, id: { in: genreIds } },
@@ -230,7 +216,6 @@ export const userRouter = createTRPCRouter({
           where: { userId: ctx.currentUser.id, id: { notIn: genreIds } },
           data: { isPrivate: false },
         });
-        await recalculateAllUserStats(tx, ctx.currentUser);
       });
 
       ctx.logger.info({ privateGenreCount: genreIds.length }, "Private Genres updated");
@@ -341,7 +326,6 @@ export const userRouter = createTRPCRouter({
         } else {
           await importFromCSV(tx, ctx, input.data, results);
         }
-        await recalculateAllUserStats(tx, ctx.currentUser);
       });
 
       return results;

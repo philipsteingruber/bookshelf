@@ -9,20 +9,9 @@ import {
   createFakeProgressOnHundredPageBook as progressOn,
   createFakeReadingGoal,
   createFakeUser,
-  createFakeUserStats,
   createMockCaller,
-  createMockDb,
 } from "@/lib/test-utils";
-import type * as StatsUpdates from "@/lib/reading/stats-updates";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { userRouter } from "@/trpc/routers/user";
-
-// Pass through to the real implementation so existing tests keep exercising it,
-// while letting tests assert that a procedure triggered a recalculation.
-vi.mock("@/lib/reading/stats-updates", async (importOriginal) => {
-  const actual = await importOriginal<typeof StatsUpdates>();
-  return { ...actual, recalculateAllUserStats: vi.fn(actual.recalculateAllUserStats) };
-});
 
 const mockDate = new Date("2026-01-15T12:00:00Z");
 
@@ -368,6 +357,19 @@ describe("userRouter", () => {
       expect(result.currentStreak).toBe(0);
     });
 
+    it("counts only days that meet the reader's current Streak Minimum toward the streak", async () => {
+      const mockUser = createFakeUser({ minimumPagesForStreak: 10 });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOn(subDays(mockDate, 1), 30),
+        progressOn(mockDate, 35),
+      ]);
+
+      const result = await caller.getUserStats();
+
+      expect(result.currentStreak).toBe(1);
+    });
+
     it("computes the stats without reading the UserStats cache", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
@@ -391,9 +393,6 @@ describe("userRouter", () => {
   describe("setStreakThreshold", () => {
     it("updates user's minimumPagesForStreak", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setStreakThreshold(50);
 
@@ -422,9 +421,6 @@ describe("userRouter", () => {
     it("accepts 0", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
-
       const result = await caller.setStreakThreshold(0);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
@@ -434,24 +430,8 @@ describe("userRouter", () => {
       expect(result.success).toBe(true);
     });
 
-    it("triggers streak recalculation after update", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
-
-      await caller.setStreakThreshold(30);
-
-      // recalculateAllUserStats queries readingProgress and upserts userStats
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalled();
-      expect(mockDb.userStats.upsert).toHaveBeenCalled();
-    });
-
     it("returns success on valid input", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
+      const { caller } = createMockCaller(userRouter);
 
       const result = await caller.setStreakThreshold(100);
 
@@ -463,9 +443,6 @@ describe("userRouter", () => {
     it("updates user's timezone when it has changed", async () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setTimezone("America/New_York");
 
@@ -484,19 +461,6 @@ describe("userRouter", () => {
       expect(mockDb.user.update).not.toHaveBeenCalled();
     });
 
-    it("triggers streak recalculation when timezone changes", async () => {
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
-
-      await caller.setTimezone("Europe/Paris");
-
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalled();
-      expect(mockDb.userStats.upsert).toHaveBeenCalled();
-    });
-
     it("rejects empty strings", async () => {
       const { caller } = createMockCaller(userRouter);
 
@@ -507,10 +471,7 @@ describe("userRouter", () => {
 
     it("returns success on valid input", async () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
+      const { caller } = createMockCaller(userRouter, { mockUser });
 
       const result = await caller.setTimezone("Asia/Tokyo");
 
@@ -550,25 +511,11 @@ describe("userRouter", () => {
   });
 
   describe("setPrivateGenres", () => {
-    type MockDb = ReturnType<typeof createMockCaller>["mockDb"];
-
-    // setPrivateGenres recalculates stats; give each mock DB an empty reading
-    // history to recalculate from, and run its transaction on the same client.
+    // Run setPrivateGenres' transaction on the same client.
     const createSetPrivateGenresCaller = (): ReturnType<typeof createMockCaller<typeof userRouter>> => {
       const mockCaller = createMockCaller(userRouter);
-      vi.mocked(mockCaller.mockDb.readingProgress.findMany).mockResolvedValue([]);
       vi.mocked(mockCaller.mockDb.$transaction).mockImplementation(async (callback) => callback(mockCaller.mockDb));
       return mockCaller;
-    };
-
-    // A transaction client separate from ctx.db, so a test can tell a write made
-    // inside the transaction from one made outside it. A callback that throws
-    // rejects the transaction, which Prisma rolls back.
-    const createTransactionClient = (mockDb: MockDb): MockDb => {
-      const tx = createMockDb();
-      vi.mocked(tx.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(tx));
-      return tx;
     };
 
     it("marks the chosen Genres private, matching only the user's own Genres", async () => {
@@ -591,32 +538,6 @@ describe("userRouter", () => {
         where: { userId: mockUser.id, id: { notIn: ["g1"] } },
         data: { isPrivate: false },
       });
-    });
-
-    it("recalculates the user's stats after saving", async () => {
-      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
-
-      await caller.setPrivateGenres({ genreIds: ["g1"] });
-
-      expect(recalculateAllUserStats).toHaveBeenCalledWith(mockDb, mockUser);
-    });
-
-    it("recalculates stats inside the transaction that saves the Private Genres", async () => {
-      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
-      const tx = createTransactionClient(mockDb);
-
-      await caller.setPrivateGenres({ genreIds: ["g1"] });
-
-      expect(recalculateAllUserStats).toHaveBeenCalledWith(tx, mockUser);
-    });
-
-    it("leaves the Private Genres uncommitted when recalculating stats fails", async () => {
-      const { mockDb, caller } = createSetPrivateGenresCaller();
-      const tx = createTransactionClient(mockDb);
-      vi.mocked(tx.userStats.upsert).mockRejectedValue(new Error("stats write failed"));
-
-      await expect(caller.setPrivateGenres({ genreIds: ["g1"] })).rejects.toThrow();
-      expect(mockDb.genre.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -897,14 +818,6 @@ describe("userRouter", () => {
       const mockDb = await importPrePrivacyExport();
 
       expect(mockDb.genre.upsert).not.toHaveBeenCalled();
-    });
-
-    it("recalculates the user's stats after a JSON import", async () => {
-      const mockDb = await importExportedBook(createFakeBook({ genres: [{ name: "Fantasy", isPrivate: true }] }));
-
-      expect(mockDb.userStats.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: "cluser000000001" } }),
-      );
     });
 
     it("links a JSON book to its exported Genres", async () => {
