@@ -22,8 +22,11 @@ export type ScrapeData = {
  */
 export type BookWithSeries = BookGetPayload<{ include: { series: true } }>;
 
+/** A book carrying its effective privacy, as `withEffectivePrivacy` returns it. */
+export type WithPrivacy<T> = T & { privacy: EffectivePrivacy };
+
 /**
  * A BookWithSeries carrying its effective privacy, as returned by the library
  * (`getBooks`) and book detail (`getBook`) queries.
  */
-export type BookWithPrivacy = BookWithSeries & { genres: PrivacyGenre[]; privacy: EffectivePrivacy };
+export type BookWithPrivacy = WithPrivacy<BookWithSeries & { genres: PrivacyGenre[] }>;

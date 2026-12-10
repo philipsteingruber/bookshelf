@@ -9,8 +9,8 @@ import BookCoverFallback from "@/components/books/book-cover-fallback";
 import PrivateBadge from "@/components/books/private-badge";
 import type { Book } from "@/generated/prisma/client";
 import { useDialogState, useImageError } from "@/hooks/ui";
-import type { EffectivePrivacy } from "@/lib/book";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
+import type { WithPrivacy } from "@/lib/types/book";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
@@ -24,7 +24,7 @@ const ReadingProgressCard = ({
   book,
   className,
 }: {
-  book: Book & { privacy: EffectivePrivacy };
+  book: WithPrivacy<Book>;
   className?: string;
 }): React.ReactElement => {
   const { imageError, handleImageError } = useImageError(book.coverUrl);
