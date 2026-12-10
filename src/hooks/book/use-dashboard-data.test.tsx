@@ -2,6 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useDashBoardData } from "@/hooks/book/use-dashboard-data";
+import { withEffectivePrivacy } from "@/lib/book";
 import { createFakeBook, createMockUseQueryReturn } from "@/lib/test-utils";
 import { trpc } from "@/trpc/client";
 
@@ -29,7 +30,7 @@ describe("useDashBoardData", () => {
   });
 
   it("returns empty arrays when data is undefined", () => {
-    const { result } = renderHook(() => useDashBoardData());
+    const { result } = renderHook(() => useDashBoardData({ includePrivate: false }));
 
     expect(result.current.readingBooks).toEqual([]);
     expect(result.current.readNextBooks).toEqual([]);
@@ -40,8 +41,8 @@ describe("useDashBoardData", () => {
 
   it("returns reading books from data", () => {
     const fakeReadingBooks = [
-      createFakeBook({ id: 1, title: "Reading Book 1" }),
-      createFakeBook({ id: 2, title: "Reading Book 2" }),
+      withEffectivePrivacy(createFakeBook({ id: 1, title: "Reading Book 1" })),
+      withEffectivePrivacy(createFakeBook({ id: 2, title: "Reading Book 2" })),
     ];
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
@@ -56,14 +57,14 @@ describe("useDashBoardData", () => {
       }),
     );
 
-    const { result } = renderHook(() => useDashBoardData());
+    const { result } = renderHook(() => useDashBoardData({ includePrivate: false }));
 
     expect(result.current.readingBooks).toEqual(fakeReadingBooks);
     expect(result.current.readingBooksCount).toBe(5);
   });
 
   it("returns read next books from data", () => {
-    const fakeReadNextBooks = [createFakeBook({ id: 3, title: "Read Next Book 1" })];
+    const fakeReadNextBooks = [withEffectivePrivacy(createFakeBook({ id: 3, title: "Read Next Book 1" }))];
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
       createMockUseQueryReturn({
@@ -77,14 +78,14 @@ describe("useDashBoardData", () => {
       }),
     );
 
-    const { result } = renderHook(() => useDashBoardData());
+    const { result } = renderHook(() => useDashBoardData({ includePrivate: false }));
 
     expect(result.current.readNextBooks).toEqual(fakeReadNextBooks);
     expect(result.current.readNextBooksCount).toBe(3);
   });
 
   it("returns recently read books from data", () => {
-    const fakeRecentlyReadBooks = [createFakeBook({ id: 4, title: "Recently Read Book" })];
+    const fakeRecentlyReadBooks = [withEffectivePrivacy(createFakeBook({ id: 4, title: "Recently Read Book" }))];
 
     vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
       createMockUseQueryReturn({
@@ -98,7 +99,7 @@ describe("useDashBoardData", () => {
       }),
     );
 
-    const { result } = renderHook(() => useDashBoardData());
+    const { result } = renderHook(() => useDashBoardData({ includePrivate: false }));
 
     expect(result.current.recentlyReadBooks).toEqual(fakeRecentlyReadBooks);
   });
@@ -111,7 +112,7 @@ describe("useDashBoardData", () => {
       }),
     );
 
-    const { result } = renderHook(() => useDashBoardData());
+    const { result } = renderHook(() => useDashBoardData({ includePrivate: false }));
 
     expect(result.current.isPending).toBe(true);
   });
@@ -127,9 +128,38 @@ describe("useDashBoardData", () => {
       }),
     );
 
-    const { result } = renderHook(() => useDashBoardData());
+    const { result } = renderHook(() => useDashBoardData({ includePrivate: false }));
 
     expect(result.current.isError).toBe(true);
     expect(result.current.error).toEqual(mockError);
+  });
+
+  it("asks for Private Books when told to include them", () => {
+    renderHook(() => useDashBoardData({ includePrivate: true }));
+
+    expect(trpc.book.getDashBoardBooks.useQuery).toHaveBeenCalledWith({ includePrivate: true }, expect.anything());
+  });
+
+  it("leaves out Private Books still held from an earlier result when they are hidden", () => {
+    const publicBook = withEffectivePrivacy(createFakeBook({ id: 5, privacyMode: "PUBLIC" }));
+    const privateBook = withEffectivePrivacy(createFakeBook({ id: 6, privacyMode: "PRIVATE" }));
+
+    vi.mocked(trpc.book.getDashBoardBooks.useQuery).mockReturnValue(
+      createMockUseQueryReturn({
+        data: {
+          readingBooks: [publicBook, privateBook],
+          readingBooksCount: 1,
+          readNextBooks: [privateBook, publicBook],
+          readNextBooksCount: 2,
+          recentlyReadBooks: [privateBook],
+        },
+      }),
+    );
+
+    const { result } = renderHook(() => useDashBoardData({ includePrivate: false }));
+
+    expect(result.current.readingBooks).toEqual([publicBook]);
+    expect(result.current.readNextBooks).toEqual([publicBook]);
+    expect(result.current.recentlyReadBooks).toEqual([]);
   });
 });
