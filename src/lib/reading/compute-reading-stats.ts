@@ -1,8 +1,6 @@
-import { formatInTimeZone } from "date-fns-tz";
-
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
-import { calculateOverallStats, calculateStreakDetails } from "./reading-stats-utils";
+import { calculateOverallStats, calculateStreakDetails, toDateKey } from "./reading-stats-utils";
 
 export interface ReadingStatsSettings {
   minimumPagesForStreak: number;
@@ -12,14 +10,15 @@ export interface ReadingStatsSettings {
 export interface ComputedReadingStats {
   currentStreak: number;
   longestStreak: number;
-  /** Whether any progress was logged today, whatever the Streak Minimum. */
+  /**
+   * Whether any progress was logged today, regardless of the Streak Minimum. Unlike `StreakDetails.isActiveToday`,
+   * which means today met the Streak Minimum.
+   */
   isActiveToday: boolean;
   lastReadingDate: Date | null;
   totalPagesRead: number;
   totalActiveDays: number;
 }
-
-const dayKey = (date: Date, timezone: string): string => formatInTimeZone(date, timezone, "yyyy-MM-dd");
 
 /**
  * The reader's dashboard stats (current and longest Reading Streak, total pages read, active days), derived from
@@ -47,7 +46,7 @@ export const computeReadingStats = (
   return {
     currentStreak,
     longestStreak,
-    isActiveToday: lastReadingDate !== null && dayKey(lastReadingDate, timezone) === dayKey(now, timezone),
+    isActiveToday: lastReadingDate !== null && toDateKey(lastReadingDate, timezone) === toDateKey(now, timezone),
     lastReadingDate,
     totalPagesRead,
     totalActiveDays: activeDays,

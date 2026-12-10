@@ -31,18 +31,19 @@ export const isFinishedBook = <T extends FinishableBook>(book: T, readingThresho
   book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
 
 /**
+ * The day (YYYY-MM-DD) a moment falls on in a specific timezone.
+ */
+export const toDateKey = (date: Date, timezone: string): string => formatInTimeZone(date, timezone, "yyyy-MM-dd");
+
+/**
  * Gets today's date key in a specific timezone, as of `now`.
  */
-const getTodayKey = (timezone: string, now: Date = new Date()): string => {
-  return formatInTimeZone(now, timezone, "yyyy-MM-dd");
-};
+const getTodayKey = (timezone: string, now: Date = new Date()): string => toDateKey(now, timezone);
 
 /**
  * Gets yesterday's date key in a specific timezone, as of `now`.
  */
-const getYesterdayKey = (timezone: string, now: Date = new Date()): string => {
-  return formatInTimeZone(subDays(now, 1), timezone, "yyyy-MM-dd");
-};
+const getYesterdayKey = (timezone: string, now: Date = new Date()): string => toDateKey(subDays(now, 1), timezone);
 
 /**
  * Transforms a chronologically-ordered array of reading progress entries
