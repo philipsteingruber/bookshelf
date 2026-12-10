@@ -1,5 +1,6 @@
 import z from "zod";
 
+import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
 import { calculateYearlyStats, getYearInTimezone, isToday, validateCurrentStreak } from "@/lib/reading";
@@ -110,9 +111,11 @@ export const userRouter = createTRPCRouter({
         userId: ctx.currentUser.id,
         finishedAt: { not: null },
       },
+      include: PRIVACY_GENRES_INCLUDE,
     });
+    const nonPrivateBooks = books.filter((book) => !isBookPrivate(book));
 
-    const stats = calculateYearlyStats(books, threshold, ctx.currentUser.timezone);
+    const stats = calculateYearlyStats(nonPrivateBooks, threshold, ctx.currentUser.timezone);
 
     return {
       booksFinishedByYear: stats.booksFinishedByYear,

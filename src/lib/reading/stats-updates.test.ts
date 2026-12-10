@@ -1,7 +1,13 @@
 import { subDays } from "date-fns";
 import { describe, expect, it, vi } from "vitest";
 
-import { createFakeReadingProgressWithBook, createFakeUser, createFakeUserStats, createMockDb } from "@/lib/test-utils";
+import {
+  createFakeBook,
+  createFakeReadingProgressWithBook,
+  createFakeUser,
+  createFakeUserStats,
+  createMockDb,
+} from "@/lib/test-utils";
 
 import { recalculateAllUserStats } from "./stats-updates";
 
@@ -139,5 +145,84 @@ describe("recalculateAllUserStats", () => {
     const upsertCall = vi.mocked(mockDb.userStats.upsert).mock.calls[0][0];
     expect(upsertCall.create.currentStreak).toBeGreaterThanOrEqual(1);
     expect(upsertCall.create.longestStreak).toBeGreaterThanOrEqual(1);
+  });
+
+  it("leaves a Private Book's progress out of the reading totals", async () => {
+    const mockDb = createMockDb();
+    const user = createFakeUser({ minimumPagesForStreak: 0, timezone: "UTC" });
+
+    const publicEntry = createFakeReadingProgressWithBook({
+      userId: user.id,
+      createdAt: new Date("2026-03-09T10:00:00Z"),
+      progress: 50,
+      book: createFakeBook({ id: 1, pageCount: 200, privacyMode: "PUBLIC" }),
+    });
+    const privateEntry = createFakeReadingProgressWithBook({
+      userId: user.id,
+      createdAt: new Date("2026-03-10T10:00:00Z"),
+      progress: 50,
+      book: createFakeBook({ id: 2, pageCount: 400, privacyMode: "PRIVATE" }),
+    });
+
+    vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([publicEntry, privateEntry]);
+    vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
+
+    await recalculateAllUserStats(mockDb, user);
+
+    const upsertCall = vi.mocked(mockDb.userStats.upsert).mock.calls[0][0];
+    expect(upsertCall.update.totalPagesRead).toBe(100);
+    expect(upsertCall.update.totalActiveDays).toBe(1);
+  });
+
+  it("leaves a Private Book's reading days out of the streak", async () => {
+    const mockDb = createMockDb();
+    const user = createFakeUser({ minimumPagesForStreak: 0, timezone: "UTC" });
+
+    const today = new Date();
+    const privateEntry = createFakeReadingProgressWithBook({
+      userId: user.id,
+      createdAt: subDays(today, 1),
+      progress: 50,
+      book: createFakeBook({ id: 2, pageCount: 100, privacyMode: "PRIVATE" }),
+    });
+    const publicEntry = createFakeReadingProgressWithBook({
+      userId: user.id,
+      createdAt: today,
+      progress: 50,
+      book: createFakeBook({ id: 1, pageCount: 100, privacyMode: "PUBLIC" }),
+    });
+
+    vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([privateEntry, publicEntry]);
+    vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
+
+    await recalculateAllUserStats(mockDb, user);
+
+    const upsertCall = vi.mocked(mockDb.userStats.upsert).mock.calls[0][0];
+    expect(upsertCall.update.longestStreak).toBe(1);
+  });
+
+  it("counts an Automatic book with a Private Genre as private", async () => {
+    const mockDb = createMockDb();
+    const user = createFakeUser({ minimumPagesForStreak: 0, timezone: "UTC" });
+
+    const genrePrivateEntry = createFakeReadingProgressWithBook({
+      userId: user.id,
+      createdAt: new Date("2026-03-10T10:00:00Z"),
+      progress: 50,
+      book: createFakeBook({
+        id: 1,
+        pageCount: 200,
+        privacyMode: "AUTOMATIC",
+        genres: [{ name: "Erotica", isPrivate: true }],
+      }),
+    });
+
+    vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([genrePrivateEntry]);
+    vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
+
+    await recalculateAllUserStats(mockDb, user);
+
+    const upsertCall = vi.mocked(mockDb.userStats.upsert).mock.calls[0][0];
+    expect(upsertCall.update.totalPagesRead).toBe(0);
   });
 });
