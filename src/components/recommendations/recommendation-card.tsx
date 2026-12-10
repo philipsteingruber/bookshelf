@@ -40,9 +40,9 @@ const BADGE_CONFIGS: Partial<Record<NonNullable<RecommendationBook["type"]>, Bad
 
 const TYPE_STYLES: Record<NonNullable<RecommendationBook["type"]>, StyleConfig> = {
   safe: {
-    card: "bg-green-50 dark:bg-green-950/30",
-    border: "border-green-300 dark:border-green-800",
-    divider: "border-green-200 dark:border-green-800",
+    card: "bg-success/10",
+    border: "border-success/40",
+    divider: "border-success/25",
   },
   standard: {
     card: "bg-white dark:bg-neutral-900",
@@ -50,14 +50,14 @@ const TYPE_STYLES: Record<NonNullable<RecommendationBook["type"]>, StyleConfig> 
     divider: "border-neutral-100 dark:border-neutral-700",
   },
   stretch: {
-    card: "bg-amber-50 dark:bg-amber-950/30",
-    border: "border-amber-300 dark:border-amber-700",
-    divider: "border-amber-200 dark:border-amber-700",
+    card: "bg-warning/10",
+    border: "border-warning/40",
+    divider: "border-warning/25",
   },
   risky: {
-    card: "bg-red-50 dark:bg-red-950/30",
-    border: "border-red-300 dark:border-red-800",
-    divider: "border-red-200 dark:border-red-800",
+    card: "bg-destructive/10",
+    border: "border-destructive/40",
+    divider: "border-destructive/25",
   },
 };
 
