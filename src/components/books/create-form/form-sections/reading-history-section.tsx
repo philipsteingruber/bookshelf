@@ -31,7 +31,7 @@ export const ReadingHistorySection = ({ form, disabled = false }: ReadingHistory
 
   return (
     <div className="rounded-md border p-4">
-      <p className="mb-3 text-sm font-semibold">Reading History</p>
+      <p className="mb-3 text-sm font-semibold">Reading history</p>
       <Controller
         name="alreadyRead"
         control={form.control}
@@ -57,7 +57,7 @@ export const ReadingHistorySection = ({ form, disabled = false }: ReadingHistory
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="gap-y-1">
                 <FieldLabel>
-                  Finished Date <span className="text-destructive">*</span>
+                  Finished date <span className="text-destructive">*</span>
                 </FieldLabel>
                 <Popover>
                   <PopoverTrigger asChild>
@@ -98,7 +98,7 @@ export const ReadingHistorySection = ({ form, disabled = false }: ReadingHistory
             render={({ field, fieldState }) => (
               <Field data-invalid={fieldState.invalid} className="gap-y-1">
                 <FieldLabel>
-                  Started Date <span className="text-muted-foreground text-xs">(optional)</span>
+                  Started date <span className="text-muted-foreground text-xs">(optional)</span>
                 </FieldLabel>
                 <Popover>
                   <PopoverTrigger asChild>

@@ -34,8 +34,8 @@ const BookDetailsHeader = ({ book }: { book: BookWithPrivacy }): React.ReactElem
           <TooltipContent>
             <p>
               {book.goodreadsUrl
-                ? `View "${book.title}" on GoodReads`
-                : `Search "${book.title} ${book.author}" on GoodReads`}
+                ? `View "${book.title}" on Goodreads`
+                : `Search "${book.title} ${book.author}" on Goodreads`}
             </p>
           </TooltipContent>
         </Tooltip>

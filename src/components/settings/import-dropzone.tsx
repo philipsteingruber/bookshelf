@@ -75,9 +75,9 @@ const ImportDropzone = ({
             <UploadIcon className="size-10" />
           </EmptyMedia>
           <EmptyTitle className="text-base">
-            {isDragActive ? "Drop file here" : `Drag & Drop a .${selectedFormat}-File`}
+            {isDragActive ? "Drop file here" : `Drag & drop a .${selectedFormat} file`}
           </EmptyTitle>
-          <EmptyDescription>or Click to Browse</EmptyDescription>
+          <EmptyDescription>or click to browse</EmptyDescription>
           <EmptyDescription className="text-xs">Max 10MB</EmptyDescription>
         </EmptyHeader>
       </Empty>
@@ -90,7 +90,7 @@ const ImportDropzone = ({
       </div>
       <div className="flex w-full justify-center">
         <Button onClick={onResetFiles} disabled={selectedFiles.length === 0 || disabled}>
-          Clear Selected Files
+          Clear selected files
         </Button>
       </div>
     </div>

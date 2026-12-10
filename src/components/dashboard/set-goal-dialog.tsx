@@ -64,7 +64,7 @@ const SetGoalDialog = ({
     >
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Set Reading Goal</DialogTitle>
+          <DialogTitle>Set reading goal</DialogTitle>
           <DialogDescription>How many books do you want to read this year?</DialogDescription>
         </DialogHeader>
 

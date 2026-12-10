@@ -21,9 +21,9 @@ const unchanged: CoverValue = { type: "unchanged" };
 
 describe("CoverSection", () => {
   describe("Tab rendering", () => {
-    it("renders Upload File tab as default active tab", () => {
+    it("renders Upload file tab as default active tab", () => {
       render(<CoverSection coverValue={unchanged} onCoverChange={vi.fn()} isUploading={false} />);
-      expect(screen.getByRole("tab", { name: "Upload File" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Upload file" })).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: "Enter URL" })).toBeInTheDocument();
       expect(screen.getByTestId("dropzone")).toBeInTheDocument();
     });
@@ -51,7 +51,7 @@ describe("CoverSection", () => {
       render(<CoverSection coverValue={unchanged} onCoverChange={onCoverChange} isUploading={false} />);
       await user.click(screen.getByRole("tab", { name: "Enter URL" }));
       onCoverChange.mockClear();
-      await user.click(screen.getByRole("tab", { name: "Upload File" }));
+      await user.click(screen.getByRole("tab", { name: "Upload file" }));
       expect(onCoverChange).toHaveBeenCalledWith({ type: "unchanged" });
     });
 
@@ -60,7 +60,7 @@ describe("CoverSection", () => {
       render(<CoverSection coverValue={unchanged} onCoverChange={vi.fn()} isUploading={false} />);
       await user.click(screen.getByRole("tab", { name: "Enter URL" }));
       await user.type(screen.getByPlaceholderText("https://example.com/cover.jpg"), "https://example.com/cover.jpg");
-      await user.click(screen.getByRole("tab", { name: "Upload File" }));
+      await user.click(screen.getByRole("tab", { name: "Upload file" }));
       await user.click(screen.getByRole("tab", { name: "Enter URL" }));
       expect(screen.getByPlaceholderText("https://example.com/cover.jpg")).toHaveValue("");
     });
@@ -115,7 +115,7 @@ describe("CoverSection", () => {
       render(<CoverSection coverValue={unchanged} onCoverChange={vi.fn()} isUploading={false} />);
       await user.click(screen.getByRole("tab", { name: "Enter URL" }));
       await user.type(screen.getByPlaceholderText("https://example.com/cover.jpg"), "https://example.com/cover.jpg");
-      const preview = screen.getByAltText("Cover Preview");
+      const preview = screen.getByAltText("Cover preview");
       expect(preview).toBeInTheDocument();
       expect(preview).toHaveAttribute("src", "https://example.com/cover.jpg");
     });
@@ -125,7 +125,7 @@ describe("CoverSection", () => {
       render(<CoverSection coverValue={unchanged} onCoverChange={vi.fn()} isUploading={false} />);
       await user.click(screen.getByRole("tab", { name: "Enter URL" }));
       await user.type(screen.getByPlaceholderText("https://example.com/cover.jpg"), "https://example.com/cover.jpg");
-      fireEvent.error(screen.getByAltText("Cover Preview"));
+      fireEvent.error(screen.getByAltText("Cover preview"));
       expect(
         screen.getByText("Could not preview image from this URL. The cover will still be saved."),
       ).toBeInTheDocument();
@@ -142,7 +142,7 @@ describe("CoverSection", () => {
           existingUrl="https://example.com/existing.jpg"
         />,
       );
-      const img = screen.getByAltText("Cover Preview");
+      const img = screen.getByAltText("Cover preview");
       expect(img).toHaveAttribute("src", "https://example.com/existing.jpg");
     });
 
@@ -155,7 +155,7 @@ describe("CoverSection", () => {
           existingUrl="https://example.com/existing.jpg"
         />,
       );
-      expect(screen.queryByAltText("Cover Preview")).not.toBeInTheDocument();
+      expect(screen.queryByAltText("Cover preview")).not.toBeInTheDocument();
     });
 
     it("fires onCoverChange with removed when remove button is clicked on existing cover", async () => {
@@ -212,9 +212,9 @@ describe("CoverSection", () => {
         />,
       );
       // Image renders initially
-      fireEvent.error(screen.getByAltText("Cover Preview"));
+      fireEvent.error(screen.getByAltText("Cover preview"));
       // After error, preview is gone and empty dropzone state is shown
-      expect(screen.queryByAltText("Cover Preview")).not.toBeInTheDocument();
+      expect(screen.queryByAltText("Cover preview")).not.toBeInTheDocument();
       expect(screen.getByText("Drag & drop an image")).toBeInTheDocument();
     });
   });

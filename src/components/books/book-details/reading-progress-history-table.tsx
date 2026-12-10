@@ -90,7 +90,7 @@ const ReadingProgressHistory = ({
               <DialogTitle>Delete progress?</DialogTitle>
               <DialogDescription className="flex flex-col gap-y-1">
                 {readingProgressHistory.length === 1 && book.status !== "DNF" && book.status !== "READ" && (
-                  <span>This will reset progress to 0 and set status to To Read</span>
+                  <span>This will reset progress to 0 and set status to To read.</span>
                 )}
                 {readingProgressHistory.length === 1 && (book.status === "DNF" || book.status === "READ") && (
                   <span>This will reset progress to 0.</span>
@@ -120,7 +120,7 @@ const ReadingProgressHistory = ({
           <TableHeader>
             <TableRow>
               <TableHead className="font-semibold">Date</TableHead>
-              <TableHead className="font-semibold">Total Progress</TableHead>
+              <TableHead className="font-semibold">Total progress</TableHead>
               <TableHead className="w-20 font-semibold">Progress (%)</TableHead>
               <TableHead className="hidden font-semibold md:table-cell">Progress (pages)</TableHead>
             </TableRow>
