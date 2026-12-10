@@ -34,6 +34,7 @@ model User {
     stats             UserStats?
     series            Series[]
     authors           Author[]
+    genres            Genre[]
 
     @@index([clerkId])
 }
@@ -111,6 +112,31 @@ model BookAuthor {
     @@index([authorId])
 }
 
+// A book's privacy mode (ADR 0003). AUTOMATIC books are private exactly while
+// they have a Private Genre; PRIVATE and PUBLIC are sticky manual overrides.
+// Effective privacy is derived, never stored: see src/lib/book/privacy.ts.
+enum PrivacyMode {
+    AUTOMATIC
+    PRIVATE
+    PUBLIC
+}
+
+// A category from the reader's ebook library (GLOSSARY: Genre). isPrivate marks
+// a Private Genre. Filled by the Calibre sync; never edited in the app.
+model Genre {
+    id        String  @id @default(cuid())
+    name      String
+    isPrivate Boolean @default(false)
+
+    user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+    userId String
+
+    books Book[]
+
+    @@unique([userId, name])
+    @@index([userId])
+}
+
 model Book {
     id Int @id @default(autoincrement())
 
@@ -147,6 +173,9 @@ model Book {
     summary String? @db.Text
 
     status ReadStatus @default(TO_READ)
+
+    privacyMode PrivacyMode @default(AUTOMATIC)
+    genres      Genre[]
 
     user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
     userId String
