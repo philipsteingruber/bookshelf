@@ -597,11 +597,11 @@ export const bookRouter = createTRPCRouter({
     .input(z.object({ includePrivate: z.boolean().default(false) }).optional())
     .query(async ({ ctx, input }) => {
       // The lists hide Private Books unless asked to show them.
-      const listPrivacyWhere: BookWhereInput = input?.includePrivate ? {} : notPrivateBookWhere;
+      const listPrivacyFilters: BookWhereInput[] = input?.includePrivate ? [] : [notPrivateBookWhere];
       const [readingBooks, readingBooksCount, readNextBooks, readNextBooksCount, recentlyReadBooks] = await Promise.all(
         [
           ctx.db.book.findMany({
-            where: { status: "READING", userId: ctx.currentUser.id, ...listPrivacyWhere },
+            where: { status: "READING", userId: ctx.currentUser.id, AND: listPrivacyFilters },
             take: 10,
             include: {
               ...BOOK_WITH_PRIVACY_INCLUDE,
@@ -610,16 +610,16 @@ export const bookRouter = createTRPCRouter({
           }),
           // The counts never include Private Books, whatever the lists show.
           ctx.db.book.count({
-            where: { status: "READING", userId: ctx.currentUser.id, ...notPrivateBookWhere },
+            where: { status: "READING", userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
           }),
           ctx.db.book.findMany({
-            where: { status: "READ_NEXT", userId: ctx.currentUser.id, ...listPrivacyWhere },
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id, AND: listPrivacyFilters },
             orderBy: { updatedAt: "desc" },
             take: 10,
             include: BOOK_WITH_PRIVACY_INCLUDE,
           }),
           ctx.db.book.count({
-            where: { status: "READ_NEXT", userId: ctx.currentUser.id, ...notPrivateBookWhere },
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
           }),
           ctx.db.book.findMany({
             where: {
@@ -628,7 +628,7 @@ export const bookRouter = createTRPCRouter({
                 gte: subWeeks(new Date(), 2),
               },
               userId: ctx.currentUser.id,
-              ...listPrivacyWhere,
+              AND: listPrivacyFilters,
             },
             orderBy: { finishedAt: "desc" },
             take: 10,

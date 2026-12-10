@@ -1205,7 +1205,9 @@ describe("bookRouter", () => {
 
       const listWheres = vi.mocked(mockDb.book.findMany).mock.calls.map((call) => call[0]?.where);
       expect(listWheres).toHaveLength(3);
-      listWheres.forEach((where) => expect(where).toEqual(expect.objectContaining(notPrivateBookWhere)));
+      listWheres.forEach((where) =>
+        expect(where).toEqual(expect.objectContaining({ AND: expect.arrayContaining([notPrivateBookWhere]) })),
+      );
     });
 
     it("keeps Private Books in all three lists when includePrivate is set", async () => {
@@ -1218,7 +1220,9 @@ describe("bookRouter", () => {
 
       const listWheres = vi.mocked(mockDb.book.findMany).mock.calls.map((call) => call[0]?.where);
       expect(listWheres).toHaveLength(3);
-      listWheres.forEach((where) => expect(where).not.toEqual(expect.objectContaining(notPrivateBookWhere)));
+      listWheres.forEach((where) =>
+        expect(where).not.toEqual(expect.objectContaining({ AND: expect.arrayContaining([notPrivateBookWhere]) })),
+      );
     });
 
     it("returns each listed book with its effective privacy", async () => {
@@ -1249,7 +1253,7 @@ describe("bookRouter", () => {
       await caller.getDashBoardBooks({ includePrivate: true });
 
       expect(mockDb.book.count).toHaveBeenCalledWith({
-        where: { status: "READ_NEXT", userId: expect.any(String), ...notPrivateBookWhere },
+        where: { status: "READ_NEXT", userId: expect.any(String), AND: [notPrivateBookWhere] },
       });
     });
 
@@ -1262,7 +1266,7 @@ describe("bookRouter", () => {
       await caller.getDashBoardBooks({ includePrivate: true });
 
       expect(mockDb.book.count).toHaveBeenCalledWith({
-        where: { status: "READING", userId: expect.any(String), ...notPrivateBookWhere },
+        where: { status: "READING", userId: expect.any(String), AND: [notPrivateBookWhere] },
       });
     });
   });
