@@ -1,5 +1,7 @@
 import type { YearInReview } from "@/lib/year-in-review/year-in-review";
 
+import { LIST_SLIDE_DURATION_MS } from "../playback";
+
 import AbandonedSlide from "./abandoned-slide";
 import BookLengthSlide from "./book-length-slide";
 import BooksFinishedSlide from "./books-finished-slide";
@@ -15,6 +17,11 @@ import PagesReadSlide from "./pages-read-slide";
 
 export interface StorySlide {
   key: string;
+  /**
+   * How long the slide stays up while the Story plays, in milliseconds. Leave it out for a single-number slide
+   * (it gets `DEFAULT_SLIDE_DURATION_MS`); a slide that lists books or names sets `LIST_SLIDE_DURATION_MS`.
+   */
+  duration?: number;
   /** Returns the slide, or null when its stat is absent so the Story skips it. */
   render: (review: YearInReview) => React.ReactNode | null;
 }
@@ -22,7 +29,8 @@ export interface StorySlide {
 /**
  * The Story's slides, in order: the one place slides are registered. To add a slide, add an entry
  * that renders it from its stat and returns null when that stat is absent, e.g.
- * `{ key: "foo", render: ({ stats }) => (stats.foo ? <FooSlide stat={stats.foo} /> : null) }`.
+ * `{ key: "foo", render: ({ stats }) => (stats.foo ? <FooSlide stat={stats.foo} /> : null) }`,
+ * plus a `duration` if it shows a list.
  */
 export const storySlides: StorySlide[] = [
   {
@@ -39,10 +47,12 @@ export const storySlides: StorySlide[] = [
   },
   {
     key: "book-length",
+    duration: LIST_SLIDE_DURATION_MS,
     render: ({ stats }) => (stats.bookLength ? <BookLengthSlide stat={stats.bookLength} /> : null),
   },
   {
     key: "top-authors",
+    duration: LIST_SLIDE_DURATION_MS,
     render: ({ stats }) => (stats.topAuthors ? <TopAuthorsSlide stat={stats.topAuthors} /> : null),
   },
   {
@@ -55,6 +65,7 @@ export const storySlides: StorySlide[] = [
   },
   {
     key: "highest-rated",
+    duration: LIST_SLIDE_DURATION_MS,
     render: ({ stats, isInProgress }) =>
       stats.highestRated ? <HighestRatedSlide stat={stats.highestRated} isInProgress={isInProgress} /> : null,
   },
@@ -74,7 +85,7 @@ export const storySlides: StorySlide[] = [
     render: ({ stats, isInProgress }) => <AbandonedSlide stat={stats.abandoned} isInProgress={isInProgress} />,
   },
   {
-    // Always the last slide: the year condensed into one shareable image
+    // Always the last slide: the year condensed into one shareable image. Playback stops here, so it has no duration.
     key: "summary-card",
     render: ({ year }) => <SummaryCardSlide year={year} />,
   },
