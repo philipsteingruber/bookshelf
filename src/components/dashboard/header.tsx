@@ -86,7 +86,7 @@ const StreakIndicator = ({ className }: { className?: string }): React.ReactElem
     >
       {isPending ? null : (
         <>
-          <FlameIcon className={cn(hasStreak ? "text-warning" : "text-white")} />
+          <FlameIcon className={cn(hasStreak ? "text-warning" : "text-muted-foreground")} />
           <span className="text-primary hidden lg:flex">{getMessage()}</span>
           <span className="text-primary flex lg:hidden">{getShortMessage()}</span>
         </>
