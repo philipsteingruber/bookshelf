@@ -1,5 +1,7 @@
 import type { BooksFinishedStat } from "./books-finished";
-import type { TopAuthorsStat } from "./top-authors";
+import { truncateNames } from "./named-list";
+import { SUMMARY_CARD_FORMAT_SPECS, type SummaryCardFormat } from "./summary-card-format";
+import type { TopGenresStat } from "./top-genres";
 import type { YearInReview } from "./year-in-review";
 
 export interface SummaryCardCover {
@@ -21,14 +23,18 @@ export interface SummaryCardContent {
   longestStreak?: string;
   /** The top-rated Finished Books as the highest-rated stat caps them, best first; empty when none is rated. */
   covers: SummaryCardCover[];
+  /** Portrait only: the Top Genres in rank order; absent when the review has none. */
+  topGenres?: string;
+  /** Portrait only: the Completed Series; absent when the reader completed none in the year. */
+  seriesCompleted?: string;
 }
 
-const NAMED_AUTHOR_LIMIT = 2;
+/** How many names a list line shows before cutting the rest to "+N more", so the layout never breaks. */
+const MAX_NAMES_PER_CARD_LINE = 2;
 
-const formatTopAuthors = ({ authors }: TopAuthorsStat): string => {
-  const named = authors.slice(0, NAMED_AUTHOR_LIMIT).join(", ");
-  const remaining = authors.length - NAMED_AUTHOR_LIMIT;
-  return remaining > 0 ? `${named} +${remaining} more` : named;
+const formatNamedList = (names: string[]): string => {
+  const { named, more } = truncateNames(names, MAX_NAMES_PER_CARD_LINE);
+  return more ? `${named.join(", ")} ${more}` : named.join(", ");
 };
 
 const formatGoalResult = ({ count, goal }: BooksFinishedStat, isInProgress: boolean): string | undefined => {
@@ -39,21 +45,38 @@ const formatGoalResult = ({ count, goal }: BooksFinishedStat, isInProgress: bool
 
 const formatNumber = (value: number): string => value.toLocaleString("en-US");
 
+// Named in full: the stat already caps them at MAX_TOP_GENRES, and short genre names fit the portrait tile
+const formatTopGenres = ({ genres }: TopGenresStat): string => genres.map(({ name }) => name).join(", ");
+
+/** The lines only the portrait card has room for, each left out when its stat is absent. */
+const buildPortraitLines = ({ stats }: YearInReview): Pick<SummaryCardContent, "topGenres" | "seriesCompleted"> => {
+  const completed = stats.series?.completed ?? [];
+  return {
+    ...(stats.topGenres && { topGenres: formatTopGenres(stats.topGenres) }),
+    ...(completed.length > 0 && { seriesCompleted: formatNamedList(completed) }),
+  };
+};
+
 /**
  * Derives the Summary Card's text and covers from a Year in Review (no I/O). Every optional field is left out
- * when its stat is absent, so the card drops that row instead of showing an empty value.
+ * when its stat is absent, so the card drops that row instead of showing an empty value. The portrait format
+ * adds the Top Genres and Completed Series lines; the square format never has them.
  */
-export const buildSummaryCard = ({ year, isInProgress, stats }: YearInReview): SummaryCardContent => {
+export const buildSummaryCard = (review: YearInReview, format: SummaryCardFormat): SummaryCardContent => {
+  const { year, isInProgress, stats } = review;
   const goalResult = formatGoalResult(stats.booksFinished, isInProgress);
   const streakDays = stats.longestStreak?.days;
   return {
+    ...(format === "portrait" && buildPortraitLines(review)),
     yearLabel: isInProgress ? `${year} so far` : `${year}`,
-    ...(stats.topAuthors && { topAuthor: formatTopAuthors(stats.topAuthors) }),
+    ...(stats.topAuthors && { topAuthor: formatNamedList(stats.topAuthors.authors) }),
     ...(goalResult && { goalResult }),
     booksFinished: formatNumber(stats.booksFinished.count),
     pagesRead: formatNumber(stats.pagesRead.total),
     ...(streakDays != null && { longestStreak: `${formatNumber(streakDays)} ${streakDays === 1 ? "day" : "days"}` }),
-    // Already capped and ordered by rating, then most recently finished, by the highest-rated stat
-    covers: (stats.highestRated?.topRated ?? []).map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
+    // Already ordered by rating, then most recently finished, by the highest-rated stat
+    covers: (stats.highestRated?.topRated ?? [])
+      .slice(0, SUMMARY_CARD_FORMAT_SPECS[format].maxCovers)
+      .map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
   };
 };

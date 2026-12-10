@@ -9,11 +9,11 @@ A retrospective of one calendar year of reading, made up of a **Story** followed
 _Avoid_: Wrapped, recap, annual report
 
 **Story**:
-The click-through sequence of full-screen slides that presents a **Year in Review** one stat at a time.
+The sequence of full-screen slides that presents a **Year in Review** one stat at a time. It plays on its own, each slide staying up for its own duration (longer for slides with lists), and stops on the **Summary Card**; the reader can pause it, or move between slides at any time. It starts paused when the reader prefers reduced motion.
 _Avoid_: Slideshow, carousel
 
 **Summary Card**:
-The final, single-image condensation of a **Year in Review**, designed to be exported and shared outside the app.
+The final, single-image condensation of a **Year in Review**, designed to be exported and shared outside the app. Comes in two formats chosen on the last slide: square (1:1, for chats, the default) and portrait (9:16, for phone stories). The portrait card also names each **Top Genre** and **Completed Series**.
 _Avoid_: Share image, overview page
 
 **Finished Book**:
@@ -47,3 +47,15 @@ _Avoid_: Hidden genre
 **Top Author**:
 An author with the most **Finished Books** in a year, counting each credited author of a co-written book separately.
 _Avoid_: Favourite author
+
+**Top Genre**:
+One of the (at most three) **Genres** with the most **Finished Books** in a year, ranked by that count and then by name. A **Private Genre** is never a Top Genre, even on a book the reader marked public.
+_Avoid_: Favourite genre
+
+**Started Series**:
+A series whose first READ book (the earliest finished, in the reader's timezone) falls in a given year. READ books of any length count, not only **Finished Books**: the **Reading Threshold** is ignored, as for **Completed Series**. A series is started once: a later year with more books of it doesn't start it again. **Private Books** are ignored.
+_Avoid_: New series, picked-up series
+
+**Completed Series**:
+A series with at least two non-**Private** books in the reader's library, all of them READ, the last of which was finished in a given year. READ books of any length count, not only **Finished Books**: a short series entry such as a novella falls below the **Reading Threshold** but must not block the series from completing. Judged on the books the reader has, not the series' real length. A series can be a **Started Series** and a **Completed Series** in the same year.
+_Avoid_: Finished series
