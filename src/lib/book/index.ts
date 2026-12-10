@@ -14,5 +14,14 @@ export { toOrderBy } from "./sort-utils";
 export { cleanupOrphanedSeries, upsertSeries } from "./series-utils";
 export { cleanupOrphanedAuthors, syncBookAuthors } from "./author-utils";
 export { isStatusTransitionAllowed } from "./status-transition";
+export {
+  getEffectivePrivacy,
+  isBookPrivate,
+  isPrivateBookWhere,
+  notPrivateBookWhere,
+  PRIVACY_GENRES_INCLUDE,
+  withEffectivePrivacy,
+} from "./privacy";
+export type { EffectivePrivacy, PrivacyGenre, PrivacyInput } from "./privacy";
 export type { SortableField } from "@/lib/schemas/book-filters";
 export { SORTABLE_FIELDS } from "@/lib/schemas/book-filters";
