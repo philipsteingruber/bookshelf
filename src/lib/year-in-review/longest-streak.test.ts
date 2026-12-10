@@ -4,7 +4,7 @@ import { createFakeReadingProgressWithBook } from "@/lib/test-utils";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 import { buildLongestStreakStat } from "./longest-streak";
-import { makeFinishedBooks, makeReviewInput } from "./test-fixtures";
+import { makeFinishedBooks, makeReviewInput, makeReviewProgress } from "./test-fixtures";
 import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
 const BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
@@ -97,12 +97,7 @@ describe("buildYearInReview", () => {
   it("reports the year's longest reading streak", () => {
     const book = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
     const progress = ["2025-03-01T12:00:00Z", "2025-03-02T12:00:00Z"].map((createdAt, index) =>
-      createFakeReadingProgressWithBook({
-        bookId: book.id,
-        book,
-        createdAt: new Date(createdAt),
-        progress: (index + 1) * 10,
-      }),
+      makeReviewProgress({ book, createdAt: new Date(createdAt), progress: (index + 1) * 10 }),
     );
 
     const result = buildYearInReview(makeReviewInput({ books: makeFinishedBooks(MINIMUM_FINISHED_BOOKS), progress }));
