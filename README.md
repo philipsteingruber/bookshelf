@@ -139,19 +139,19 @@ goal      Int      (Target number of books, Default: 20)
 
 ### User Router (`user.*`)
 
-| Endpoint                                | Type     | Description                                                            |
-| --------------------------------------- | -------- | ---------------------------------------------------------------------- |
-| `getReadingGoal()`                      | Query    | Get current year's reading goal (auto-creates if none exists)          |
-| `getReadingGoalHistory()`               | Query    | Get reading goals from all years                                       |
-| `getYearlyBookStats()`                  | Query    | Get books and pages finished grouped by year                           |
-| `getUserStats()`                        | Query    | Get streak, total pages read, active days, and streak threshold        |
-| `getTimezone()`                         | Query    | Get the user's configured timezone                                     |
-| `setReadingGoal(newGoal)`               | Mutation | Set or update current year's reading goal                              |
-| `setReadingGoalThreshold(newThreshold)` | Mutation | Set minimum page count for a book to count toward the reading goal     |
-| `setStreakThreshold(newThreshold)`      | Mutation | Set minimum pages-per-day required for a day to count toward a streak  |
-| `setTimezone(timezone)`                 | Mutation | Update the user's timezone                                             |
-| `getExportData()`                       | Mutation | Export all user data (books, progress, goals, stats) as a JSON payload |
-| `importData(input)`                     | Mutation | Import data from a JSON export or CSV files                            |
+| Endpoint                                | Type     | Description                                                           |
+| --------------------------------------- | -------- | --------------------------------------------------------------------- |
+| `getReadingGoal()`                      | Query    | Get current year's reading goal (auto-creates if none exists)         |
+| `getReadingGoalHistory()`               | Query    | Get reading goals from all years                                      |
+| `getYearlyBookStats()`                  | Query    | Get books and pages finished grouped by year                          |
+| `getUserStats()`                        | Query    | Get streak, total pages read, active days, and streak threshold       |
+| `getTimezone()`                         | Query    | Get the user's configured timezone                                    |
+| `setReadingGoal(newGoal)`               | Mutation | Set or update current year's reading goal                             |
+| `setReadingGoalThreshold(newThreshold)` | Mutation | Set minimum page count for a book to count toward the reading goal    |
+| `setStreakThreshold(newThreshold)`      | Mutation | Set minimum pages-per-day required for a day to count toward a streak |
+| `setTimezone(timezone)`                 | Mutation | Update the user's timezone                                            |
+| `getExportData()`                       | Mutation | Export all user data (books, progress, goals) as a JSON payload       |
+| `importData(input)`                     | Mutation | Import data from a JSON export or CSV files                           |
 
 ### Reading Progress Router (`readingProgress.*`)
 
