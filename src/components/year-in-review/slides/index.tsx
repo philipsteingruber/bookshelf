@@ -9,6 +9,7 @@ import IntroSlide from "./intro-slide";
 import LongestStreakSlide from "./longest-streak-slide";
 import SummaryCardSlide from "./summary-card-slide";
 import TopAuthorsSlide from "./top-authors-slide";
+import TopGenresSlide from "./top-genres-slide";
 import PagesReadSlide from "./pages-read-slide";
 
 export interface StorySlide {
@@ -42,6 +43,10 @@ export const storySlides: StorySlide[] = [
   {
     key: "top-authors",
     render: ({ stats }) => (stats.topAuthors ? <TopAuthorsSlide stat={stats.topAuthors} /> : null),
+  },
+  {
+    key: "top-genres",
+    render: ({ stats }) => (stats.topGenres ? <TopGenresSlide stat={stats.topGenres} /> : null),
   },
   {
     key: "highest-rated",
