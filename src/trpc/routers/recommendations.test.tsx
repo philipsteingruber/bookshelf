@@ -372,6 +372,58 @@ describe("recommendationsRouter", () => {
       expect(result.retried).toBe(true);
     });
 
+    // --- Private Books ---
+
+    it("leaves Private Books out of the recently read taste signal", async () => {
+      const { caller } = createMockCaller(recommendationsRouter, { mockDb });
+      mockMessagesCreate
+        .mockResolvedValueOnce(makeClassifyResponse("recommendation"))
+        .mockResolvedValueOnce(makeRecommendResponse());
+
+      const publicBook = createFakeBook({ id: 1, title: "Dune", author: "Frank Herbert", status: "READ" });
+      const privateBook = createFakeBook({
+        id: 2,
+        title: "Secret Book",
+        author: "Hidden Author",
+        status: "READ",
+        genres: [{ name: "Erotica", isPrivate: true }],
+      });
+
+      vi.mocked(mockDb.book.findMany)
+        .mockResolvedValueOnce([publicBook, privateBook]) // readBooks
+        .mockResolvedValueOnce([]); // allBooks
+
+      await caller.chat({ prompt: "Recommend me a book", includeHistory: true, priorMessages: [] });
+
+      const recommendCall = mockMessagesCreate.mock.calls[1][0];
+      const lastMessage = recommendCall.messages[recommendCall.messages.length - 1];
+      expect(lastMessage.content).not.toContain("Secret Book");
+    });
+
+    it("keeps Private Books in the owned books Claude must not recommend", async () => {
+      const { caller } = createMockCaller(recommendationsRouter, { mockDb });
+      mockMessagesCreate
+        .mockResolvedValueOnce(makeClassifyResponse("recommendation"))
+        .mockResolvedValueOnce(makeRecommendResponse());
+
+      const privateBook = createFakeBook({
+        title: "Secret Book",
+        author: "Hidden Author",
+        status: "READ",
+        privacyMode: "PRIVATE",
+      });
+
+      vi.mocked(mockDb.book.findMany)
+        .mockResolvedValueOnce([]) // readBooks
+        .mockResolvedValueOnce([privateBook]); // allBooks
+
+      await caller.chat({ prompt: "Recommend me a book", includeHistory: false, priorMessages: [] });
+
+      const recommendCall = mockMessagesCreate.mock.calls[1][0];
+      const lastMessage = recommendCall.messages[recommendCall.messages.length - 1];
+      expect(lastMessage.content).toContain("do not recommend these):\nSecret Book by Hidden Author");
+    });
+
     // --- Error paths ---
 
     it("throws INTERNAL_SERVER_ERROR when classification call fails", async () => {
