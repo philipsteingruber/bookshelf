@@ -6,6 +6,7 @@ import z from "zod";
 
 import { env } from "@/env";
 import { ReadStatus } from "@/generated/prisma/enums";
+import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book/privacy";
 import { performanceLogger } from "@/lib/common/logger";
 import { CLASSIFICATION_MODEL, RECOMMENDATIONS_MODEL } from "@/lib/constants";
 
@@ -408,7 +409,7 @@ export const recommendationsRouter = createTRPCRouter({
       const fetchHistoryTimer = performanceLogger("DB: Fetch reading history and classify intent", 1000, ctx.logger);
       fetchHistoryTimer.start();
 
-      const [intent, readBooks, allBooks] = await Promise.all([
+      const [intent, recentlyReadBooks, allBooks] = await Promise.all([
         classifyIntent(input.prompt, ctx.logger),
         ctx.db.book.findMany({
           where: {
@@ -416,14 +417,17 @@ export const recommendationsRouter = createTRPCRouter({
             status: ReadStatus.READ,
             finishedAt: { gte: subMonths(new Date(), 6) },
           },
-          select: { title: true, author: true, rating: true },
+          select: { title: true, author: true, rating: true, privacyMode: true, ...PRIVACY_GENRES_INCLUDE },
           orderBy: { rating: { sort: "desc", nulls: "last" } },
         }),
+        // Every owned book, Private Books included, so none of them is recommended.
         ctx.db.book.findMany({
           where: { userId: ctx.currentUser.id },
           select: { title: true, author: true, status: true },
         }),
       ]);
+      // Private Books aren't a taste signal, but stay in allBooks above (ADR 0003).
+      const readBooks = recentlyReadBooks.filter((book) => !isBookPrivate(book));
       fetchHistoryTimer.end({ readCount: readBooks.length, totalCount: allBooks.length });
 
       const excludedStatuses: ReadStatus[] = [ReadStatus.READ, ReadStatus.READING, ReadStatus.DNF];
