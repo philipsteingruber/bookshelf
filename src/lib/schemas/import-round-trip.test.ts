@@ -13,6 +13,7 @@ function exportedBook(overrides: Partial<BookForExport> = {}): BookForExport {
   const {
     series: _series,
     seriesId: _seriesId,
+    genres: _genres,
     ...book
   } = createFakeBook({
     id: 7,
@@ -26,6 +27,7 @@ function exportedBook(overrides: Partial<BookForExport> = {}): BookForExport {
     pageCount: 448,
     progress: 11.6,
     status: "DNF",
+    privacyMode: "PRIVATE",
     rating: 3,
     goodreadsRating: new Prisma.Decimal("4.12"),
     goodreadsUrl: "https://www.goodreads.com/book/show/42036538",
@@ -42,7 +44,7 @@ function exportedBook(overrides: Partial<BookForExport> = {}): BookForExport {
     createdAt: new Date("2024-11-01T08:00:00.000Z"),
     updatedAt: new Date("2025-02-03T11:00:00.000Z"),
   });
-  return { ...book, series: "The Locked Tomb", ...overrides };
+  return { ...book, series: "The Locked Tomb", genres: ["Fantasy", "Horror"], ...overrides };
 }
 
 // A fractional progress entry, as the Calibre sync writes them.
@@ -142,6 +144,10 @@ describe("JSON round trip", () => {
       books: [exportedBook()],
       readingProgress: [exportedProgress()],
       readingGoals: [exportedGoal],
+      genres: [
+        { name: "Fantasy", isPrivate: false },
+        { name: "Horror", isPrivate: true },
+      ],
       userStats: null,
       exportDate: "2025-02-04T00:00:00.000Z",
     });
@@ -159,6 +165,8 @@ describe("JSON round trip", () => {
       pageCount: 448,
       progress: 11.6,
       status: "DNF",
+      privacyMode: "PRIVATE",
+      genres: ["Fantasy", "Horror"],
       rating: 3,
       goodreadsRating: 4.12,
       goodreadsUrl: "https://www.goodreads.com/book/show/42036538",
@@ -200,5 +208,12 @@ describe("JSON round trip", () => {
       year: 2025,
       goal: 24,
     });
+  });
+
+  it("preserves the user's Genres with their private flags", () => {
+    expect(roundTrip().genres).toEqual([
+      { name: "Fantasy", isPrivate: false },
+      { name: "Horror", isPrivate: true },
+    ]);
   });
 });

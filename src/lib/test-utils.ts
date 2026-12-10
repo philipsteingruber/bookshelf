@@ -75,8 +75,9 @@ export function createMockDb(): PrismaClient {
       count: vi.fn().mockResolvedValue(0),
     },
     genre: {
-      findMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
       updateMany: vi.fn(),
+      upsert: vi.fn().mockResolvedValue({ id: "mock-genre-id" }),
     },
     $transaction: vi.fn(),
   } as unknown as PrismaClient;

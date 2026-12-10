@@ -9,7 +9,7 @@ describe("exportBooksToCSV", () => {
     const dnfAt = new Date("2025-10-03T08:00:00Z");
     // No commas in any field, so a plain split finds the columns.
     const book = createFakeBook({ status: "DNF", dnfAt, authorSort: "Author" });
-    const csv = exportBooksToCSV([{ ...book, series: null }]);
+    const csv = exportBooksToCSV([{ ...book, series: null, genres: [] }]);
 
     const [header, row] = csv.split("\n");
     const column = header!.split(",").indexOf("dnfAt");
