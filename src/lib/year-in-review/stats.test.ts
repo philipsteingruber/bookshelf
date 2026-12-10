@@ -17,6 +17,7 @@ describe("reviewBookSelect", () => {
       rating: true,
       dnfAt: true,
       authors: { orderBy: { order: "asc" }, select: { author: { select: { id: true, name: true } } } },
+      genres: { select: { name: true, isPrivate: true } },
     });
   });
 });
