@@ -6,6 +6,7 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { RotateCcwIcon, SendIcon } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
+import PageHeader from "@/components/layout/page-header";
 import type { RecommendationBook } from "@/components/recommendations/recommendation-card";
 import { RecommendationCard } from "@/components/recommendations/recommendation-card";
 import {
@@ -289,32 +290,34 @@ const Page = (): React.ReactElement => {
       </AlertDialog>
 
       <div className="flex flex-1 flex-col">
-        {/* Header */}
-        <div className="bg-background sticky top-0 z-10 flex items-center justify-between border-b px-6 py-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-semibold">Book Recommendations</h1>
-            {messages.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPendingConfirm("startOver")}
-                className="text-muted-foreground gap-1.5 text-xs"
-              >
-                <RotateCcwIcon className="size-3" />
-                Start over
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2.5 text-sm text-neutral-500">
-            <span>Include reading history</span>
-            <Switch checked={includeHistory} onCheckedChange={handleToggle} aria-label="Include reading history" />
-          </div>
-        </div>
+        <PageHeader
+          title="Recommendations"
+          className="bg-background sticky top-0 z-10 border-b"
+          actions={
+            <>
+              {messages.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPendingConfirm("startOver")}
+                  className="text-muted-foreground gap-1.5 text-xs"
+                >
+                  <RotateCcwIcon className="size-3" />
+                  Start over
+                </Button>
+              )}
+              <div className="text-muted-foreground flex items-center gap-2.5 text-sm">
+                <span>Include reading history</span>
+                <Switch checked={includeHistory} onCheckedChange={handleToggle} aria-label="Include reading history" />
+              </div>
+            </>
+          }
+        />
 
         {/* Conversation area */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {messages.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-neutral-400">
+            <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
               Ask for a recommendation to get started.
             </div>
           ) : (
@@ -323,7 +326,7 @@ const Page = (): React.ReactElement => {
                 if (message.role === "user") {
                   return (
                     <div key={message.id} className="flex justify-end">
-                      <div className="max-w-[60%] rounded-2xl rounded-tr-sm bg-neutral-900 px-4 py-2.5 text-sm leading-relaxed text-white dark:bg-neutral-700">
+                      <div className="bg-foreground text-background dark:bg-accent dark:text-accent-foreground max-w-[60%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed">
                         {message.content}
                       </div>
                     </div>
@@ -333,7 +336,7 @@ const Page = (): React.ReactElement => {
                 if (message.type === "error") {
                   return (
                     <div key={message.id} className="flex justify-start">
-                      <div className="max-w-[75%] rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700 dark:border-red-800 dark:bg-red-950/30 dark:text-red-400">
+                      <div className="border-destructive/40 bg-destructive/10 text-destructive max-w-[75%] rounded-xl border px-4 py-3 text-sm leading-relaxed">
                         {message.text}
                       </div>
                     </div>
@@ -343,7 +346,7 @@ const Page = (): React.ReactElement => {
                 if (message.type === "answer") {
                   return (
                     <div key={message.id} className="flex flex-col gap-3">
-                      <div className="prose prose-sm dark:prose-invert max-w-[75%] rounded-xl border bg-white px-4 py-3 text-sm leading-relaxed text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                      <div className="prose prose-sm dark:prose-invert bg-card text-card-foreground max-w-[75%] rounded-xl border px-4 py-3 text-sm leading-relaxed">
                         <ReactMarkdown>{message.text}</ReactMarkdown>
                       </div>
                       {message.books.length > 0 && (
@@ -360,7 +363,7 @@ const Page = (): React.ReactElement => {
                 // type === "recommendations"
                 return (
                   <div key={message.id} className="flex flex-col gap-3">
-                    <div className="prose prose-sm dark:prose-invert max-w-[75%] rounded-xl border bg-white px-4 py-3 text-sm leading-relaxed text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                    <div className="prose prose-sm dark:prose-invert bg-card text-card-foreground max-w-[75%] rounded-xl border px-4 py-3 text-sm leading-relaxed">
                       <ReactMarkdown>{message.blurb}</ReactMarkdown>
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -377,7 +380,7 @@ const Page = (): React.ReactElement => {
                 );
               })}
               {isPending && (
-                <div className="flex items-center gap-2 text-sm text-neutral-400">
+                <div className="text-muted-foreground flex items-center gap-2 text-sm">
                   <Spinner className="size-4" />
                   {isSlowQuery ? "This is taking a bit longer than usual…" : "Finding recommendations…"}
                 </div>
@@ -388,7 +391,7 @@ const Page = (): React.ReactElement => {
         </div>
 
         {/* Input area */}
-        <div className="border-t bg-white px-6 py-4 dark:bg-neutral-900">
+        <div className="bg-card border-t px-6 py-4">
           <div className="flex items-center gap-3">
             <Textarea
               ref={textareaRef}

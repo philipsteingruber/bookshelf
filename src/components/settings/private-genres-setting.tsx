@@ -47,7 +47,7 @@ const PrivateGenresSetting = (): React.ReactElement => {
       <DialogTrigger asChild>
         <Button variant="outline" className="cursor-pointer" aria-label="Private Genres">
           <EyeOffIcon />
-          <span className="hidden lg:inline">Private Genres</span>
+          <span className="hidden 2xl:inline">Private Genres</span>
         </Button>
       </DialogTrigger>
       <DialogContent>

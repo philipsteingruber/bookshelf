@@ -41,11 +41,11 @@ const ErrorFallback = ({ error, resetError }: ErrorFallbackProps): React.ReactEl
         <CardFooter className="flex gap-2">
           <Button onClick={resetError} variant={"outline"} className="gap-2">
             <RefreshCwIcon className="size-4" />
-            Try Again
+            Try again
           </Button>
           <Button onClick={() => router.push("/dashboard")} className="gap-2">
             <Home className="size-4" />
-            Go Home
+            Go home
           </Button>
         </CardFooter>
       </Card>

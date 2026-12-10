@@ -21,7 +21,7 @@ import {
 import { useMounted } from "@/hooks/ui";
 import { cn } from "@/lib/utils";
 
-import ThemeToggle from "../theme-toggle";
+import AppearanceToggle from "../appearance-toggle";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 
@@ -41,7 +41,7 @@ const sidebarItems: SidebarItem[] = [
 
 export const AppSidebar = (): React.ReactElement => {
   const currentPathName = usePathname();
-  const { setOpenMobile, isMobile } = useSidebar();
+  const { setOpenMobile, isMobile, open, toggleSidebar } = useSidebar();
   const isMounted = useMounted();
 
   const handleNavClick = (): void => {
@@ -51,29 +51,32 @@ export const AppSidebar = (): React.ReactElement => {
   };
 
   return (
-    <Sidebar className="h-full">
+    // On desktop the sidebar collapses to an icon rail, so the toggle at its top stays reachable.
+    // On phones it is a drawer; the page headers keep a trigger there to open it.
+    <Sidebar collapsible="icon" className="h-full">
       <SidebarHeader />
       <SidebarContent className="justify-between overflow-hidden">
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenuItem className="mb-8 flex h-8 items-center justify-center">
-              <SidebarMenuButton asChild className="flex items-center justify-center">
-                <Link href="/">
-                  <BookOpenIcon />
-                </Link>
+            <SidebarMenuItem className="mb-8 flex h-10 items-center justify-center">
+              <SidebarMenuButton
+                onClick={toggleSidebar}
+                aria-label={isMobile ? "Close sidebar" : open ? "Collapse sidebar" : "Expand sidebar"}
+                aria-expanded={isMobile ? undefined : open}
+                tooltip="Expand sidebar"
+                className="flex size-10 cursor-pointer items-center justify-center group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-1! [&>svg]:size-7!"
+              >
+                <BookOpenIcon />
               </SidebarMenuButton>
             </SidebarMenuItem>
             {sidebarItems.map((item) => (
               <SidebarMenuItem
                 key={item.title}
-                className={cn(
-                  currentPathName === item.href ? "bg-neutral-200 dark:bg-neutral-800" : null,
-                  "rounded-md",
-                )}
+                className={cn(currentPathName === item.href ? "bg-muted" : null, "rounded-md")}
               >
-                <SidebarMenuButton asChild>
+                <SidebarMenuButton asChild tooltip={item.title}>
                   <Link href={item.href} className="mb-4 text-lg font-semibold" onClick={handleNavClick}>
-                    <item.icon className="size-4" /> {item.title}
+                    <item.icon className="size-4" /> <span>{item.title}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -81,8 +84,8 @@ export const AppSidebar = (): React.ReactElement => {
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
-          <SidebarGroupContent className="flex items-center justify-center gap-x-8">
-            <ThemeToggle />
+          <SidebarGroupContent className="flex items-center justify-center gap-x-8 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-y-4">
+            <AppearanceToggle />
             {!isMounted ? (
               <Spinner />
             ) : (
@@ -93,7 +96,7 @@ export const AppSidebar = (): React.ReactElement => {
                 <ClerkLoaded>
                   <SignedOut>
                     <SignInButton>
-                      <Button>Sign In</Button>
+                      <Button>Sign in</Button>
                     </SignInButton>
                   </SignedOut>
                   <SignedIn>

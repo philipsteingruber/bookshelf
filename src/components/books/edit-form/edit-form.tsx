@@ -12,7 +12,7 @@ import { BasicInfoSection } from "@/components/books/create-form/form-sections/b
 import CoverSection, { type CoverValue } from "@/components/books/create-form/form-sections/cover-section";
 import { OptionalInfoSection } from "@/components/books/create-form/form-sections/optional-info-section";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { handleTRPCError, handleUploadError } from "@/lib/common";
@@ -105,12 +105,7 @@ export const EditBookForm = ({ book }: { book: BookWithSeries }): React.ReactEle
     <div className="flex w-full flex-col items-center justify-center xl:w-3/4">
       <Card className="w-full">
         <CardContent>
-          <CardHeader className="mb-2">
-            <CardTitle>{`Edit book (${book.title})`}</CardTitle>
-            <CardDescription>Update any fields you wish to change.</CardDescription>
-          </CardHeader>
           <form id="edit-book-form" onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-y-4">
-            <Separator className="my-2" />
             <BasicInfoSection form={form} idPrefix="edit" disabled={isUpdatingBook || isUploading} />
             <Separator className="my-2" />
             <OptionalInfoSection

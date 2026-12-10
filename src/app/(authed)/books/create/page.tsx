@@ -2,6 +2,7 @@ import { RedirectToSignIn } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
 
 import CreateBookForm from "@/components/books/create-form";
+import PageHeader from "@/components/layout/page-header";
 
 const Page = async (): Promise<React.ReactElement> => {
   const user = await currentUser();
@@ -11,9 +12,15 @@ const Page = async (): Promise<React.ReactElement> => {
   }
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center">
-      <CreateBookForm />
-    </div>
+    <>
+      <PageHeader
+        title="Add a book"
+        description="Fill in the form below. For a cover image, drop in a file or enter an image URL."
+      />
+      <div className="flex h-full w-full flex-col items-center justify-center">
+        <CreateBookForm />
+      </div>
+    </>
   );
 };
 

@@ -3,6 +3,7 @@ import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Label } from "@/components/ui/label";
 import type { ImportFormat } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -60,26 +61,26 @@ const ImportDropzone = ({
   return (
     <div className="flex flex-col items-start gap-y-2">
       <Label>Choose files to import</Label>
-      <div
+      <Empty
         {...getRootProps()}
         className={cn(
-          "flex min-h-[180px] w-full cursor-pointer flex-col items-center justify-center rounded-md",
-          isDragActive
-            ? "border-primary bg-primary/5 border"
-            : "border-muted-foreground/25 hover:border-primary/50 border",
+          "min-h-[180px] w-full cursor-pointer gap-2 border p-4 md:p-4",
+          isDragActive ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-primary/50",
           disabled && "cursor-not-allowed opacity-50",
         )}
       >
         <input {...getInputProps()} />
-        <div className="text-muted-foreground flex flex-col items-center gap-y-2">
-          <UploadIcon className="size-10" />
-          <div className="text-center">
-            <p className="font-medium">{isDragActive ? "Drop file here" : `Drag & Drop a .${selectedFormat}-File`}</p>
-            <p className="text-sm"> or Click to Browse</p>
-            <p className="text-xs">Max 10MB</p>
-          </div>
-        </div>
-      </div>
+        <EmptyHeader className="text-muted-foreground">
+          <EmptyMedia>
+            <UploadIcon className="size-10" />
+          </EmptyMedia>
+          <EmptyTitle className="text-base">
+            {isDragActive ? "Drop file here" : `Drag & drop a .${selectedFormat} file`}
+          </EmptyTitle>
+          <EmptyDescription>or click to browse</EmptyDescription>
+          <EmptyDescription className="text-xs">Max 10MB</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
       <div>
         {selectedFiles.map((file) => (
           <p key={file.name} className="pl-2 italic">
@@ -89,7 +90,7 @@ const ImportDropzone = ({
       </div>
       <div className="flex w-full justify-center">
         <Button onClick={onResetFiles} disabled={selectedFiles.length === 0 || disabled}>
-          Clear Selected Files
+          Clear selected files
         </Button>
       </div>
     </div>
