@@ -1,3 +1,4 @@
+import { truncateNames } from "@/lib/year-in-review/named-list";
 import type { SeriesStat } from "@/lib/year-in-review/series";
 
 import SlideFrame from "../slide-frame";
@@ -11,19 +12,19 @@ interface SeriesListProps {
 }
 
 const SeriesList = ({ label, names }: SeriesListProps): React.ReactElement => {
-  const remaining = names.length - NAMED_SERIES_LIMIT;
+  const { named, more } = truncateNames(names, NAMED_SERIES_LIMIT);
 
   return (
     <div className="flex flex-1 flex-col items-center gap-2">
       <span className="text-5xl font-bold tracking-tight sm:text-6xl">{names.length}</span>
       <span className="text-muted-foreground text-sm sm:text-base">series {label}</span>
       <ul className="flex flex-col items-center gap-1">
-        {names.slice(0, NAMED_SERIES_LIMIT).map((name) => (
+        {named.map((name) => (
           <li key={name} className="text-lg font-semibold sm:text-xl">
             {name}
           </li>
         ))}
-        {remaining > 0 && <li className="text-muted-foreground text-sm">+{remaining} more</li>}
+        {more && <li className="text-muted-foreground text-sm">{more}</li>}
       </ul>
     </div>
   );

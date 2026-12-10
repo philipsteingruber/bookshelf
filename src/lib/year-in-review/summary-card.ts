@@ -1,4 +1,5 @@
 import type { BooksFinishedStat } from "./books-finished";
+import { truncateNames } from "./named-list";
 import type { SummaryCardFormat } from "./summary-card-format";
 import type { TopAuthorsStat } from "./top-authors";
 import type { TopGenresStat } from "./top-genres";
@@ -33,9 +34,8 @@ export interface SummaryCardContent {
 const NAMED_LIMIT = 2;
 
 const formatNamedList = (names: string[]): string => {
-  const named = names.slice(0, NAMED_LIMIT).join(", ");
-  const remaining = names.length - NAMED_LIMIT;
-  return remaining > 0 ? `${named} +${remaining} more` : named;
+  const { named, more } = truncateNames(names, NAMED_LIMIT);
+  return more ? `${named.join(", ")} ${more}` : named.join(", ");
 };
 
 const formatTopAuthors = ({ authors }: TopAuthorsStat): string => formatNamedList(authors);
