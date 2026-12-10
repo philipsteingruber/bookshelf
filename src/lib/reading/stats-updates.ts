@@ -32,15 +32,16 @@ export const recalculateAllUserStats = async (db: TransactionClient | PrismaClie
     },
     orderBy: { createdAt: "asc" },
   });
-  const allProgress = allUserProgress.filter((entry) => !isBookPrivate(entry.book));
+  const nonPrivateProgress = allUserProgress.filter((entry) => !isBookPrivate(entry.book));
 
-  const streakDetails = calculateStreakDetails(allProgress, user.minimumPagesForStreak, user.timezone);
-  const overallStats = calculateOverallStats(allProgress, user.timezone);
-  const qualifyingDayKeys = getQualifyingDays(allProgress, user.minimumPagesForStreak, user.timezone);
+  const streakDetails = calculateStreakDetails(nonPrivateProgress, user.minimumPagesForStreak, user.timezone);
+  const overallStats = calculateOverallStats(nonPrivateProgress, user.timezone);
+  const qualifyingDayKeys = getQualifyingDays(nonPrivateProgress, user.minimumPagesForStreak, user.timezone);
   const lastQualifyingReadingDate =
     qualifyingDayKeys.length > 0 ? parseDateKey(qualifyingDayKeys[qualifyingDayKeys.length - 1]) : null;
 
-  const lastReadingDate = allProgress.length > 0 ? allProgress[allProgress.length - 1].createdAt : null;
+  const lastReadingDate =
+    nonPrivateProgress.length > 0 ? nonPrivateProgress[nonPrivateProgress.length - 1].createdAt : null;
 
   await db.userStats.upsert({
     where: { userId: user.id },
