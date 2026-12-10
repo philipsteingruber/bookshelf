@@ -57,10 +57,12 @@ export const storySlides: StorySlide[] = [
   },
   {
     key: "top-genres",
+    duration: LIST_SLIDE_DURATION_MS,
     render: ({ stats }) => (stats.topGenres ? <TopGenresSlide stat={stats.topGenres} /> : null),
   },
   {
     key: "series",
+    duration: LIST_SLIDE_DURATION_MS,
     render: ({ stats }) => (stats.series ? <SeriesSlide stat={stats.series} /> : null),
   },
   {
