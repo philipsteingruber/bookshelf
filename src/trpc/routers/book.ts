@@ -362,16 +362,20 @@ export const bookRouter = createTRPCRouter({
       const setPrivacyTimer = performanceLogger("DB: Set book privacy mode", 1000, ctx.logger);
 
       setPrivacyTimer.start();
-      const updatedBook = await ctx.db.book.update({
-        where: { id: bookId },
-        data: { privacyMode },
-        include: PRIVACY_GENRES_INCLUDE,
+      // Private reading counts toward no stat, so a privacy change can move
+      // every stat derived from reading progress, past years included. The
+      // recalculation shares the write's transaction, so a failed one rolls
+      // the privacy change back instead of leaving the stats stale.
+      const updatedBook = await ctx.db.$transaction(async (tx) => {
+        const book = await tx.book.update({
+          where: { id: bookId },
+          data: { privacyMode },
+          include: PRIVACY_GENRES_INCLUDE,
+        });
+        await recalculateAllUserStats(tx, ctx.currentUser);
+        return book;
       });
       setPrivacyTimer.end({ bookId });
-
-      // Private reading counts toward no stat, so a privacy change can move
-      // every stat derived from reading progress, past years included.
-      await recalculateAllUserStats(ctx.db, ctx.currentUser);
 
       const privacy = getEffectivePrivacy(updatedBook);
 

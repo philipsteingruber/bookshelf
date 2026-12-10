@@ -210,20 +210,21 @@ export const userRouter = createTRPCRouter({
     .mutation(async ({ ctx, input: { genreIds } }) => {
       ctx.logger.debug({ genreIds }, "Setting Private Genres");
 
-      await ctx.db.$transaction([
-        ctx.db.genre.updateMany({
-          where: { userId: ctx.currentUser.id, id: { in: genreIds } },
-          data: { isPrivate: true },
-        }),
-        ctx.db.genre.updateMany({
-          where: { userId: ctx.currentUser.id, id: { notIn: genreIds } },
-          data: { isPrivate: false },
-        }),
-      ]);
-
       // Automatic books change privacy with their Genres, and private reading is
       // left out of every stat (ADR 0003), so the stored stats must be rebuilt.
-      await recalculateAllUserStats(ctx.db, ctx.currentUser);
+      // The rebuild shares the writes' transaction, so a failed one rolls the
+      // Private Genres back instead of leaving the stats stale.
+      await ctx.db.$transaction(async (tx) => {
+        await tx.genre.updateMany({
+          where: { userId: ctx.currentUser.id, id: { in: genreIds } },
+          data: { isPrivate: true },
+        });
+        await tx.genre.updateMany({
+          where: { userId: ctx.currentUser.id, id: { notIn: genreIds } },
+          data: { isPrivate: false },
+        });
+        await recalculateAllUserStats(tx, ctx.currentUser);
+      });
 
       ctx.logger.info({ privateGenreCount: genreIds.length }, "Private Genres updated");
       return { success: true };

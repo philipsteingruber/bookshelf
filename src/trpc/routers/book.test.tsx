@@ -11,7 +11,13 @@ import {
   withEffectivePrivacy,
 } from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
-import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
+import {
+  createFakeBook,
+  createFakeReadingProgress,
+  createFakeUser,
+  createMockCaller,
+  createMockDb,
+} from "@/lib/test-utils";
 
 import { bookRouter } from "./book";
 
@@ -1596,8 +1602,44 @@ describe("bookRouter", () => {
     const createSetPrivacyCaller = (): ReturnType<typeof createMockCaller<typeof bookRouter>> => {
       const mockCaller = createMockCaller(bookRouter);
       vi.mocked(mockCaller.mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockCaller.mockDb.$transaction).mockImplementation(async (callback) => callback(mockCaller.mockDb));
       return mockCaller;
     };
+
+    // A transaction client separate from ctx.db, so a test can tell a write made
+    // inside the transaction from one made outside it. A callback that throws
+    // rejects the transaction, which Prisma rolls back.
+    const createTransactionClient = (
+      mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+    ): ReturnType<typeof createMockDb> => {
+      const tx = createMockDb();
+      vi.mocked(tx.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(tx.book.update).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PRIVATE" }));
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(tx));
+      return tx;
+    };
+
+    it("saves the privacy change inside the transaction that recalculates stats", async () => {
+      const { caller, mockDb } = createSetPrivacyCaller();
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1 }));
+      const tx = createTransactionClient(mockDb);
+
+      await caller.setPrivacy({ bookId: 1, privacyMode: "PRIVATE" });
+
+      expect(tx.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 1 }, data: { privacyMode: "PRIVATE" } }),
+      );
+    });
+
+    it("leaves the privacy change uncommitted when recalculating stats fails", async () => {
+      const { caller, mockDb } = createSetPrivacyCaller();
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1 }));
+      const tx = createTransactionClient(mockDb);
+      vi.mocked(tx.userStats.upsert).mockRejectedValue(new Error("stats write failed"));
+
+      await expect(caller.setPrivacy({ bookId: 1, privacyMode: "PRIVATE" })).rejects.toThrow();
+      expect(mockDb.book.update).not.toHaveBeenCalled();
+    });
 
     it("saves the requested privacy mode on the book", async () => {
       const { caller, mockDb } = createSetPrivacyCaller();
