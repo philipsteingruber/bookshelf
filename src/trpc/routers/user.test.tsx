@@ -226,6 +226,43 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
+    it("leaves Private Books out of the books finished per year", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+
+      const books = [
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300, privacyMode: "PUBLIC" }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 300, privacyMode: "PRIVATE" }),
+        createFakeBook({
+          status: "READ",
+          finishedAt: new Date("2024-03-10"),
+          pageCount: 300,
+          privacyMode: "AUTOMATIC",
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ];
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
+
+      const result = await caller.getYearlyBookStats();
+
+      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
+    });
+
+    it("leaves Private Books out of the pages finished per year", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+
+      const books = [
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300, privacyMode: "PUBLIC" }),
+        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 250, privacyMode: "PRIVATE" }),
+      ];
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
+
+      const result = await caller.getYearlyBookStats();
+
+      expect(result.pagesFinishedByYear).toEqual([{ year: 2025, pages: 300 }]);
+    });
+
     it("returns empty array when no finished books exist", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
@@ -265,12 +302,14 @@ describe("userRouter", () => {
 
       await caller.getYearlyBookStats();
 
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        where: {
-          userId: mockUser.id,
-          finishedAt: { not: null },
-        },
-      });
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: mockUser.id,
+            finishedAt: { not: null },
+          },
+        }),
+      );
     });
   });
 
