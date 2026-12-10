@@ -29,8 +29,8 @@ const startedIn = (year: number, books: SeriesReviewBook[], timezone = "UTC"): s
   buildSeriesStat({ year, books, settings: { ...settings, timezone } })?.started ?? [];
 
 /** The year's Completed Series, or none when the stat is absent. */
-const completedIn = (year: number, books: SeriesReviewBook[]): string[] =>
-  buildSeriesStat({ year, books, settings })?.completed ?? [];
+const completedIn = (year: number, books: SeriesReviewBook[], timezone = "UTC"): string[] =>
+  buildSeriesStat({ year, books, settings: { ...settings, timezone } })?.completed ?? [];
 
 describe("buildSeriesStat", () => {
   it("counts a series as started when its first Finished Book falls in the year", () => {
@@ -60,6 +60,13 @@ describe("buildSeriesStat", () => {
     const books = [finishedIn(earthsea, "2024-11-01T12:00:00Z"), finishedIn(earthsea, "2025-03-01T12:00:00Z")];
 
     expect(completedIn(2025, books)).toEqual(["Earthsea"]);
+  });
+
+  it("places the completion of a series in the year of the reader's timezone", () => {
+    // 2024-12-31 late evening in New York is already 2025 in UTC
+    const books = [finishedIn(earthsea, "2024-11-01T12:00:00Z"), finishedIn(earthsea, "2025-01-01T03:00:00Z")];
+
+    expect(completedIn(2024, books, "America/New_York")).toEqual(["Earthsea"]);
   });
 
   it("does not count a series as completed while one of its books is not a Finished Book", () => {
