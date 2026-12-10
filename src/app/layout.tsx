@@ -16,7 +16,7 @@ const lora = Lora({ subsets: ["latin"], style: ["normal", "italic"], variable: "
 const robotoMono = Roboto_Mono({ subsets: ["latin"], variable: "--font-roboto-mono" });
 
 export const metadata: Metadata = {
-  title: "BookShelf",
+  title: "Bookshelf",
   description: "NextJS based reading tracker",
 };
 

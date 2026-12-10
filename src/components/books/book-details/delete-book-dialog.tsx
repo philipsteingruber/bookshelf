@@ -30,7 +30,7 @@ const DeleteBookDialog = ({ book }: DeleteBookDialogProps): React.ReactElement =
 
   const { mutate: deleteBook, isPending: isDeleting } = trpc.book.deleteBook.useMutation({
     onSuccess: () => {
-      toast.success(`Deleted ${book.title} from BookShelf`, {
+      toast.success(`Deleted ${book.title} from Bookshelf`, {
         duration: 5000,
       });
       router.replace("/dashboard");
@@ -59,13 +59,13 @@ const DeleteBookDialog = ({ book }: DeleteBookDialogProps): React.ReactElement =
           </TooltipTrigger>
         </DialogTrigger>
         <TooltipContent>
-          <p>{`Delete '${book.title}' from BookShelf`}</p>
+          <p>{`Delete '${book.title}' from Bookshelf`}</p>
         </TooltipContent>
       </Tooltip>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{`Delete '${book.title}'?`}</DialogTitle>
-          <DialogDescription>{`This will permanently delete '${book.title}' and all its reading progress from your BookShelf. This cannot be undone.`}</DialogDescription>
+          <DialogDescription>{`This will permanently delete '${book.title}' and all its reading progress from your Bookshelf. This cannot be undone.`}</DialogDescription>
         </DialogHeader>
         <div className="flex w-full flex-col gap-y-4 lg:flex-row lg:gap-x-4">
           <Button
