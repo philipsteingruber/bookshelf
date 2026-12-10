@@ -1,3 +1,5 @@
+import { SUMMARY_CARD_FORMAT_SPECS } from "@/lib/year-in-review/summary-card-format";
+
 import {
   CardHeader,
   colors,
@@ -8,8 +10,8 @@ import {
 } from "./summary-card-parts";
 
 const PADDING = 72;
-/** Full width inside the padding of the 1080-wide portrait card. */
-const TILE_WIDTH = 1080 - 2 * PADDING;
+/** Full width inside the padding of the portrait card. */
+const TILE_WIDTH = SUMMARY_CARD_FORMAT_SPECS.portrait.size.width - 2 * PADDING;
 
 /**
  * The portrait (9:16) Summary Card layout, for phone stories, rendered to a PNG by `next/og`. Shows the same
