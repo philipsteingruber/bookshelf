@@ -1,4 +1,4 @@
-import type { ReadingGoal, ReadingProgress, UserStats } from "@/generated/prisma/client";
+import type { ReadingGoal, ReadingProgress } from "@/generated/prisma/client";
 import type { BookGetPayload } from "@/generated/prisma/models/Book";
 
 export type ReadingProgressForExport = ReadingProgress & {
@@ -31,6 +31,5 @@ export interface ExportData {
   readingGoals: ReadingGoal[];
   /** The user's Genres with their private flags; books refer to them by name. */
   genres: { name: string; isPrivate: boolean }[];
-  userStats: UserStats | null;
   exportDate: string;
 }

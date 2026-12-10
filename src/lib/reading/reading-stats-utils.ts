@@ -31,18 +31,19 @@ export const isFinishedBook = <T extends FinishableBook>(book: T, readingThresho
   book.status === "READ" && book.finishedAt != null && book.pageCount != null && book.pageCount >= readingThreshold;
 
 /**
- * Gets today's date key in a specific timezone.
+ * The day (YYYY-MM-DD) a moment falls on in a specific timezone.
  */
-const getTodayKey = (timezone: string): string => {
-  return formatInTimeZone(new Date(), timezone, "yyyy-MM-dd");
-};
+export const toDateKey = (date: Date, timezone: string): string => formatInTimeZone(date, timezone, "yyyy-MM-dd");
 
 /**
- * Gets yesterday's date key in a specific timezone.
+ * Gets today's date key in a specific timezone, as of `now`.
  */
-const getYesterdayKey = (timezone: string): string => {
-  return formatInTimeZone(subDays(new Date(), 1), timezone, "yyyy-MM-dd");
-};
+const getTodayKey = (timezone: string, now: Date): string => toDateKey(now, timezone);
+
+/**
+ * Gets yesterday's date key in a specific timezone, as of `now`.
+ */
+const getYesterdayKey = (timezone: string, now: Date): string => toDateKey(subDays(now, 1), timezone);
 
 /**
  * Transforms a chronologically-ordered array of reading progress entries
@@ -177,10 +178,7 @@ export const calculatePagesForBook = (
   return calculatePagesFromProgress(maxProgress, book.pageCount);
 };
 
-export const calculateDailyStats = (
-  progress: ReadingProgressWithBook[],
-  timezone: string = DEFAULT_TIMEZONE,
-): DailyStats => {
+export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezone: string, now: Date): DailyStats => {
   const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
 
   if (validProgress.length === 0) {
@@ -190,8 +188,8 @@ export const calculateDailyStats = (
   const progressByDay = groupByDay(validProgress, timezone);
   const pagesPerDay = calculatePagesPerDay(validProgress, timezone);
 
-  const today = getTodayKey(timezone);
-  const yesterday = getYesterdayKey(timezone);
+  const today = getTodayKey(timezone, now);
+  const yesterday = getYesterdayKey(timezone, now);
 
   const pagesToday = pagesPerDay.get(today) ?? 0;
   const pagesYesterday = pagesPerDay.get(yesterday) ?? 0;
@@ -423,8 +421,9 @@ export const findLongestStreakRun = (sortedDateKeys: string[]): StreakRun | null
 
 export const calculateStreakDetails = (
   progress: ReadingProgressWithBook[],
-  minimumPagesForStreak: number = 0,
-  timezone: string = DEFAULT_TIMEZONE,
+  minimumPagesForStreak: number,
+  timezone: string,
+  now: Date,
 ): StreakDetails => {
   if (progress.length === 0) {
     return {
@@ -446,8 +445,8 @@ export const calculateStreakDetails = (
     };
   }
 
-  const todayKey = getTodayKey(timezone);
-  const yesterdayKey = getYesterdayKey(timezone);
+  const todayKey = getTodayKey(timezone, now);
+  const yesterdayKey = getYesterdayKey(timezone, now);
   const isActiveToday = activeDateKeys.includes(todayKey);
 
   let currentStreak = 0;
@@ -482,13 +481,14 @@ export const calculateStreakDetails = (
 
 export const calculateReadingStats = (
   progress: ReadingProgressWithBook[],
-  threshold?: number,
-  timezone: string = DEFAULT_TIMEZONE,
+  threshold: number | undefined,
+  timezone: string,
+  now: Date,
 ): ReadingStats => {
   return {
-    daily: calculateDailyStats(progress, timezone),
+    daily: calculateDailyStats(progress, timezone, now),
     weekly: calculateWeeklyStats(progress, timezone),
     overall: calculateOverallStats(progress, timezone),
-    streak: calculateStreakDetails(progress, threshold ?? 0, timezone),
+    streak: calculateStreakDetails(progress, threshold ?? 0, timezone, now),
   };
 };

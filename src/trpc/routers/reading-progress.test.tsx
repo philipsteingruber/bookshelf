@@ -6,7 +6,6 @@ import {
   createFakeBook,
   createFakeReadingProgress,
   createFakeReadingProgressWithBook,
-  createFakeUserStats,
   createMockCaller,
 } from "@/lib/test-utils";
 
@@ -29,7 +28,6 @@ describe("readingProgressRouter", () => {
         bookId: 1,
         progress: 80,
       });
-      const fakeUserStats = createFakeUserStats();
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -43,10 +41,6 @@ describe("readingProgressRouter", () => {
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
       });
-      // Mock UserStats operations (called after transaction)
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
       const result = await caller.createReadingProgressInstance({
         bookId: 1,
@@ -91,7 +85,6 @@ describe("readingProgressRouter", () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
-      const fakeUserStats = createFakeUserStats();
 
       const pagesRead = 50;
       const calculatedProgress = Math.floor((pagesRead / (fakeBook.pageCount ?? 1)) * 100);
@@ -117,9 +110,6 @@ describe("readingProgressRouter", () => {
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
       });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
       const result = await caller.createReadingProgressInstance({
         bookId: fakeBook.id,
@@ -134,7 +124,6 @@ describe("readingProgressRouter", () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 0, pageCount: null });
-      const fakeUserStats = createFakeUserStats();
 
       const fakeReadingProgress = createFakeReadingProgress({
         bookId: fakeBook.id,
@@ -157,9 +146,6 @@ describe("readingProgressRouter", () => {
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
       });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
       const result = await caller.createReadingProgressInstance({
         bookId: fakeBook.id,
@@ -174,7 +160,6 @@ describe("readingProgressRouter", () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
-      const fakeUserStats = createFakeUserStats();
 
       const newProgress = 50;
       const newPagesRead = 75;
@@ -202,9 +187,6 @@ describe("readingProgressRouter", () => {
 
         return callback(fakeTxClient);
       });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
       const result = await caller.createReadingProgressInstance({
         bookId: fakeBook.id,
@@ -274,7 +256,6 @@ describe("readingProgressRouter", () => {
         bookId: fakeBook.id,
         progress: 100,
       });
-      const fakeUserStats = createFakeUserStats();
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
 
@@ -291,9 +272,6 @@ describe("readingProgressRouter", () => {
 
         return callback(fakeTxClient);
       });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
       const result = await caller.createReadingProgressInstance({
         bookId: fakeBook.id,
@@ -322,8 +300,6 @@ describe("readingProgressRouter", () => {
           book: { update },
         } as unknown as PrismaClient),
       );
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
 
       await caller.createReadingProgressInstance({ bookId: fakeBook.id, newProgress: 100 });
 
@@ -343,44 +319,12 @@ describe("readingProgressRouter", () => {
           book: { update },
         } as unknown as PrismaClient),
       );
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats());
 
       await caller.createReadingProgressInstance({ bookId: fakeBook.id, newProgress: 100 });
 
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ data: expect.not.objectContaining({ finishedAt: expect.anything() }) }),
       );
-    });
-
-    it("triggers stats recalculation after creating reading progress", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook({ progress: 0, pageCount: 200 });
-      const fakeReadingProgress = createFakeReadingProgress({
-        bookId: fakeBook.id,
-        progress: 50,
-      });
-      const fakeUserStats = createFakeUserStats();
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: { create: vi.fn().mockResolvedValue(fakeReadingProgress) },
-          book: { update: vi.fn().mockResolvedValue({ ...fakeBook, progress: 50 }) },
-        } as unknown as PrismaClient;
-        return callback(fakeTxClient);
-      });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-
-      await caller.createReadingProgressInstance({
-        bookId: fakeBook.id,
-        newProgress: 50,
-      });
-
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalled();
-      expect(mockDb.userStats.upsert).toHaveBeenCalled();
     });
   });
   describe("getProgressHistory", () => {
@@ -556,7 +500,6 @@ describe("readingProgressRouter", () => {
         bookId: fakeBook.id,
         book: fakeBook,
       });
-      const fakeUserStats = createFakeUserStats();
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
 
@@ -570,9 +513,6 @@ describe("readingProgressRouter", () => {
           },
           book: {
             update: vi.fn().mockResolvedValue(fakeBook),
-          },
-          userStats: {
-            upsert: vi.fn().mockResolvedValue(fakeUserStats),
           },
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
@@ -601,7 +541,6 @@ describe("readingProgressRouter", () => {
         bookId: fakeBook.id,
         book: fakeBook,
       });
-      const fakeUserStats = createFakeUserStats();
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(secondReadingProgress);
 
@@ -615,9 +554,6 @@ describe("readingProgressRouter", () => {
           },
           book: {
             update: mockUpdate,
-          },
-          userStats: {
-            upsert: vi.fn().mockResolvedValue(fakeUserStats),
           },
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
@@ -640,7 +576,6 @@ describe("readingProgressRouter", () => {
         bookId: fakeBook.id,
         book: fakeBook,
       });
-      const fakeUserStats = createFakeUserStats();
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
 
@@ -654,9 +589,6 @@ describe("readingProgressRouter", () => {
           },
           book: {
             update: mockUpdate,
-          },
-          userStats: {
-            upsert: vi.fn().mockResolvedValue(fakeUserStats),
           },
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
@@ -679,7 +611,6 @@ describe("readingProgressRouter", () => {
         bookId: fakeBook.id,
         book: fakeBook,
       });
-      const fakeUserStats = createFakeUserStats();
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
 
@@ -693,9 +624,6 @@ describe("readingProgressRouter", () => {
           },
           book: {
             update: mockUpdate,
-          },
-          userStats: {
-            upsert: vi.fn().mockResolvedValue(fakeUserStats),
           },
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
@@ -735,37 +663,6 @@ describe("readingProgressRouter", () => {
       });
 
       expect(mockLogger.warn).toHaveBeenCalled();
-    });
-
-    it("triggers stats recalculation after deleting reading progress", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook();
-      const fakeReadingProgress = createFakeReadingProgressWithBook({
-        bookId: fakeBook.id,
-        book: fakeBook,
-      });
-      const fakeUserStats = createFakeUserStats();
-
-      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
-
-      const mockUpsert = vi.fn().mockResolvedValue(fakeUserStats);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            delete: vi.fn().mockResolvedValue(fakeReadingProgress),
-            findFirst: vi.fn().mockResolvedValue(null),
-            findMany: vi.fn().mockResolvedValue([]),
-          },
-          book: { update: vi.fn().mockResolvedValue(fakeBook) },
-          userStats: { upsert: mockUpsert },
-        } as unknown as PrismaClient;
-        return callback(fakeTxClient);
-      });
-
-      await caller.deleteReadingProgressInstance(fakeReadingProgress.id);
-
-      expect(mockUpsert).toHaveBeenCalled();
     });
   });
 
@@ -1041,7 +938,6 @@ describe("readingProgressRouter", () => {
         progress: 0,
         pageCount: 15000,
       });
-      const fakeUserStats = createFakeUserStats();
 
       const pagesRead = 1500; // 10% of a 15,000 page book
       const expectedProgress = Math.floor((pagesRead / (largePageCountBook.pageCount ?? 1)) * 100); // 10
@@ -1067,9 +963,6 @@ describe("readingProgressRouter", () => {
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
       });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
       const result = await caller.createReadingProgressInstance({
         bookId: largePageCountBook.id,
@@ -1084,7 +977,6 @@ describe("readingProgressRouter", () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
-      const fakeUserStats = createFakeUserStats();
 
       // Each rapid update should succeed because we're mocking the database
       // and updating the mock state between calls
@@ -1113,9 +1005,6 @@ describe("readingProgressRouter", () => {
           } as unknown as PrismaClient;
           return callback(fakeTxClient);
         });
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-        vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeUserStats);
-        vi.mocked(mockDb.userStats.update).mockResolvedValue(fakeUserStats);
 
         const result = await caller.createReadingProgressInstance({
           bookId: fakeBook.id,

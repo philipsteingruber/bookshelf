@@ -1,10 +1,9 @@
 import z from "zod";
 
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book";
+import { isBookPrivate, PRIVACY_GENRES_INCLUDE, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
-import { calculateYearlyStats, getYearInTimezone, isToday, validateCurrentStreak } from "@/lib/reading";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
+import { calculateYearlyStats, computeReadingStats, getYearInTimezone, READING_STATS_BOOK_SELECT } from "@/lib/reading";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 
@@ -126,23 +125,26 @@ export const userRouter = createTRPCRouter({
   getUserStats: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Getting user stats");
 
-    const stats = await ctx.db.userStats.upsert({
-      where: { userId: ctx.currentUser.id },
-      create: { userId: ctx.currentUser.id },
-      update: {},
-    });
+    const { minimumPagesForStreak, timezone } = ctx.currentUser;
 
-    const timezone = ctx.currentUser.timezone;
-    const validatedStreak = validateCurrentStreak(stats, timezone);
+    const progress = await ctx.db.readingProgress.findMany({
+      where: { userId: ctx.currentUser.id },
+      include: { book: { select: { ...READING_STATS_BOOK_SELECT, ...PRIVACY_SELECT } } },
+      orderBy: { createdAt: "asc" },
+    });
+    // Progress on Private Books counts toward none of the reading stats (ADR 0003).
+    const countedProgress = progress.filter((entry) => !isBookPrivate(entry.book));
+
+    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, new Date());
 
     return {
-      currentStreak: validatedStreak,
+      currentStreak: stats.currentStreak,
       longestStreak: stats.longestStreak,
       lastReadingDate: stats.lastReadingDate,
-      isActiveToday: stats.lastReadingDate ? isToday(stats.lastReadingDate, timezone) : false,
+      isActiveToday: stats.isActiveToday,
       totalPagesRead: stats.totalPagesRead,
       totalActiveDays: stats.totalActiveDays,
-      streakThreshold: ctx.currentUser.minimumPagesForStreak,
+      streakThreshold: minimumPagesForStreak,
       timezone,
     };
   }),
@@ -157,11 +159,6 @@ export const userRouter = createTRPCRouter({
         data: { minimumPagesForStreak: newThreshold },
       });
 
-      await recalculateAllUserStats(ctx.db, {
-        ...ctx.currentUser,
-        minimumPagesForStreak: newThreshold,
-      });
-
       ctx.logger.info({ newThreshold }, "Streak threshold updated");
       return { success: true };
     }),
@@ -174,12 +171,6 @@ export const userRouter = createTRPCRouter({
       await ctx.db.user.update({
         where: { id: ctx.currentUser.id },
         data: { timezone },
-      });
-
-      // Recalculate streaks with new timezone
-      await recalculateAllUserStats(ctx.db, {
-        ...ctx.currentUser,
-        timezone,
       });
 
       ctx.logger.info({ timezone }, "User timezone updated");
@@ -210,10 +201,8 @@ export const userRouter = createTRPCRouter({
     .mutation(async ({ ctx, input: { genreIds } }) => {
       ctx.logger.debug({ genreIds }, "Setting Private Genres");
 
-      // Automatic books change privacy with their Genres, and private reading is
-      // left out of every stat (ADR 0003), so the stored stats must be rebuilt.
-      // The rebuild shares the writes' transaction, so a failed one rolls the
-      // Private Genres back instead of leaving the stats stale.
+      // Both writes share a transaction so a failure can't leave the Genres
+      // half-updated.
       await ctx.db.$transaction(async (tx) => {
         await tx.genre.updateMany({
           where: { userId: ctx.currentUser.id, id: { in: genreIds } },
@@ -223,7 +212,6 @@ export const userRouter = createTRPCRouter({
           where: { userId: ctx.currentUser.id, id: { notIn: genreIds } },
           data: { isPrivate: false },
         });
-        await recalculateAllUserStats(tx, ctx.currentUser);
       });
 
       ctx.logger.info({ privateGenreCount: genreIds.length }, "Private Genres updated");
@@ -236,7 +224,7 @@ export const userRouter = createTRPCRouter({
     const exportDataTimer = performanceLogger("DB: Fetch all export data", 1000, ctx.logger);
 
     exportDataTimer.start();
-    const [rawBooks, readingProgress, readingGoals, userStats, genres] = await Promise.all([
+    const [rawBooks, readingProgress, readingGoals, genres] = await Promise.all([
       ctx.db.book.findMany({
         where: { userId: ctx.currentUser.id },
         orderBy: { createdAt: "asc" },
@@ -253,7 +241,6 @@ export const userRouter = createTRPCRouter({
         where: { userId: ctx.currentUser.id },
         orderBy: { year: "asc" },
       }),
-      ctx.db.userStats.findUnique({ where: { userId: ctx.currentUser.id } }),
       ctx.db.genre.findMany({
         where: { userId: ctx.currentUser.id },
         select: { name: true, isPrivate: true },
@@ -298,7 +285,6 @@ export const userRouter = createTRPCRouter({
       readingProgress,
       readingGoals,
       genres,
-      userStats,
       exportDate: new Date().toISOString(),
     };
   }),
@@ -334,7 +320,6 @@ export const userRouter = createTRPCRouter({
         } else {
           await importFromCSV(tx, ctx, input.data, results);
         }
-        await recalculateAllUserStats(tx, ctx.currentUser);
       });
 
       return results;

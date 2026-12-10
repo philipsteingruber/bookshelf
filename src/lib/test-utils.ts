@@ -2,8 +2,9 @@ import type { auth } from "@clerk/nextjs/server";
 import type { Logger } from "pino";
 import { vi } from "vitest";
 
-import type { PrismaClient, ReadingGoal, ReadingProgress, User, UserStats } from "@/generated/prisma/client";
-import type { PrivacyGenre } from "@/lib/book";
+import type { PrismaClient, ReadingGoal, ReadingProgress, User } from "@/generated/prisma/client";
+import type { PrivacyMode } from "@/generated/prisma/enums";
+import type { PrivacyGenre, PrivacyInput } from "@/lib/book";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { formatRelativeDateCompact } from "@/lib/reading";
 import type { ChartDataPoint, ReadingProgressWithBook, ReadingProgressWithProgressSinceLast } from "@/lib/types";
@@ -45,11 +46,6 @@ export function createMockDb(): PrismaClient {
       create: vi.fn(),
       update: vi.fn(),
       upsert: vi.fn(),
-    },
-    userStats: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-      update: vi.fn(),
     },
     series: {
       findMany: vi.fn(),
@@ -211,6 +207,26 @@ export const createFakeReadingProgressWithBook = (
   };
 };
 
+const HUNDRED_PAGE_BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
+
+/**
+ * A progress entry on an unfinished 100-page book, so each percentage point is one page. The book carries its
+ * privacy fields, so the entry also fits queries that load progress for the privacy filter.
+ */
+export const createFakeProgressOnHundredPageBook = (
+  createdAt: Date | string,
+  progress: number,
+  privacyMode: PrivacyMode = "AUTOMATIC",
+): ReadingProgressWithBook & { book: PrivacyInput } => ({
+  ...createFakeReadingProgressWithBook({
+    bookId: HUNDRED_PAGE_BOOK.id,
+    book: HUNDRED_PAGE_BOOK,
+    createdAt: new Date(createdAt),
+    progress,
+  }),
+  book: { ...HUNDRED_PAGE_BOOK, privacyMode, genres: [] },
+});
+
 export const createFakeReadingGoal = (overrides?: Partial<ReadingGoal>): ReadingGoal => {
   const currentYear = new Date().getFullYear();
   return {
@@ -218,21 +234,6 @@ export const createFakeReadingGoal = (overrides?: Partial<ReadingGoal>): Reading
     userId: "test-user-123",
     year: currentYear,
     goal: 20,
-    ...overrides,
-  };
-};
-
-export const createFakeUserStats = (overrides?: Partial<UserStats>): UserStats => {
-  return {
-    id: "test-stats-123",
-    userId: "test-user-123",
-    currentStreak: 0,
-    longestStreak: 0,
-    lastReadingDate: null,
-    lastQualifyingReadingDate: null,
-    totalPagesRead: 0,
-    totalActiveDays: 0,
-    updatedAt: new Date(),
     ...overrides,
   };
 };

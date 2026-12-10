@@ -117,20 +117,6 @@ goal      Int      (Target number of books, Default: 20)
 @@unique([userId, year])
 ```
 
-### UserStats
-
-```prisma
-id                        String    (CUID, Primary Key)
-userId                    String    (Unique, Foreign Key to User)
-currentStreak             Int       (Default: 0)
-longestStreak             Int       (Default: 0)
-lastQualifyingReadingDate DateTime? (Optional)
-lastReadingDate           DateTime? (Optional)
-totalPagesRead            Int       (Default: 0)
-totalActiveDays           Int       (Default: 0)
-updatedAt                 DateTime
-```
-
 ---
 
 ## API Endpoints (tRPC)
@@ -153,19 +139,19 @@ updatedAt                 DateTime
 
 ### User Router (`user.*`)
 
-| Endpoint                                | Type     | Description                                                            |
-| --------------------------------------- | -------- | ---------------------------------------------------------------------- |
-| `getReadingGoal()`                      | Query    | Get current year's reading goal (auto-creates if none exists)          |
-| `getReadingGoalHistory()`               | Query    | Get reading goals from all years                                       |
-| `getYearlyBookStats()`                  | Query    | Get books and pages finished grouped by year                           |
-| `getUserStats()`                        | Query    | Get streak, total pages read, active days, and streak threshold        |
-| `getTimezone()`                         | Query    | Get the user's configured timezone                                     |
-| `setReadingGoal(newGoal)`               | Mutation | Set or update current year's reading goal                              |
-| `setReadingGoalThreshold(newThreshold)` | Mutation | Set minimum page count for a book to count toward the reading goal     |
-| `setStreakThreshold(newThreshold)`      | Mutation | Set minimum pages-per-day required for a day to count toward a streak  |
-| `setTimezone(timezone)`                 | Mutation | Update the user's timezone and recalculate streaks accordingly         |
-| `getExportData()`                       | Mutation | Export all user data (books, progress, goals, stats) as a JSON payload |
-| `importData(input)`                     | Mutation | Import data from a JSON export or CSV files                            |
+| Endpoint                                | Type     | Description                                                           |
+| --------------------------------------- | -------- | --------------------------------------------------------------------- |
+| `getReadingGoal()`                      | Query    | Get current year's reading goal (auto-creates if none exists)         |
+| `getReadingGoalHistory()`               | Query    | Get reading goals from all years                                      |
+| `getYearlyBookStats()`                  | Query    | Get books and pages finished grouped by year                          |
+| `getUserStats()`                        | Query    | Get streak, total pages read, active days, and streak threshold       |
+| `getTimezone()`                         | Query    | Get the user's configured timezone                                    |
+| `setReadingGoal(newGoal)`               | Mutation | Set or update current year's reading goal                             |
+| `setReadingGoalThreshold(newThreshold)` | Mutation | Set minimum page count for a book to count toward the reading goal    |
+| `setStreakThreshold(newThreshold)`      | Mutation | Set minimum pages-per-day required for a day to count toward a streak |
+| `setTimezone(timezone)`                 | Mutation | Update the user's timezone                                            |
+| `getExportData()`                       | Mutation | Export all user data (books, progress, goals) as a JSON payload       |
+| `importData(input)`                     | Mutation | Import data from a JSON export or CSV files                           |
 
 ### Reading Progress Router (`readingProgress.*`)
 
@@ -176,7 +162,7 @@ updatedAt                 DateTime
 | `getRecentReadingProgress(input)`      | Query    | Get progress entries within a recent time window        |
 | `createReadingProgressInstance(input)` | Mutation | Create new progress entry (by page count or percentage) |
 | `updateReadingProgressInstance(input)` | Mutation | Edit an existing progress entry's value or comment      |
-| `deleteReadingProgressInstance(id)`    | Mutation | Delete a progress entry and recalculate stats           |
+| `deleteReadingProgressInstance(id)`    | Mutation | Delete a progress entry                                 |
 
 ### GoodReads Router (`goodReads.*`)
 
@@ -267,7 +253,6 @@ pnpm backfill:page-count        # Dry run — populate pageCount from local EPUB
 pnpm backfill:page-count -- --apply
 pnpm backfill:sort-fields       # Dry run — fix stale titleSort / authorSort fields
 pnpm backfill:sort-fields -- --apply
-pnpm backfill:user-stats        # Recompute and persist UserStats records
 pnpm backfill:cover-urls        # Backfill missing cover URLs
 
 # Maintenance / enrichment

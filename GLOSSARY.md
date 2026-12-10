@@ -59,3 +59,13 @@ _Avoid_: New series, picked-up series
 **Completed Series**:
 A series with at least two non-**Private** books in the reader's library, all of them READ, the last of which was finished in a given year. READ books of any length count, not only **Finished Books**: a short series entry such as a novella falls below the **Reading Threshold** but must not block the series from completing. Judged on the books the reader has, not the series' real length. A series can be a **Started Series** and a **Completed Series** in the same year.
 _Avoid_: Finished series
+
+## Streaks
+
+**Reading Streak**:
+A run of consecutive days, in the reader's timezone, on each of which the reader read at least the **Streak Minimum** of pages in non-**Private** books. The current streak stays alive while its last day is today or yesterday. The automation APIs keep their own streak that also counts **Private Books** (ADR 0003).
+_Avoid_: Daily streak, reading chain
+
+**Streak Minimum**:
+The number of pages the reader must read in a day for that day to extend a **Reading Streak**; the reader chooses it.
+_Avoid_: Streak threshold, daily goal

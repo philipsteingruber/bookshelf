@@ -6,22 +6,12 @@ import type { ReadStatus } from "@/generated/prisma/enums";
 import type { bookCSVSchema } from "@/lib/schemas/import";
 import {
   createFakeBook,
+  createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
   createFakeReadingGoal,
   createFakeUser,
-  createFakeUserStats,
   createMockCaller,
-  createMockDb,
 } from "@/lib/test-utils";
-import type * as StatsUpdates from "@/lib/reading/stats-updates";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { userRouter } from "@/trpc/routers/user";
-
-// Pass through to the real implementation so existing tests keep exercising it,
-// while letting tests assert that a procedure triggered a recalculation.
-vi.mock("@/lib/reading/stats-updates", async (importOriginal) => {
-  const actual = await importOriginal<typeof StatsUpdates>();
-  return { ...actual, recalculateAllUserStats: vi.fn(actual.recalculateAllUserStats) };
-});
 
 const mockDate = new Date("2026-01-15T12:00:00Z");
 
@@ -332,141 +322,58 @@ describe("userRouter", () => {
       vi.useRealTimers();
     });
 
-    it("returns UserStats for current user", async () => {
+    it("loads only the current reader's progress", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 5,
-        longestStreak: 10,
-        lastReadingDate: mockDate,
-        lastQualifyingReadingDate: mockDate,
-        totalPagesRead: 1000,
-        totalActiveDays: 30,
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.currentStreak).toBe(5);
-      expect(result.longestStreak).toBe(10);
-      expect(result.totalPagesRead).toBe(1000);
-      expect(result.totalActiveDays).toBe(30);
-    });
-
-    it("creates UserStats with defaults if it doesn't exist", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({ userId: mockUser.id });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       await caller.getUserStats();
 
-      expect(mockDb.userStats.upsert).toHaveBeenCalledWith({
-        where: { userId: mockUser.id },
-        create: { userId: mockUser.id },
-        update: {},
-      });
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: mockUser.id } }),
+      );
     });
 
-    it("returns currentStreak as-is when lastQualifyingReadingDate is today", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 7,
-        lastQualifyingReadingDate: mockDate,
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+    it("leaves progress on Private Books out of the stats", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOnHundredPageBook(subDays(mockDate, 1), 30),
+        progressOnHundredPageBook(mockDate, 80, "PRIVATE"),
+      ]);
 
       const result = await caller.getUserStats();
 
-      expect(result.currentStreak).toBe(7);
+      expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1, isActiveToday: false });
     });
 
-    it("returns currentStreak as-is when lastQualifyingReadingDate is yesterday", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 7,
-        lastQualifyingReadingDate: subDays(mockDate, 1),
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.currentStreak).toBe(7);
-    });
-
-    it("returns currentStreak as 0 when lastQualifyingReadingDate is older than yesterday", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 7,
-        lastQualifyingReadingDate: subDays(mockDate, 2),
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+    it("judges the current streak against the current time", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOnHundredPageBook(subDays(mockDate, 3), 10),
+        progressOnHundredPageBook(subDays(mockDate, 2), 20),
+      ]);
 
       const result = await caller.getUserStats();
 
       expect(result.currentStreak).toBe(0);
     });
 
-    it("returns isActiveToday true only when lastReadingDate is today", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        lastReadingDate: mockDate,
-        lastQualifyingReadingDate: mockDate,
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+    it("counts only days that meet the reader's current Streak Minimum toward the streak", async () => {
+      const mockUser = createFakeUser({ minimumPagesForStreak: 10 });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOnHundredPageBook(subDays(mockDate, 1), 30),
+        progressOnHundredPageBook(mockDate, 35),
+      ]);
 
       const result = await caller.getUserStats();
 
-      expect(result.isActiveToday).toBe(true);
-    });
-
-    it("returns isActiveToday false when lastReadingDate is yesterday", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        lastReadingDate: subDays(mockDate, 1),
-        lastQualifyingReadingDate: subDays(mockDate, 1),
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.isActiveToday).toBe(false);
-    });
-
-    it("returns correct longestStreak regardless of current streak validity", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      const fakeStats = createFakeUserStats({
-        userId: mockUser.id,
-        currentStreak: 5,
-        longestStreak: 20,
-        lastQualifyingReadingDate: subDays(mockDate, 5), // Streak is broken
-      });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
-
-      const result = await caller.getUserStats();
-
-      expect(result.currentStreak).toBe(0); // Streak is broken
-      expect(result.longestStreak).toBe(20); // longestStreak preserved
+      expect(result.currentStreak).toBe(1);
     });
 
     it("returns streakThreshold from user", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 25 });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      const fakeStats = createFakeUserStats({ userId: mockUser.id });
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(fakeStats);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       const result = await caller.getUserStats();
 
@@ -477,9 +384,6 @@ describe("userRouter", () => {
   describe("setStreakThreshold", () => {
     it("updates user's minimumPagesForStreak", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setStreakThreshold(50);
 
@@ -508,9 +412,6 @@ describe("userRouter", () => {
     it("accepts 0", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
-
       const result = await caller.setStreakThreshold(0);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
@@ -520,24 +421,8 @@ describe("userRouter", () => {
       expect(result.success).toBe(true);
     });
 
-    it("triggers streak recalculation after update", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
-
-      await caller.setStreakThreshold(30);
-
-      // recalculateAllUserStats queries readingProgress and upserts userStats
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalled();
-      expect(mockDb.userStats.upsert).toHaveBeenCalled();
-    });
-
     it("returns success on valid input", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
+      const { caller } = createMockCaller(userRouter);
 
       const result = await caller.setStreakThreshold(100);
 
@@ -549,9 +434,6 @@ describe("userRouter", () => {
     it("updates user's timezone when it has changed", async () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
 
       await caller.setTimezone("America/New_York");
 
@@ -570,19 +452,6 @@ describe("userRouter", () => {
       expect(mockDb.user.update).not.toHaveBeenCalled();
     });
 
-    it("triggers streak recalculation when timezone changes", async () => {
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
-
-      await caller.setTimezone("Europe/Paris");
-
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalled();
-      expect(mockDb.userStats.upsert).toHaveBeenCalled();
-    });
-
     it("rejects empty strings", async () => {
       const { caller } = createMockCaller(userRouter);
 
@@ -593,10 +462,7 @@ describe("userRouter", () => {
 
     it("returns success on valid input", async () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.update).mockResolvedValue(createFakeUserStats({ userId: mockUser.id }));
+      const { caller } = createMockCaller(userRouter, { mockUser });
 
       const result = await caller.setTimezone("Asia/Tokyo");
 
@@ -636,25 +502,11 @@ describe("userRouter", () => {
   });
 
   describe("setPrivateGenres", () => {
-    type MockDb = ReturnType<typeof createMockCaller>["mockDb"];
-
-    // setPrivateGenres recalculates stats; give each mock DB an empty reading
-    // history to recalculate from, and run its transaction on the same client.
+    // Run setPrivateGenres' transaction on the same client.
     const createSetPrivateGenresCaller = (): ReturnType<typeof createMockCaller<typeof userRouter>> => {
       const mockCaller = createMockCaller(userRouter);
-      vi.mocked(mockCaller.mockDb.readingProgress.findMany).mockResolvedValue([]);
       vi.mocked(mockCaller.mockDb.$transaction).mockImplementation(async (callback) => callback(mockCaller.mockDb));
       return mockCaller;
-    };
-
-    // A transaction client separate from ctx.db, so a test can tell a write made
-    // inside the transaction from one made outside it. A callback that throws
-    // rejects the transaction, which Prisma rolls back.
-    const createTransactionClient = (mockDb: MockDb): MockDb => {
-      const tx = createMockDb();
-      vi.mocked(tx.readingProgress.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(tx));
-      return tx;
     };
 
     it("marks the chosen Genres private, matching only the user's own Genres", async () => {
@@ -677,32 +529,6 @@ describe("userRouter", () => {
         where: { userId: mockUser.id, id: { notIn: ["g1"] } },
         data: { isPrivate: false },
       });
-    });
-
-    it("recalculates the user's stats after saving", async () => {
-      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
-
-      await caller.setPrivateGenres({ genreIds: ["g1"] });
-
-      expect(recalculateAllUserStats).toHaveBeenCalledWith(mockDb, mockUser);
-    });
-
-    it("recalculates stats inside the transaction that saves the Private Genres", async () => {
-      const { mockDb, caller, mockUser } = createSetPrivateGenresCaller();
-      const tx = createTransactionClient(mockDb);
-
-      await caller.setPrivateGenres({ genreIds: ["g1"] });
-
-      expect(recalculateAllUserStats).toHaveBeenCalledWith(tx, mockUser);
-    });
-
-    it("leaves the Private Genres uncommitted when recalculating stats fails", async () => {
-      const { mockDb, caller } = createSetPrivateGenresCaller();
-      const tx = createTransactionClient(mockDb);
-      vi.mocked(tx.userStats.upsert).mockRejectedValue(new Error("stats write failed"));
-
-      await expect(caller.setPrivateGenres({ genreIds: ["g1"] })).rejects.toThrow();
-      expect(mockDb.genre.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -738,6 +564,17 @@ describe("userRouter", () => {
         { name: "Fantasy", isPrivate: false },
         { name: "Romance", isPrivate: true },
       ]);
+    });
+
+    it("leaves the reading stats out of the export", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+      const exported = await caller.getExportData();
+
+      expect(exported).not.toHaveProperty("userStats");
     });
   });
 
@@ -782,7 +619,6 @@ describe("userRouter", () => {
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.findUnique).mockResolvedValue(null);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(mockDb));
     }
 
@@ -985,14 +821,6 @@ describe("userRouter", () => {
       expect(mockDb.genre.upsert).not.toHaveBeenCalled();
     });
 
-    it("recalculates the user's stats after a JSON import", async () => {
-      const mockDb = await importExportedBook(createFakeBook({ genres: [{ name: "Fantasy", isPrivate: true }] }));
-
-      expect(mockDb.userStats.upsert).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: "cluser000000001" } }),
-      );
-    });
-
     it("links a JSON book to its exported Genres", async () => {
       const genres = [{ name: "Fantasy", isPrivate: false }];
       // mockImportTransaction creates every book as id 1.
@@ -1018,6 +846,31 @@ describe("userRouter", () => {
         create: { userId: mockUser.id, name: "Romance", isPrivate: true },
         update: { isPrivate: true },
       });
+    });
+
+    it("imports the books of an older export that still carries reading stats", async () => {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([createFakeBook({ userId: mockUser.id })]);
+      const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      const olderExport = {
+        ...exported,
+        userStats: {
+          id: "clstats00000001",
+          currentStreak: 3,
+          longestStreak: 12,
+          lastQualifyingReadingDate: "2025-02-01T00:00:00.000Z",
+          lastReadingDate: "2025-02-01T00:00:00.000Z",
+          totalPagesRead: 412,
+          totalActiveDays: 20,
+          updatedAt: "2025-02-01T00:00:00.000Z",
+        },
+      };
+
+      await caller.importData({ format: "json", data: { json: olderExport } });
+
+      expect(mockDb.book.create).toHaveBeenCalledTimes(1);
     });
 
     it("looks up an existing book for a CSV progress row by the row's author", async () => {
