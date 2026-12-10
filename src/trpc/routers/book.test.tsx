@@ -1515,8 +1515,15 @@ describe("bookRouter", () => {
   describe("setPrivacy", () => {
     beforeEach(() => vi.clearAllMocks());
 
+    // setPrivacy recalculates stats; give each mock DB an empty reading history to recalculate from.
+    const createSetPrivacyCaller = () => {
+      const mockCaller = createMockCaller(bookRouter);
+      vi.mocked(mockCaller.mockDb.readingProgress.findMany).mockResolvedValue([]);
+      return mockCaller;
+    };
+
     it("saves the requested privacy mode on the book", async () => {
-      const { caller, mockDb } = createMockCaller(bookRouter);
+      const { caller, mockDb } = createSetPrivacyCaller();
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1 }));
       vi.mocked(mockDb.book.update).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PRIVATE" }));
@@ -1529,7 +1536,7 @@ describe("bookRouter", () => {
     });
 
     it("returns a book marked Private as private", async () => {
-      const { caller, mockDb } = createMockCaller(bookRouter);
+      const { caller, mockDb } = createSetPrivacyCaller();
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1 }));
       vi.mocked(mockDb.book.update).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PRIVATE" }));
@@ -1540,7 +1547,7 @@ describe("bookRouter", () => {
     });
 
     it("returns the responsible Private Genre for an Automatic book made private by its Genres", async () => {
-      const { caller, mockDb } = createMockCaller(bookRouter);
+      const { caller, mockDb } = createSetPrivacyCaller();
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PUBLIC" }));
       vi.mocked(mockDb.book.update).mockResolvedValue(
@@ -1552,8 +1559,19 @@ describe("bookRouter", () => {
       expect(result.privacy).toEqual({ isPrivate: true, privateGenre: "Erotica" });
     });
 
+    it("recalculates the reader's stats", async () => {
+      const { caller, mockDb, mockUser } = createSetPrivacyCaller();
+
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1 }));
+      vi.mocked(mockDb.book.update).mockResolvedValue(createFakeBook({ id: 1, privacyMode: "PRIVATE" }));
+
+      await caller.setPrivacy({ bookId: 1, privacyMode: "PRIVATE" });
+
+      expect(mockDb.userStats.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: mockUser.id } }));
+    });
+
     it("throws FORBIDDEN without changing a book that belongs to another user", async () => {
-      const { caller, mockDb } = createMockCaller(bookRouter);
+      const { caller, mockDb } = createSetPrivacyCaller();
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(createFakeBook({ id: 1, userId: "other-user-456" }));
 
@@ -1564,7 +1582,7 @@ describe("bookRouter", () => {
     });
 
     it("throws NOT_FOUND when the book does not exist", async () => {
-      const { caller, mockDb } = createMockCaller(bookRouter);
+      const { caller, mockDb } = createSetPrivacyCaller();
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
 
@@ -1574,7 +1592,7 @@ describe("bookRouter", () => {
     });
 
     it("rejects an unknown privacy mode", async () => {
-      const { caller } = createMockCaller(bookRouter);
+      const { caller } = createSetPrivacyCaller();
 
       await expect(
         caller.setPrivacy({ bookId: 1, privacyMode: "HIDDEN" as unknown as "PRIVATE" }),

@@ -23,6 +23,7 @@ import {
 import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
+import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 import type { BookWithSeries } from "@/lib/types/book";
@@ -367,6 +368,10 @@ export const bookRouter = createTRPCRouter({
         include: PRIVACY_GENRES_INCLUDE,
       });
       setPrivacyTimer.end({ bookId });
+
+      // Private reading counts toward no stat, so a privacy change can move
+      // every stat derived from reading progress, past years included.
+      await recalculateAllUserStats(ctx.db, ctx.currentUser);
 
       const privacy = getEffectivePrivacy(updatedBook);
 
