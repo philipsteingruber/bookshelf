@@ -177,7 +177,7 @@ describe("buildSummaryCard", () => {
       expect(card.seriesCompleted).toBe("Imperial Radch, The Expanse");
     });
 
-    it("counts Completed Series beyond the two named as more", () => {
+    it("sums up the Completed Series beyond the named ones as more", () => {
       const card = buildSummaryCard(
         makeReview(
           {},

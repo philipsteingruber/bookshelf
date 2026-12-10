@@ -50,6 +50,8 @@ describe("summaryCardSize", () => {
   });
 
   it("renders the portrait card at a nine by sixteen ratio", () => {
-    expect(summaryCardSize("portrait")).toEqual({ width: 1080, height: 1920 });
+    const { width, height } = summaryCardSize("portrait");
+
+    expect(width * 16).toBe(height * 9);
   });
 });

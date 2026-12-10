@@ -16,7 +16,7 @@ describe("buildTopGenresStat", () => {
     expect(buildTopGenresStat(books)?.genres.map(({ name }) => name)).toEqual(["Science Fiction", "Fantasy"]);
   });
 
-  it("keeps only the three highest-ranked Genres", () => {
+  it("drops the lower-ranked Genres beyond the stat's cap", () => {
     const books = [
       bookIn("Fantasy", "Horror"),
       bookIn("Fantasy", "Mystery"),
