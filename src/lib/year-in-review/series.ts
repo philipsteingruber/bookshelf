@@ -1,5 +1,5 @@
 import type { Book } from "@/generated/prisma/client";
-import { type FinishedBook, getYearInTimezone, isFinishedBook } from "@/lib/reading";
+import { getYearInTimezone } from "@/lib/reading";
 
 import { defineStat, statIfPresent, type YearInReviewSettings } from "./stat-module";
 import type { YearInReviewStats } from "./stats";
@@ -9,8 +9,8 @@ export interface ReviewSeries {
   name: string;
 }
 
-/** A book with the fields the series rules read: whether, and when, it is a Finished Book, and its series. */
-export type SeriesReviewBook = Pick<Book, "status" | "pageCount" | "finishedAt"> & { series: ReviewSeries | null };
+/** A book with the fields the series rules read: whether, and when, it was read, and its series. */
+export type SeriesReviewBook = Pick<Book, "status" | "finishedAt"> & { series: ReviewSeries | null };
 
 export interface SeriesStat {
   /** Started Series, alphabetically. */
@@ -45,26 +45,34 @@ const groupBySeries = (books: SeriesReviewBook[]): SeriesBooks[] => {
   return Array.from(byId.values());
 };
 
+type ReadSeriesBook = SeriesReviewBook & { finishedAt: Date };
+
+/**
+ * A READ book with a finish date, of any length. Unlike the other stats, the series rules ignore the Reading
+ * Threshold: a short series entry such as a novella must not block a series from completing.
+ */
+const isReadSeriesBook = (book: SeriesReviewBook): book is ReadSeriesBook =>
+  book.status === "READ" && book.finishedAt != null;
+
 /**
  * The year's Started Series and Completed Series. Books must already exclude Private Books, on both sides
  * of both rules: a private sibling neither blocks nor counts toward a series.
  */
 export const buildSeriesStat = ({ year, books, settings }: SeriesInput): SeriesStat | undefined => {
-  const { timezone, readingThreshold } = settings;
+  const { timezone } = settings;
   const started: string[] = [];
   const completed: string[] = [];
 
   groupBySeries(books).forEach(({ name, books: seriesBooks }) => {
-    const finishedYears = seriesBooks
-      .filter((book): book is FinishedBook<SeriesReviewBook> => isFinishedBook(book, readingThreshold))
+    const readYears = seriesBooks
+      .filter((book): book is ReadSeriesBook => isReadSeriesBook(book))
       .map((book) => getYearInTimezone(book.finishedAt, timezone));
-    if (finishedYears.length === 0) return;
+    if (readYears.length === 0) return;
 
-    if (Math.min(...finishedYears) === year) started.push(name);
+    if (Math.min(...readYears) === year) started.push(name);
     // A one-book series is usually a standalone filed under a series, so it never counts as completed
-    const isAllFinished =
-      seriesBooks.length >= MINIMUM_COMPLETED_SERIES_BOOKS && finishedYears.length === seriesBooks.length;
-    if (isAllFinished && Math.max(...finishedYears) === year) completed.push(name);
+    const isAllRead = seriesBooks.length >= MINIMUM_COMPLETED_SERIES_BOOKS && readYears.length === seriesBooks.length;
+    if (isAllRead && Math.max(...readYears) === year) completed.push(name);
   });
 
   if (started.length === 0 && completed.length === 0) return undefined;
@@ -75,7 +83,8 @@ export const buildSeriesStat = ({ year, books, settings }: SeriesInput): SeriesS
 export const seriesStat = defineStat({
   bookSelect: { series: { select: { id: true, name: true } } },
   testDefaults: { series: null },
-  // `books` holds every non-private book, not only the year's Finished Books: the rules need each series' siblings
+  // `books` holds every non-private book, not only the year's Finished Books: the rules need each series' siblings,
+  // including READ books below the Reading Threshold
   build: ({ year, books, settings }): Pick<YearInReviewStats, "series"> =>
     statIfPresent("series", buildSeriesStat({ year, books, settings })),
 });
