@@ -28,13 +28,13 @@ const ratedBook = (id: number, rating: number): RatedBook => ({
 
 describe("buildSummaryCard", () => {
   it("labels a finished year with the year alone", () => {
-    const card = buildSummaryCard(makeReview({ year: 2025, isInProgress: false }));
+    const card = buildSummaryCard(makeReview({ year: 2025, isInProgress: false }), "square");
 
     expect(card.yearLabel).toBe("2025");
   });
 
   it("labels the year still in progress as so far", () => {
-    const card = buildSummaryCard(makeReview({ year: 2026, isInProgress: true }));
+    const card = buildSummaryCard(makeReview({ year: 2026, isInProgress: true }), "square");
 
     expect(card.yearLabel).toBe("2026 so far");
   });
@@ -42,6 +42,7 @@ describe("buildSummaryCard", () => {
   it("names every tied top author when they fit on the card", () => {
     const card = buildSummaryCard(
       makeReview({}, { topAuthors: { authors: ["Ann Leckie", "Iain Banks"], bookCount: 3 } }),
+      "square",
     );
 
     expect(card.topAuthor).toBe("Ann Leckie, Iain Banks");
@@ -53,19 +54,23 @@ describe("buildSummaryCard", () => {
         {},
         { topAuthors: { authors: ["Ann Leckie", "Iain Banks", "Le Guin", "N. K. Jemisin"], bookCount: 3 } },
       ),
+      "square",
     );
 
     expect(card.topAuthor).toBe("Ann Leckie, Iain Banks +2 more");
   });
 
   it("leaves the top author off when the review has none", () => {
-    const card = buildSummaryCard(makeReview());
+    const card = buildSummaryCard(makeReview(), "square");
 
     expect(card).not.toHaveProperty("topAuthor");
   });
 
   it("reports a reached goal against its target", () => {
-    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 12, goal: { target: 10, met: true } } }));
+    const card = buildSummaryCard(
+      makeReview({}, { booksFinished: { count: 12, goal: { target: 10, met: true } } }),
+      "square",
+    );
 
     expect(card.goalResult).toBe("Goal reached: 12 of 10");
   });
@@ -73,6 +78,7 @@ describe("buildSummaryCard", () => {
   it("reports an unmet goal for a finished year as missed", () => {
     const card = buildSummaryCard(
       makeReview({ isInProgress: false }, { booksFinished: { count: 8, goal: { target: 10, met: false } } }),
+      "square",
     );
 
     expect(card.goalResult).toBe("Goal missed: 8 of 10");
@@ -81,25 +87,26 @@ describe("buildSummaryCard", () => {
   it("reports an unmet goal for the year still in progress as in progress", () => {
     const card = buildSummaryCard(
       makeReview({ isInProgress: true }, { booksFinished: { count: 8, goal: { target: 10, met: false } } }),
+      "square",
     );
 
     expect(card.goalResult).toBe("Goal in progress: 8 of 10");
   });
 
   it("leaves the goal result off when the year has no goal", () => {
-    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 12 } }));
+    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 12 } }), "square");
 
     expect(card).not.toHaveProperty("goalResult");
   });
 
   it("formats the Finished Book count with thousands separators", () => {
-    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 1200 } }));
+    const card = buildSummaryCard(makeReview({}, { booksFinished: { count: 1200 } }), "square");
 
     expect(card.booksFinished).toBe("1,200");
   });
 
   it("formats Pages Read with thousands separators", () => {
-    const card = buildSummaryCard(makeReview({}, { pagesRead: { total: 34567 } }));
+    const card = buildSummaryCard(makeReview({}, { pagesRead: { total: 34567 } }), "square");
 
     expect(card.pagesRead).toBe("34,567");
   });
@@ -107,6 +114,7 @@ describe("buildSummaryCard", () => {
   it("shows the longest streak in days", () => {
     const card = buildSummaryCard(
       makeReview({}, { longestStreak: { days: 14, start: "2025-03-01", end: "2025-03-14" } }),
+      "square",
     );
 
     expect(card.longestStreak).toBe("14 days");
@@ -115,13 +123,14 @@ describe("buildSummaryCard", () => {
   it("shows a one-day longest streak in the singular", () => {
     const card = buildSummaryCard(
       makeReview({}, { longestStreak: { days: 1, start: "2025-03-01", end: "2025-03-01" } }),
+      "square",
     );
 
     expect(card.longestStreak).toBe("1 day");
   });
 
   it("leaves the longest streak off when the year has none", () => {
-    const card = buildSummaryCard(makeReview());
+    const card = buildSummaryCard(makeReview(), "square");
 
     expect(card).not.toHaveProperty("longestStreak");
   });
@@ -130,13 +139,14 @@ describe("buildSummaryCard", () => {
     const topRated = [ratedBook(1, 5), ratedBook(2, 5), ratedBook(3, 4)];
     const card = buildSummaryCard(
       makeReview({}, { highestRated: { rating: 5, books: topRated.slice(0, 2), topRated } }),
+      "square",
     );
 
     expect(card.covers.map((cover) => cover.id)).toEqual([1, 2, 3]);
   });
 
   it("shows no covers when no Finished Book is rated", () => {
-    const card = buildSummaryCard(makeReview());
+    const card = buildSummaryCard(makeReview(), "square");
 
     expect(card.covers).toEqual([]);
   });

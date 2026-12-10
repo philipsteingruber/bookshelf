@@ -62,7 +62,7 @@ const buildPortraitLines = ({ stats }: YearInReview): Pick<SummaryCardContent, "
  * when its stat is absent, so the card drops that row instead of showing an empty value. The portrait format
  * adds the Top Genres and Completed Series lines; the square format never has them.
  */
-export const buildSummaryCard = (review: YearInReview, format: SummaryCardFormat = "square"): SummaryCardContent => {
+export const buildSummaryCard = (review: YearInReview, format: SummaryCardFormat): SummaryCardContent => {
   const { year, isInProgress, stats } = review;
   const goalResult = formatGoalResult(stats.booksFinished, isInProgress);
   const streakDays = stats.longestStreak?.days;
