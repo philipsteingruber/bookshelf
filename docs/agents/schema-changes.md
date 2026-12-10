@@ -1,6 +1,6 @@
 # Schema changes
 
-The project has no migrations: the maintainer applies `prisma/schema.prisma` to the database with `prisma db push`. Additive changes (new optional column, new table) need no special order. Destructive changes do, because `db push` drops data immediately and the deployed app may still query what you removed.
+The project has no migrations: the maintainer applies `prisma/schema.prisma` to the database with `prisma db push`. Additive changes (new optional column, new table) are pushed before merging, so the deployed code finds them. Destructive changes are pushed after the deploy, because `db push` drops data immediately and the deployed app may still query what you removed.
 
 ## Rollout order for dropping a column or table
 
