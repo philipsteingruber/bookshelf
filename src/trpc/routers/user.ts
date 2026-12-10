@@ -228,7 +228,7 @@ export const userRouter = createTRPCRouter({
     const exportDataTimer = performanceLogger("DB: Fetch all export data", 1000, ctx.logger);
 
     exportDataTimer.start();
-    const [rawBooks, readingProgress, readingGoals, userStats, genres] = await Promise.all([
+    const [rawBooks, readingProgress, readingGoals, genres] = await Promise.all([
       ctx.db.book.findMany({
         where: { userId: ctx.currentUser.id },
         orderBy: { createdAt: "asc" },
@@ -245,7 +245,6 @@ export const userRouter = createTRPCRouter({
         where: { userId: ctx.currentUser.id },
         orderBy: { year: "asc" },
       }),
-      ctx.db.userStats.findUnique({ where: { userId: ctx.currentUser.id } }),
       ctx.db.genre.findMany({
         where: { userId: ctx.currentUser.id },
         select: { name: true, isPrivate: true },
@@ -290,7 +289,6 @@ export const userRouter = createTRPCRouter({
       readingProgress,
       readingGoals,
       genres,
-      userStats,
       exportDate: new Date().toISOString(),
     };
   }),

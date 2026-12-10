@@ -51,4 +51,26 @@ describe("importJSONSchema", () => {
     expect(parsed.books[0]).not.toHaveProperty("previousFinishedAt");
     expect(parsed.books[0]).not.toHaveProperty("rereadAt");
   });
+
+  it("accepts an export made after the reading stats left the export format", () => {
+    const { userStats: _userStats, ...currentExport } = olderExport;
+    expect(importJSONSchema.safeParse(currentExport).success).toBe(true);
+  });
+
+  it("accepts an older export that still carries reading stats", () => {
+    const exportWithStats = {
+      ...olderExport,
+      userStats: {
+        id: "cjld2cjxh0000qzrmn831i7ro",
+        currentStreak: 3,
+        longestStreak: 12,
+        lastQualifyingReadingDate: "2025-02-01T00:00:00.000Z",
+        lastReadingDate: "2025-02-01T00:00:00.000Z",
+        totalPagesRead: 412,
+        totalActiveDays: 20,
+        updatedAt: "2025-02-01T00:00:00.000Z",
+      },
+    };
+    expect(importJSONSchema.safeParse(exportWithStats).success).toBe(true);
+  });
 });

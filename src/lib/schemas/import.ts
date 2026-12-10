@@ -89,18 +89,8 @@ export const importJSONSchema = z.object({
   ),
   // Defaulted: exports made before Private Books have no Genres.
   genres: z.array(z.object({ name: z.string().min(1), isPrivate: z.boolean() })).default([]),
-  userStats: z
-    .object({
-      id: z.cuid(),
-      currentStreak: z.int().nonnegative(),
-      longestStreak: z.int().nonnegative(),
-      lastQualifyingReadingDate: z.coerce.date().nullable(),
-      lastReadingDate: z.coerce.date().nullable(),
-      totalPagesRead: z.int().nonnegative(),
-      totalActiveDays: z.int().nonnegative(),
-      updatedAt: z.coerce.date(),
-    })
-    .nullable(),
+  // Ignored: exports made before reading stats were computed on read (ADR 0004) carry them.
+  userStats: z.unknown().optional(),
   exportDate: z.string().min(1),
 });
 
