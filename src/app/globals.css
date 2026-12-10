@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+/* Theme token sets beyond Classic (Classic is the :root and .dark blocks below). */
+@import "./themes/paper-ink.css";
 @plugin "@tailwindcss/typography";
 
 @custom-variant dark (&:is(.dark *));
@@ -49,6 +51,8 @@
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
   --font-serif: var(--font-lora), serif;
+  /* Headings follow the Theme: Classic keeps the body sans, other Themes may swap it. */
+  --font-heading: var(--heading-font-family);
   --radius: 0.5rem;
   --tracking-tighter: calc(var(--tracking-normal) - 0.05em);
   --tracking-tight: calc(var(--tracking-normal) - 0.025em);
@@ -81,6 +85,7 @@
 
 :root {
   --radius: 0.5rem;
+  --heading-font-family: var(--font-josefin-sans), ui-sans-serif, sans-serif, system-ui;
   --background: oklch(0.9232 0.0026 48.7171);
   --foreground: oklch(0.2795 0.0368 260.031);
   --card: oklch(0.9699 0.0013 106.4238);
