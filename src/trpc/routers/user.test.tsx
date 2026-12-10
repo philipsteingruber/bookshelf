@@ -11,13 +11,14 @@ import {
   createFakeUserStats,
   createMockCaller,
 } from "@/lib/test-utils";
+import type * as StatsUpdates from "@/lib/reading/stats-updates";
 import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { userRouter } from "@/trpc/routers/user";
 
 // Pass through to the real implementation so existing tests keep exercising it,
 // while letting tests assert that a procedure triggered a recalculation.
 vi.mock("@/lib/reading/stats-updates", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/reading/stats-updates")>();
+  const actual = await importOriginal<typeof StatsUpdates>();
   return { ...actual, recalculateAllUserStats: vi.fn(actual.recalculateAllUserStats) };
 });
 
