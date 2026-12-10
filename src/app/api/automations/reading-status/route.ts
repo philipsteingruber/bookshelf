@@ -7,6 +7,7 @@ import { getRecentCutoff, isRecentWindow, RECENT_WINDOWS } from "@/lib/automatio
 import { computeAutomationStreak } from "@/lib/automations/streak";
 import { logger, performanceLogger } from "@/lib/common/logger";
 import prisma from "@/lib/prisma";
+import { READING_STATS_BOOK_SELECT } from "@/lib/reading";
 
 /**
  * Read-only status for external personal-app widgets — currently just
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     // that the in-app stats leave out.
     prisma.readingProgress.findMany({
       where: { userId: user.id },
-      include: { book: { select: { pageCount: true, id: true, title: true, finishedAt: true } } },
+      include: { book: { select: READING_STATS_BOOK_SELECT } },
       orderBy: { createdAt: "asc" },
     }),
     // Every book that's either currently being read, or had a progress
@@ -123,6 +124,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   return NextResponse.json({
     books,
-    streak: computeAutomationStreak(allProgress, user),
+    streak: computeAutomationStreak(allProgress, user, new Date()),
   });
 }

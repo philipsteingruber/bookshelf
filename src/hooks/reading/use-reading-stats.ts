@@ -45,7 +45,7 @@ export const useReadingStats = (): UseReadingStatsReturn => {
     }
 
     return {
-      daily: calculateDailyStats(recentProgressQuery.data, timezone),
+      daily: calculateDailyStats(recentProgressQuery.data, timezone, new Date()),
       weekly: calculateWeeklyStats(recentProgressQuery.data, timezone),
     };
   }, [recentProgressQuery.data, timezone]);

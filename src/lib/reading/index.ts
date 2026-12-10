@@ -9,7 +9,7 @@ export {
   formatRelativeDateCompact,
   formatRelativeDatePrecise,
 } from "./chart-utils";
-export { computeReadingStats } from "./compute-reading-stats";
+export { computeReadingStats, READING_STATS_BOOK_SELECT } from "./compute-reading-stats";
 export type { ComputedReadingStats, ReadingStatsSettings } from "./compute-reading-stats";
 export {
   getDashboardMaxReadingBooksCount,
@@ -37,4 +37,3 @@ export {
   transformProgressHistory,
 } from "./reading-stats-utils";
 export type { FinishedBook, StreakRun } from "./reading-stats-utils";
-export { calculateStreakUpdate, isToday, isYesterday } from "./streak-utils";
