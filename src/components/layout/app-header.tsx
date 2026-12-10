@@ -16,7 +16,8 @@ import { Button } from "../ui/button";
 import { Separator } from "../ui/separator";
 import { SidebarTrigger } from "../ui/sidebar";
 
-const Header = (): React.ReactElement => {
+/** The header shown at the top of every signed-in page. */
+const AppHeader = (): React.ReactElement => {
   return (
     <>
       {/* Wraps instead of squeezing: when the settings row no longer fits beside the logo it drops onto its own line,
@@ -28,11 +29,12 @@ const Header = (): React.ReactElement => {
           </div>
         )}
         <div className="flex shrink-0 items-center gap-8">
-          <SidebarTrigger className="[&>svg]:text-muted-foreground [&>svg]:size-6!" />
+          {/* Phones only: on desktop the sidebar's own top icon toggles it. */}
+          <SidebarTrigger className="[&>svg]:text-muted-foreground md:hidden [&>svg]:size-6!" />
           <div className="flex flex-col gap-y-2">
-            <p className="flex items-center gap-x-2 font-serif text-2xl lg:gap-x-4 lg:text-4xl">
+            <Link href="/" className="flex items-center gap-x-2 font-serif text-2xl lg:gap-x-4 lg:text-4xl">
               <BookIcon className="size-8" /> Bookshelf
-            </p>
+            </Link>
           </div>
         </div>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pr-4 lg:gap-x-8">
@@ -97,4 +99,4 @@ const StreakIndicator = ({ className }: { className?: string }): React.ReactElem
   );
 };
 
-export default Header;
+export default AppHeader;
