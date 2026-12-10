@@ -5,12 +5,12 @@ import { useDebounce } from "use-debounce";
 
 import { DEBOUNCE_INTERVAL } from "@/lib/constants";
 import type { BookFilters } from "@/lib/types";
-import type { BookWithSeries } from "@/lib/types/book";
+import type { BookWithPrivacy } from "@/lib/types/book";
 import { trpc } from "@/trpc/client";
 import type { AppRouter } from "@/trpc/routers/_app";
 
 interface UseBooksReturn {
-  books: BookWithSeries[];
+  books: BookWithPrivacy[];
   totalCount: number;
   totalPages: number;
   currentPage: number;
@@ -54,7 +54,7 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
     { enabled, placeholderData: (prev) => prev },
   );
 
-  const books: BookWithSeries[] = useMemo(() => data?.books || [], [data?.books]);
+  const books: BookWithPrivacy[] = useMemo(() => data?.books || [], [data?.books]);
 
   const isEmpty = books.length === 0 && !isPending;
   const count = books.length;

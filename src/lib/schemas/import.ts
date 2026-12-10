@@ -1,6 +1,6 @@
 import z from "zod";
 
-import { ReadStatus } from "@/generated/prisma/enums";
+import { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
 
 const currentYear = new Date().getFullYear();
 
@@ -50,6 +50,9 @@ export const importJSONSchema = z.object({
         .nullable(),
       summary: z.string().nullable(),
       status: z.enum(Object.values(ReadStatus)),
+      // Defaulted: exports made before Private Books (ADR 0003) import as Automatic with no Genres.
+      privacyMode: z.enum(Object.values(PrivacyMode)).default("AUTOMATIC"),
+      genres: z.array(z.string().min(1)).default([]),
       userId: z.cuid(),
       startedAt: z.coerce.date().nullable(),
       finishedAt: z.coerce.date().nullable(),
@@ -84,6 +87,8 @@ export const importJSONSchema = z.object({
       userId: z.cuid(),
     }),
   ),
+  // Defaulted: exports made before Private Books have no Genres.
+  genres: z.array(z.object({ name: z.string().min(1), isPrivate: z.boolean() })).default([]),
   userStats: z
     .object({
       id: z.cuid(),

@@ -13,9 +13,12 @@ import SetGoalDialog from "@/components/dashboard/set-goal-dialog";
 import StatusCategoryHeader from "@/components/dashboard/status-category-header";
 import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import ReviewBanner from "@/components/year-in-review/review-banner";
 import { useDashBoardData } from "@/hooks/book/use-dashboard-data";
+import { useShowPrivateBooks } from "@/hooks/book/use-show-private-books";
 import { useReadingGoals, useReadingStats } from "@/hooks/reading";
 import { useBreakPoint, useDialogState, useTimezone } from "@/hooks/ui";
 import {
@@ -25,6 +28,7 @@ import {
 } from "@/lib/reading";
 
 const Page = (): React.ReactElement => {
+  const { showPrivateBooks, setShowPrivateBooks } = useShowPrivateBooks();
   const {
     readingBooksCount,
     readingBooks,
@@ -34,7 +38,7 @@ const Page = (): React.ReactElement => {
     readNextBooks,
     readNextBooksCount,
     recentlyReadBooks,
-  } = useDashBoardData();
+  } = useDashBoardData({ includePrivate: showPrivateBooks });
 
   const { pagesToday, pagesYesterday, avgPagesPerDay, avgPagesPerWeek, pagesThisWeek, pagesLastWeek } =
     useReadingStats();
@@ -54,10 +58,12 @@ const Page = (): React.ReactElement => {
   } = useReadingGoals();
 
   const breakPoint = useBreakPoint();
-  const readingBooksToShowCount = Math.min(getDashboardMaxReadingBooksCount(breakPoint), readingBooksCount);
+  // Lists are sized by the books returned, not the counts: the counts always leave out Private Books,
+  // so they can be smaller than the lists when Private Books are shown.
+  const readingBooksToShowCount = Math.min(getDashboardMaxReadingBooksCount(breakPoint), readingBooks.length);
   const readingBooksToShow = readingBooks.slice(0, readingBooksToShowCount);
 
-  const readNextBooksToShowCount = Math.min(getDashboardMaxReadNextBooksCount(breakPoint), readNextBooksCount);
+  const readNextBooksToShowCount = Math.min(getDashboardMaxReadNextBooksCount(breakPoint), readNextBooks.length);
   const readNextBooksToShow = readNextBooks.slice(0, readNextBooksToShowCount);
 
   const recentlyReadBooksToShowCount = Math.min(
@@ -116,6 +122,12 @@ const Page = (): React.ReactElement => {
   return (
     <div className="flex h-full w-full flex-col p-4 pl-4 md:pl-8">
       <ReviewBanner />
+      <div className="mb-2 flex items-center justify-end gap-2 md:pr-4">
+        <Label htmlFor="show-private-books" className="text-muted-foreground text-sm font-normal">
+          Show private books
+        </Label>
+        <Switch id="show-private-books" checked={showPrivateBooks} onCheckedChange={setShowPrivateBooks} />
+      </div>
       {readingBooksToShowCount > 0 && (
         <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
           <StatusCategoryHeader

@@ -4,8 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 
 import BookCoverFallback from "@/components/books/book-cover-fallback";
+import PrivateBadge from "@/components/books/private-badge";
 import { useImageError } from "@/hooks/ui";
-import type { BookWithSeries } from "@/lib/types/book";
+import type { BookWithSeries, WithPrivacy } from "@/lib/types/book";
 import { formatSeriesIndex } from "@/lib/book";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ import { StarRating } from "../ui/star-rating";
 import ReadStatusButton from "./readstatus-button";
 
 interface BookCardProps {
-  book: BookWithSeries;
+  book: WithPrivacy<BookWithSeries>;
   showStatusButton: boolean;
   showRating?: boolean;
   className?: string;
@@ -65,6 +66,7 @@ const BookCard = ({
                 onError={handleImageError}
               />
             )}
+            {book.privacy.isPrivate && <PrivateBadge className="absolute top-2 left-2 shadow-sm" />}
           </div>
           <div className="mt-2 flex min-h-[108px] flex-col gap-y-1 px-2 pb-4">
             <p className="truncate text-base font-semibold">{`${book.title} ${book.title !== book.titleSort ? `(${book.titleSort})` : ""}`}</p>

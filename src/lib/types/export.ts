@@ -8,10 +8,12 @@ export type ReadingProgressForExport = ReadingProgress & {
 /**
  * Books are flattened for export: the Series relation is reduced to a
  * plain `series: string | null` name so the export format stays unchanged
- * and remains compatible with existing import files.
+ * and remains compatible with existing import files. Genres are reduced to
+ * their names; their private flags live once in `ExportData.genres`.
  */
 export type BookForExport = Omit<BookGetPayload<{ include: { series: true } }>, "series" | "seriesId"> & {
   series: string | null;
+  genres: string[];
 };
 
 export interface ExportData {
@@ -27,6 +29,8 @@ export interface ExportData {
   books: BookForExport[];
   readingProgress: ReadingProgressForExport[];
   readingGoals: ReadingGoal[];
+  /** The user's Genres with their private flags; books refer to them by name. */
+  genres: { name: string; isPrivate: boolean }[];
   userStats: UserStats | null;
   exportDate: string;
 }

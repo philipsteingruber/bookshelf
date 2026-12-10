@@ -1,5 +1,6 @@
 import z from "zod";
 
+import { isBookPrivate, PRIVACY_GENRES_INCLUDE } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
 import { calculateYearlyStats, getYearInTimezone, isToday, validateCurrentStreak } from "@/lib/reading";
@@ -110,9 +111,11 @@ export const userRouter = createTRPCRouter({
         userId: ctx.currentUser.id,
         finishedAt: { not: null },
       },
+      include: PRIVACY_GENRES_INCLUDE,
     });
+    const nonPrivateBooks = books.filter((book) => !isBookPrivate(book));
 
-    const stats = calculateYearlyStats(books, threshold, ctx.currentUser.timezone);
+    const stats = calculateYearlyStats(nonPrivateBooks, threshold, ctx.currentUser.timezone);
 
     return {
       booksFinishedByYear: stats.booksFinishedByYear,
@@ -190,17 +193,54 @@ export const userRouter = createTRPCRouter({
     return { timezone: ctx.currentUser.timezone };
   }),
 
+  getGenres: authedProcedure.query(async ({ ctx }) => {
+    ctx.logger.debug("Getting genres");
+
+    const genres = await ctx.db.genre.findMany({
+      where: { userId: ctx.currentUser.id },
+      select: { id: true, name: true, isPrivate: true },
+      orderBy: { name: "asc" },
+    });
+
+    return { genres };
+  }),
+
+  setPrivateGenres: authedProcedure
+    .input(z.object({ genreIds: z.array(z.string().min(1)) }))
+    .mutation(async ({ ctx, input: { genreIds } }) => {
+      ctx.logger.debug({ genreIds }, "Setting Private Genres");
+
+      // Automatic books change privacy with their Genres, and private reading is
+      // left out of every stat (ADR 0003), so the stored stats must be rebuilt.
+      // The rebuild shares the writes' transaction, so a failed one rolls the
+      // Private Genres back instead of leaving the stats stale.
+      await ctx.db.$transaction(async (tx) => {
+        await tx.genre.updateMany({
+          where: { userId: ctx.currentUser.id, id: { in: genreIds } },
+          data: { isPrivate: true },
+        });
+        await tx.genre.updateMany({
+          where: { userId: ctx.currentUser.id, id: { notIn: genreIds } },
+          data: { isPrivate: false },
+        });
+        await recalculateAllUserStats(tx, ctx.currentUser);
+      });
+
+      ctx.logger.info({ privateGenreCount: genreIds.length }, "Private Genres updated");
+      return { success: true };
+    }),
+
   getExportData: authedProcedure.mutation(async ({ ctx }) => {
     ctx.logger.debug("Getting export data");
 
     const exportDataTimer = performanceLogger("DB: Fetch all export data", 1000, ctx.logger);
 
     exportDataTimer.start();
-    const [rawBooks, readingProgress, readingGoals, userStats] = await Promise.all([
+    const [rawBooks, readingProgress, readingGoals, userStats, genres] = await Promise.all([
       ctx.db.book.findMany({
         where: { userId: ctx.currentUser.id },
         orderBy: { createdAt: "asc" },
-        include: { series: true },
+        include: { series: true, genres: { select: { name: true }, orderBy: { name: "asc" } } },
       }),
       ctx.db.readingProgress.findMany({
         where: { userId: ctx.currentUser.id },
@@ -214,12 +254,19 @@ export const userRouter = createTRPCRouter({
         orderBy: { year: "asc" },
       }),
       ctx.db.userStats.findUnique({ where: { userId: ctx.currentUser.id } }),
+      ctx.db.genre.findMany({
+        where: { userId: ctx.currentUser.id },
+        select: { name: true, isPrivate: true },
+        orderBy: { name: "asc" },
+      }),
     ]);
 
-    // Flatten series relation to a plain name string to preserve export format
-    const books: BookForExport[] = rawBooks.map(({ series, seriesId: _seriesId, ...book }) => ({
+    // Flatten series relation to a plain name string to preserve export format,
+    // and Genres to their names (their private flags are exported once, below).
+    const books: BookForExport[] = rawBooks.map(({ series, seriesId: _seriesId, genres, ...book }) => ({
       ...book,
       series: series?.name ?? null,
+      genres: genres.map((genre) => genre.name),
     }));
 
     const user = await ctx.db.user.findUnique({
@@ -250,6 +297,7 @@ export const userRouter = createTRPCRouter({
       books,
       readingProgress,
       readingGoals,
+      genres,
       userStats,
       exportDate: new Date().toISOString(),
     };

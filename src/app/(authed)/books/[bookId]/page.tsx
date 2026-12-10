@@ -9,6 +9,7 @@ import { toast } from "sonner";
 
 import BookDetailsCover from "@/components/books/book-details/book-details-cover";
 import BookDetailsHeader from "@/components/books/book-details/book-details-header";
+import BookPrivacyControl from "@/components/books/book-details/book-privacy-control";
 import { ReadingProgressEstimateCard } from "@/components/books/book-details/reading-progress-estimate-card";
 import ReadingProgressHistoryGraph from "@/components/books/book-details/reading-progress-history-graph";
 import ReadingProgressHistory from "@/components/books/book-details/reading-progress-history-table";
@@ -102,6 +103,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
           <div className="flex flex-col gap-y-4">
             <BookDetailsCover book={book} />
             <ReadingStatusDialog book={book} />
+            <BookPrivacyControl book={book} />
           </div>
           <div className="flex w-full flex-col gap-y-2 lg:w-3/4">
             <BookDetailsHeader book={book} className="w-3/4" />

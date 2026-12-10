@@ -5,13 +5,15 @@ import { useRouter } from "next/navigation";
 
 import { PenIcon } from "lucide-react";
 
+import BookGenres from "@/components/books/book-details/book-genres";
 import DeleteBookDialog from "@/components/books/book-details/delete-book-dialog";
+import PrivateBadge from "@/components/books/private-badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatSeriesIndex } from "@/lib/book";
-import type { BookWithSeries } from "@/lib/types/book";
+import type { BookWithPrivacy } from "@/lib/types/book";
 
-const BookDetailsHeader = ({ book, className }: { book: BookWithSeries; className?: string }): React.ReactElement => {
+const BookDetailsHeader = ({ book, className }: { book: BookWithPrivacy; className?: string }): React.ReactElement => {
   const router = useRouter();
 
   return (
@@ -53,7 +55,11 @@ const BookDetailsHeader = ({ book, className }: { book: BookWithSeries; classNam
           <DeleteBookDialog book={book} />
         </div>
       </div>
-      <span className="font-serif text-xl italic">{book.author}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-serif text-xl italic">{book.author}</span>
+        {book.privacy.isPrivate && <PrivateBadge />}
+      </div>
+      <BookGenres genres={book.genres} className="mt-2" />
     </div>
   );
 };

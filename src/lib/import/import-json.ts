@@ -1,5 +1,12 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
-import { computeAuthorFields, createTitleSort, parseAuthorString, syncBookAuthors, upsertSeries } from "@/lib/book";
+import {
+  computeAuthorFields,
+  createTitleSort,
+  parseAuthorString,
+  syncBookAuthors,
+  syncBookGenres,
+  upsertSeries,
+} from "@/lib/book";
 import { findConflictingBook, importedDnfAt, importedFinishedAt } from "@/lib/import/import-utils";
 import type { ExportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
@@ -11,6 +18,19 @@ export const importFromJSON = async (
   results: ImportResults,
 ): Promise<void> => {
   const bookIdMap = new Map<number, number>();
+
+  // Genres go first so the books below link to them with their private flags already restored.
+  for (const genre of data.genres) {
+    try {
+      await tx.genre.upsert({
+        where: { userId_name: { userId: ctx.currentUser.id, name: genre.name } },
+        create: { userId: ctx.currentUser.id, name: genre.name, isPrivate: genre.isPrivate },
+        update: { isPrivate: genre.isPrivate },
+      });
+    } catch (error) {
+      results.errors.push(`Failed to import genre "${genre.name}": ${(error as Error).message}`);
+    }
+  }
 
   for (const book of data.books) {
     try {
@@ -35,6 +55,7 @@ export const importFromJSON = async (
           pageCount: book.pageCount,
           progress: book.progress,
           status: book.status,
+          privacyMode: book.privacyMode,
           rating: book.rating,
           goodreadsRating: book.goodreadsRating,
           goodreadsUrl: book.goodreadsUrl,
@@ -57,6 +78,9 @@ export const importFromJSON = async (
       });
 
       await syncBookAuthors(tx, authorNames, newBook.id, ctx.currentUser.id);
+      if (book.genres.length > 0) {
+        await syncBookGenres(tx, book.genres, newBook.id, ctx.currentUser.id);
+      }
 
       bookIdMap.set(book.id, newBook.id);
       results.created.books++;

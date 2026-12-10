@@ -3,6 +3,7 @@ import type { Logger } from "pino";
 import { vi } from "vitest";
 
 import type { PrismaClient, ReadingGoal, ReadingProgress, User, UserStats } from "@/generated/prisma/client";
+import type { PrivacyGenre } from "@/lib/book";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { formatRelativeDateCompact } from "@/lib/reading";
 import type { ChartDataPoint, ReadingProgressWithBook, ReadingProgressWithProgressSinceLast } from "@/lib/types";
@@ -73,6 +74,11 @@ export function createMockDb(): PrismaClient {
       createMany: vi.fn().mockResolvedValue({ count: 0 }),
       count: vi.fn().mockResolvedValue(0),
     },
+    genre: {
+      findMany: vi.fn().mockResolvedValue([]),
+      updateMany: vi.fn(),
+      upsert: vi.fn().mockResolvedValue({ id: "mock-genre-id" }),
+    },
     $transaction: vi.fn(),
   } as unknown as PrismaClient;
 }
@@ -116,9 +122,13 @@ export function createFakeUser(overrides: Partial<User> = {}): User {
 /**
  * Creates a fake book for testing.
  * Provide overrides for any fields you want to customize.
- * Returns a BookWithSeries (includes the series relation as null by default).
+ * Returns a BookWithSeries (includes the series relation as null by default)
+ * plus the Genres the privacy module reads (none by default), so it can stand
+ * in for a book loaded with PRIVACY_GENRES_INCLUDE.
  */
-export function createFakeBook(overrides: Partial<BookWithSeries> = {}): BookWithSeries {
+export function createFakeBook(
+  overrides: Partial<BookWithSeries & { genres: PrivacyGenre[] }> = {},
+): BookWithSeries & { genres: PrivacyGenre[] } {
   return {
     id: 1,
     userId: "test-user-123",
@@ -131,6 +141,8 @@ export function createFakeBook(overrides: Partial<BookWithSeries> = {}): BookWit
     pageCount: 300,
     progress: 0,
     status: "READING",
+    privacyMode: "AUTOMATIC",
+    genres: [],
     rating: null,
     goodreadsRating: null,
     goodreadsUrl: null,
@@ -147,7 +159,7 @@ export function createFakeBook(overrides: Partial<BookWithSeries> = {}): BookWit
     finishedAt: null,
     series: null,
     ...overrides,
-  } as BookWithSeries;
+  } as BookWithSeries & { genres: PrivacyGenre[] };
 }
 
 /**

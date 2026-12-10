@@ -6,9 +6,11 @@ import Link from "next/link";
 import { PenIcon } from "lucide-react";
 
 import BookCoverFallback from "@/components/books/book-cover-fallback";
+import PrivateBadge from "@/components/books/private-badge";
 import type { Book } from "@/generated/prisma/client";
 import { useDialogState, useImageError } from "@/hooks/ui";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
+import type { WithPrivacy } from "@/lib/types/book";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
@@ -18,7 +20,13 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../ui/dialog"
 import { Progress } from "../ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-const ReadingProgressCard = ({ book, className }: { book: Book; className?: string }): React.ReactElement => {
+const ReadingProgressCard = ({
+  book,
+  className,
+}: {
+  book: WithPrivacy<Book>;
+  className?: string;
+}): React.ReactElement => {
   const { imageError, handleImageError } = useImageError(book.coverUrl);
   const coverUrl = book.coverUrl || BOOK_COVER_PLACEHOLDER_URL;
   const { isOpen: readingProgressDialogOpen, setIsOpen: setReadingProgressDialogOpen } = useDialogState();
@@ -57,6 +65,7 @@ const ReadingProgressCard = ({ book, className }: { book: Book; className?: stri
               />
             </Link>
           )}
+          {book.privacy.isPrivate && <PrivateBadge className="absolute top-1 left-1 shadow-sm" />}
         </div>
         <div className="relative flex w-full min-w-0 flex-1 gap-x-2 p-1">
           <Link href={`/books/${book.id}`} className="flex w-full min-w-0 flex-1">

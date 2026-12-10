@@ -13,6 +13,17 @@ export { estimateKepubPageCount } from "./kepub-page-count";
 export { toOrderBy } from "./sort-utils";
 export { cleanupOrphanedSeries, upsertSeries } from "./series-utils";
 export { cleanupOrphanedAuthors, syncBookAuthors } from "./author-utils";
+export { syncBookGenres } from "./genre-utils";
 export { isStatusTransitionAllowed } from "./status-transition";
+export {
+  getEffectivePrivacy,
+  isBookPrivate,
+  isPrivateBookWhere,
+  notPrivateBookWhere,
+  PRIVACY_GENRES_INCLUDE,
+  PRIVACY_SELECT,
+  withEffectivePrivacy,
+} from "./privacy";
+export type { EffectivePrivacy, PrivacyGenre, PrivacyInput } from "./privacy";
 export type { SortableField } from "@/lib/schemas/book-filters";
 export { SORTABLE_FIELDS } from "@/lib/schemas/book-filters";

@@ -4,30 +4,36 @@ import { del } from "@vercel/blob";
 import z from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
-import { ReadStatus } from "@/generated/prisma/enums";
+import { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
 import { type BookWhereInput } from "@/generated/prisma/internal/prismaNamespace";
 import {
   cleanupOrphanedAuthors,
   cleanupOrphanedSeries,
   computeAuthorFields,
   createTitleSort,
+  getEffectivePrivacy,
   isStatusTransitionAllowed,
+  notPrivateBookWhere,
   parseAuthorString,
+  PRIVACY_GENRES_INCLUDE,
   syncBookAuthors,
   toOrderBy,
   upsertSeries,
+  withEffectivePrivacy,
 } from "@/lib/book";
 import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
+import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
-import type { BookWithSeries } from "@/lib/types/book";
 
 import { requireOwnedBook } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
 
 const SERIES_INCLUDE = { series: true } as const;
+// What the library and book detail show: the series plus what effective privacy is derived from.
+const BOOK_WITH_PRIVACY_INCLUDE = { ...SERIES_INCLUDE, ...PRIVACY_GENRES_INCLUDE } as const;
 
 export const bookRouter = createTRPCRouter({
   getBooks: authedProcedure.input(bookFiltersSchema).query(async ({ ctx, input: filters }) => {
@@ -74,14 +80,14 @@ export const bookRouter = createTRPCRouter({
         orderBy,
         skip,
         take: limit,
-        include: SERIES_INCLUDE,
+        include: BOOK_WITH_PRIVACY_INCLUDE,
       }),
       ctx.db.book.count({ where }),
     ]);
     findBooksTimer.end({ ...filters, count: books.length });
 
     ctx.logger.debug({ count: books.length }, "Books query completed");
-    return { books, totalCount };
+    return { books: books.map(withEffectivePrivacy), totalCount };
   }),
 
   getBook: authedProcedure.input(z.number().min(0)).query(async ({ ctx, input: bookId }) => {
@@ -89,7 +95,7 @@ export const bookRouter = createTRPCRouter({
 
     const book = await ctx.db.book.findUnique({
       where: { id: bookId },
-      include: SERIES_INCLUDE,
+      include: BOOK_WITH_PRIVACY_INCLUDE,
     });
 
     if (!book) {
@@ -102,7 +108,7 @@ export const bookRouter = createTRPCRouter({
     }
 
     ctx.logger.debug({ bookId }, "Successfully fetched book");
-    return { book };
+    return { book: withEffectivePrivacy(book) };
   }),
 
   createBook: authedProcedure.input(createBookInputSchema).mutation(async ({ ctx, input }) => {
@@ -345,6 +351,42 @@ export const bookRouter = createTRPCRouter({
       return { book: updatedBook };
     }),
 
+  setPrivacy: authedProcedure
+    .input(z.object({ bookId: z.number().int().nonnegative(), privacyMode: z.enum(Object.values(PrivacyMode)) }))
+    .mutation(async ({ ctx, input }) => {
+      const { bookId, privacyMode } = input;
+
+      ctx.logger.debug({ bookId, privacyMode }, "Setting book privacy mode");
+      const book = await requireOwnedBook(ctx, bookId);
+
+      const setPrivacyTimer = performanceLogger("DB: Set book privacy mode", 1000, ctx.logger);
+
+      setPrivacyTimer.start();
+      // Private reading counts toward no stat, so a privacy change can move
+      // every stat derived from reading progress, past years included. The
+      // recalculation shares the write's transaction, so a failed one rolls
+      // the privacy change back instead of leaving the stats stale.
+      const updatedBook = await ctx.db.$transaction(async (tx) => {
+        const book = await tx.book.update({
+          where: { id: bookId },
+          data: { privacyMode },
+          include: PRIVACY_GENRES_INCLUDE,
+        });
+        await recalculateAllUserStats(tx, ctx.currentUser);
+        return book;
+      });
+      setPrivacyTimer.end({ bookId });
+
+      const privacy = getEffectivePrivacy(updatedBook);
+
+      ctx.logger.info(
+        { bookId, oldPrivacyMode: book.privacyMode, newPrivacyMode: updatedBook.privacyMode, privacy },
+        "Book privacy mode updated",
+      );
+
+      return { bookId, privacyMode: updatedBook.privacyMode, privacy };
+    }),
+
   deleteBook: authedProcedure.input(z.number().int().nonnegative()).mutation(async ({ input: bookId, ctx }) => {
     ctx.logger.debug({ bookId }, "Deleting book");
     const book = await requireOwnedBook(ctx, bookId);
@@ -551,59 +593,67 @@ export const bookRouter = createTRPCRouter({
     return { series };
   }),
 
-  getDashBoardBooks: authedProcedure.query(async ({ ctx }) => {
-    const [readingBooks, readingBooksCount, readNextBooks, readNextBooksCount, recentlyReadBooks] = await Promise.all([
-      ctx.db.book.findMany({
-        where: { status: "READING", userId: ctx.currentUser.id },
-        take: 10,
-        include: {
-          ...SERIES_INCLUDE,
-          readingProgresses: { take: 1, orderBy: { createdAt: "desc" }, select: { createdAt: true } },
-        },
-      }),
-      ctx.db.book.count({
-        where: { status: "READING", userId: ctx.currentUser.id },
-      }),
-      ctx.db.book.findMany({
-        where: { status: "READ_NEXT", userId: ctx.currentUser.id },
-        orderBy: { updatedAt: "desc" },
-        take: 10,
-        include: SERIES_INCLUDE,
-      }),
-      ctx.db.book.count({
-        where: { status: "READ_NEXT", userId: ctx.currentUser.id },
-      }),
-      ctx.db.book.findMany({
-        where: {
-          status: "READ",
-          finishedAt: {
-            gte: subWeeks(new Date(), 2),
-          },
-          userId: ctx.currentUser.id,
-        },
-        orderBy: { finishedAt: "desc" },
-        take: 10,
-        include: SERIES_INCLUDE,
-      }),
-    ]);
+  getDashBoardBooks: authedProcedure
+    .input(z.object({ includePrivate: z.boolean().default(false) }).optional())
+    .query(async ({ ctx, input }) => {
+      // The lists hide Private Books unless asked to show them.
+      const listPrivacyFilters: BookWhereInput[] = input?.includePrivate ? [] : [notPrivateBookWhere];
+      const [readingBooks, readingBooksCount, readNextBooks, readNextBooksCount, recentlyReadBooks] = await Promise.all(
+        [
+          ctx.db.book.findMany({
+            where: { status: "READING", userId: ctx.currentUser.id, AND: listPrivacyFilters },
+            take: 10,
+            include: {
+              ...BOOK_WITH_PRIVACY_INCLUDE,
+              readingProgresses: { take: 1, orderBy: { createdAt: "desc" }, select: { createdAt: true } },
+            },
+          }),
+          // The counts never include Private Books, whatever the lists show.
+          ctx.db.book.count({
+            where: { status: "READING", userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
+          }),
+          ctx.db.book.findMany({
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id, AND: listPrivacyFilters },
+            orderBy: { updatedAt: "desc" },
+            take: 10,
+            include: BOOK_WITH_PRIVACY_INCLUDE,
+          }),
+          ctx.db.book.count({
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
+          }),
+          ctx.db.book.findMany({
+            where: {
+              status: "READ",
+              finishedAt: {
+                gte: subWeeks(new Date(), 2),
+              },
+              userId: ctx.currentUser.id,
+              AND: listPrivacyFilters,
+            },
+            orderBy: { finishedAt: "desc" },
+            take: 10,
+            include: BOOK_WITH_PRIVACY_INCLUDE,
+          }),
+        ],
+      );
 
-    const sortedReadingBooks = [...readingBooks]
-      .sort((a, b) => {
-        const aDate = a.readingProgresses[0]?.createdAt ?? null;
-        const bDate = b.readingProgresses[0]?.createdAt ?? null;
-        if (aDate === null && bDate === null) return 0;
-        if (aDate === null) return 1;
-        if (bDate === null) return -1;
-        return bDate.getTime() - aDate.getTime();
-      })
-      .map(({ readingProgresses: _, ...book }) => book as BookWithSeries);
+      const sortedReadingBooks = [...readingBooks]
+        .sort((a, b) => {
+          const aDate = a.readingProgresses[0]?.createdAt ?? null;
+          const bDate = b.readingProgresses[0]?.createdAt ?? null;
+          if (aDate === null && bDate === null) return 0;
+          if (aDate === null) return 1;
+          if (bDate === null) return -1;
+          return bDate.getTime() - aDate.getTime();
+        })
+        .map(({ readingProgresses: _, ...book }) => withEffectivePrivacy(book));
 
-    return {
-      readingBooks: sortedReadingBooks,
-      readingBooksCount,
-      readNextBooks,
-      readNextBooksCount,
-      recentlyReadBooks,
-    };
-  }),
+      return {
+        readingBooks: sortedReadingBooks,
+        readingBooksCount,
+        readNextBooks: readNextBooks.map(withEffectivePrivacy),
+        readNextBooksCount,
+        recentlyReadBooks: recentlyReadBooks.map(withEffectivePrivacy),
+      };
+    }),
 });

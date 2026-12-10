@@ -3,6 +3,7 @@ import { subDays } from "date-fns";
 import z from "zod";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
+import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 
@@ -418,7 +419,7 @@ export const readingProgressRouter = createTRPCRouter({
     .query(async ({ ctx, input }) => {
       const sinceDate = subDays(new Date(), input.sinceDays);
 
-      return ctx.db.readingProgress.findMany({
+      const recentProgress = await ctx.db.readingProgress.findMany({
         where: { userId: ctx.currentUser.id, createdAt: { gte: sinceDate } },
         include: {
           book: {
@@ -427,10 +428,14 @@ export const readingProgressRouter = createTRPCRouter({
               title: true,
               pageCount: true,
               finishedAt: true,
+              ...PRIVACY_SELECT,
             },
           },
         },
         orderBy: { createdAt: "asc" },
       });
+
+      // Feeds the dashboard pages widgets, where private reading never counts (ADR 0003).
+      return recentProgress.filter((entry) => !isBookPrivate(entry.book));
     }),
 });
