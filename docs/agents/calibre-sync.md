@@ -6,7 +6,7 @@ Full table and column references: `docs/agents/calibre-schema.md` and `docs/agen
 
 ## Container lifecycle
 
-The sync stops the CWA container before reading either database and always restarts it on completion, including on error or early exit. `process.exit()` bypasses the `finally` block that restarts the container, so any new validation or early exit runs _before_ `stopContainer()`.
+The sync opens both databases read-only and never stops the CWA container. The scripts that still stop it (`backfill-page-count`, `check-missing-goodreads-ids`, `enrich-isbns`) stop it with `stopContainer()` and always restart it on completion, including on error or early exit. In those scripts, `process.exit()` bypasses the `finally` block that restarts the container, so any new validation or early exit runs _before_ `stopContainer()`.
 
 ## Calibre (`E:\docker\data\calibre-library\metadata.db`)
 
