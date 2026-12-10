@@ -13,8 +13,7 @@ const TILE_WIDTH = 1080 - 2 * PADDING;
 
 /**
  * The portrait (9:16) Summary Card layout, for phone stories, rendered to a PNG by `next/og`. Shows the same
- * contents as the square card with one stat tile per row. With every tile present it fills roughly three
- * quarters of the height, leaving room between the stats and the covers for two more lines.
+ * contents as the square card, plus the Top Genres and Completed Series when present, one stat tile per row.
  */
 const PortraitSummaryCardImage = ({ content, covers }: SummaryCardImageProps): React.ReactElement => (
   <div
