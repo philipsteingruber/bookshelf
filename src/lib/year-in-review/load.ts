@@ -1,13 +1,14 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
+import { notPrivateBookWhere } from "@/lib/book/privacy";
 
 import { toReviewAuthors } from "./credited-authors";
 import type { YearInReviewSettings } from "./stat-module";
 import { reviewBookSelect } from "./stats";
 import type { YearInReviewInput } from "./year-in-review";
-import { listEligibleYears } from "./year-in-review";
+import { listEligibleYears, reviewPrivacySelect } from "./year-in-review";
 
-/** Just what eligibility needs: whether a book is a Finished Book, and in which year. */
-const eligibilityBookSelect = { status: true, pageCount: true, finishedAt: true } as const;
+/** Just what eligibility needs: whether a book is a non-private Finished Book, and in which year. */
+const eligibilityBookSelect = { status: true, pageCount: true, finishedAt: true, ...reviewPrivacySelect } as const;
 
 interface LoadYearInReviewInputOptions {
   userId: string;
@@ -18,8 +19,14 @@ interface LoadYearInReviewInputOptions {
   now?: Date;
 }
 
-/** The book fields the reading-progress helpers (streaks, pages per day) read. */
-const progressBookSelect = { id: true, pageCount: true, title: true, finishedAt: true } as const;
+/** The book fields the reading-progress helpers (streaks, pages per day) read, and the book's privacy. */
+const progressBookSelect = {
+  id: true,
+  pageCount: true,
+  title: true,
+  finishedAt: true,
+  ...reviewPrivacySelect,
+} as const;
 
 /**
  * Loads everything `buildYearInReview` needs for one year, for any server caller (tRPC, the
@@ -32,8 +39,9 @@ export const loadYearInReviewInput = async (
 ): Promise<YearInReviewInput> => {
   const [books, readingGoal, progress] = await Promise.all([
     // All of the user's books, not only READ ones: some stats (Pages Read, Abandoned Books) need the rest.
-    // The select merges every stat module's book fields (see stats.ts).
-    db.book.findMany({ where: { userId }, select: reviewBookSelect }),
+    // The select merges every stat module's book fields (see stats.ts), plus the privacy the builder
+    // reads to drop Private Books. They are loaded, not filtered out here, so the builder owns the rule.
+    db.book.findMany({ where: { userId }, select: { ...reviewBookSelect, ...reviewPrivacySelect } }),
     db.readingGoal.findUnique({ where: { userId_year: { userId, year } } }),
     // All progress, not only the year's: an earlier entry is the baseline for a day's pages (streaks),
     // and a book read across two years needs its earlier entries (Pages Read).
@@ -63,8 +71,8 @@ export const loadEligibleYears = async (
   settings: YearInReviewSettings,
 ): Promise<number[]> => {
   const books = await db.book.findMany({
-    // Only narrows the rows fetched: isFinishedBook (via listEligibleYears) is the source of truth.
-    where: { userId, status: "READ", finishedAt: { not: null } },
+    // Only narrows the rows fetched: isFinishedBook and isBookPrivate (via listEligibleYears) are the source of truth.
+    where: { userId, status: "READ", finishedAt: { not: null }, AND: [notPrivateBookWhere] },
     select: eligibilityBookSelect,
   });
 
