@@ -3,7 +3,7 @@ import type { ReadStatus } from "@/generated/prisma/enums";
 export const parseReadStatus = (readStatus: ReadStatus): string => {
   switch (readStatus) {
     case "TO_READ":
-      return "To Read";
+      return "To read";
     case "READING":
       return "Reading";
     case "READ":
@@ -11,7 +11,7 @@ export const parseReadStatus = (readStatus: ReadStatus): string => {
     case "DNF":
       return "DNF";
     case "READ_NEXT":
-      return "Read Next";
+      return "Read next";
   }
 };
 

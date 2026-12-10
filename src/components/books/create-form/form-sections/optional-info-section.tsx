@@ -37,7 +37,7 @@ export const OptionalInfoSection = ({
         disabled={disabled}
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid} className="gap-y-1">
-            <FieldLabel htmlFor={`${idPrefix}-book-form-publishedYear`}>Published Year</FieldLabel>
+            <FieldLabel htmlFor={`${idPrefix}-book-form-publishedYear`}>Published year</FieldLabel>
             <Input
               {...field}
               value={field.value ?? ""}
@@ -61,7 +61,7 @@ export const OptionalInfoSection = ({
         disabled={disabled || isProcessingKepub}
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid} className="gap-y-1">
-            <FieldLabel htmlFor={`${idPrefix}-book-form-pageCount`}>Page Count</FieldLabel>
+            <FieldLabel htmlFor={`${idPrefix}-book-form-pageCount`}>Page count</FieldLabel>
             <Input
               {...field}
               value={field.value ?? ""}
@@ -136,7 +136,7 @@ export const OptionalInfoSection = ({
         render={({ field, fieldState }) => (
           <Field data-invalid={fieldState.invalid} className="gap-y-1">
             <FieldLabel htmlFor={`${idPrefix}-book-form-seriesIndex`}>
-              Series Index{" "}
+              Series index{" "}
               <span className="text-muted-foreground text-xs">
                 (First book is index 1, decimals allowed for short stories etc)
               </span>

@@ -14,8 +14,8 @@ import {
 
 describe("bookUtils", () => {
   describe("parseReadStatus", () => {
-    it("returns 'To Read' for TO_READ", () => {
-      expect(parseReadStatus(ReadStatus.TO_READ)).toEqual("To Read");
+    it("returns 'To read' for TO_READ", () => {
+      expect(parseReadStatus(ReadStatus.TO_READ)).toEqual("To read");
     });
 
     it("returns 'Reading' for READING", () => {
@@ -30,8 +30,8 @@ describe("bookUtils", () => {
       expect(parseReadStatus(ReadStatus.DNF)).toEqual("DNF");
     });
 
-    it("returns 'Read Next' for READ_NEXT", () => {
-      expect(parseReadStatus(ReadStatus.READ_NEXT)).toEqual("Read Next");
+    it("returns 'Read next' for READ_NEXT", () => {
+      expect(parseReadStatus(ReadStatus.READ_NEXT)).toEqual("Read next");
     });
   });
 

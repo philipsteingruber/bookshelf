@@ -79,7 +79,7 @@ const ReadingStatusDialog = ({ book }: ReadingStatusDialogProps): React.ReactEle
       </DialogTrigger>
       <DialogContent>
         <DialogTitle className="flex flex-col items-center justify-center">
-          Change Reading Status
+          Change reading status
           <Separator className="my-6" />
         </DialogTitle>
         <RadioGroup defaultValue={book.status} onValueChange={(val) => setSelectedStatus(val as ReadStatus)}>
@@ -96,7 +96,7 @@ const ReadingStatusDialog = ({ book }: ReadingStatusDialogProps): React.ReactEle
           <div className="flex flex-col">
             <Separator className="my-4" />
             <div className="mb-2 flex gap-x-2">
-              <Label htmlFor="pageCount">Page Count</Label>
+              <Label htmlFor="pageCount">Page count</Label>
               <Input
                 id="pageCount"
                 value={pageCountInput}

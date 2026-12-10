@@ -35,13 +35,13 @@ const Page = (): React.ReactElement => {
       <div className="flex h-full w-full flex-col items-center gap-8 p-8">
         <div className="grid w-3/5 grid-cols-1 gap-4 sm:grid-cols-2">
           <DashboardCard
-            header="BOOKS READ THIS YEAR"
+            header="Books read this year"
             value={booksReadThisYear}
             footer={`On pace for ${onPaceForBooks} by Dec 31`}
             icon={BookIcon}
           />
           <DashboardCard
-            header="PAGES READ THIS YEAR"
+            header="Pages Read this year"
             value={pagesReadThisYear}
             footer={`On pace for ${onPaceForPages} by Dec 31`}
             icon={FileTextIcon}

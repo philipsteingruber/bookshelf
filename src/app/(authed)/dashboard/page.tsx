@@ -85,25 +85,25 @@ const Page = (): React.ReactElement => {
 
   const dashBoardCardData: DashboardCardProps[] = [
     {
-      header: "CURRENTLY READING",
+      header: "Currently reading",
       value: readingBooksCount,
       footer: "Active books",
       icon: BookOpenIcon,
     },
     {
-      header: "PAGES TODAY",
+      header: "Pages today",
       value: pagesToday,
       footer: `${pagesYesterday} pages read yesterday`,
       icon: TrendingUpIcon,
     },
     {
-      header: "AVG. PAGES/DAY",
+      header: "Avg. pages/day",
       value: avgPagesPerDay,
       footer: `${avgPagesPerWeek} per week`,
       icon: FlameIcon,
     },
     {
-      header: "PAGES THIS WEEK",
+      header: "Pages this week",
       value: pagesThisWeek,
       footer: `${pagesLastWeek} pages last week`,
       icon: CalendarIcon,
@@ -116,7 +116,7 @@ const Page = (): React.ReactElement => {
 
   if (isError) {
     return (
-      <ErrorState code={error?.data?.code} message={error?.message} linkText="Return to Dashboard" href="/dashboard" />
+      <ErrorState code={error?.data?.code} message={error?.message} linkText="Return to dashboard" href="/dashboard" />
     );
   }
 
@@ -138,7 +138,7 @@ const Page = (): React.ReactElement => {
         {readingBooksToShowCount > 0 && (
           <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
             <StatusCategoryHeader
-              text="Currently Reading"
+              text="Currently reading"
               count={readingBooksCount}
               visibleCount={readingBooksToShowCount}
               href="/books?status=READING"
@@ -162,7 +162,7 @@ const Page = (): React.ReactElement => {
           {readNextBooksToShowCount > 0 && (
             <div className="flex w-full flex-1 flex-col items-center gap-y-2 md:w-3/5 md:items-start">
               <StatusCategoryHeader
-                text="Up Next"
+                text="Up next"
                 count={readNextBooksCount}
                 visibleCount={readNextBooksToShowCount}
                 href="/books?status=READ_NEXT"
@@ -177,7 +177,7 @@ const Page = (): React.ReactElement => {
           {recentlyReadBooksToShowCount > 0 && (
             <div className="mb-8 flex w-full flex-col items-center gap-y-2 md:w-2/5 md:items-start">
               <StatusCategoryHeader
-                text="Recently Finished"
+                text="Recently finished"
                 count={recentlyReadBooks.length}
                 visibleCount={recentlyReadBooksToShowCount}
                 href="/books?status=READ"

@@ -143,10 +143,10 @@ const CoverSection = ({
 
   return (
     <div className="mt-4 flex flex-col items-start gap-y-2">
-      <Label>Cover Image</Label>
+      <Label>Cover image</Label>
       <Tabs defaultValue="upload" className="w-full" onValueChange={handleTabChange}>
         <TabsList className="mb-2">
-          <TabsTrigger value="upload">Upload File</TabsTrigger>
+          <TabsTrigger value="upload">Upload file</TabsTrigger>
           <TabsTrigger value="url">Enter URL</TabsTrigger>
         </TabsList>
 
@@ -165,7 +165,7 @@ const CoverSection = ({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={uploadPreviewUrl}
-                  alt="Cover Preview"
+                  alt="Cover preview"
                   className="max-h-[160px] rounded-md object-contain"
                   {...(!blobUrl && { onError: handleUploadImageError })}
                 />
@@ -226,7 +226,7 @@ const CoverSection = ({
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={urlPreviewUrl}
-                    alt="Cover Preview"
+                    alt="Cover preview"
                     className="max-h-[160px] rounded-md object-contain"
                     onError={handleUrlImageError}
                   />

@@ -34,7 +34,7 @@ const LibraryPagination = ({
   return (
     <div className="flex gap-x-4 xl:scale-110">
       <Field orientation={"horizontal"}>
-        <FieldLabel htmlFor="books-per-page">Books per Page</FieldLabel>
+        <FieldLabel htmlFor="books-per-page">Books per page</FieldLabel>
         <Select
           value={currentPageSize.toString() ?? VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT.toString()}
           onValueChange={(val) => onPageSizeChange(parseInt(val))}

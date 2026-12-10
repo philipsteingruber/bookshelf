@@ -111,15 +111,15 @@ const ImportDataDialog = (): React.ReactElement => {
       <DialogTrigger asChild>
         <Button variant={"outline"} className="gap-2">
           <UploadIcon className="size-4" />
-          Import Data
+          Import data
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Import Data</DialogTitle>
+          <DialogTitle>Import data</DialogTitle>
           <DialogDescription>
-            Import your data to keep going where you left off. You can import your Books, Progress and/or Goals. Your
-            data can be import from either JSON or CSV format.
+            Import your data to keep going where you left off. You can import your books, progress and/or goals. Your
+            data can be imported from either JSON or CSV format.
           </DialogDescription>
         </DialogHeader>
         <Separator className="my-2" />
@@ -127,7 +127,7 @@ const ImportDataDialog = (): React.ReactElement => {
           <>
             <FieldSet>
               <FieldLegend>
-                <span className="text-sm">Import Format</span>
+                <span className="text-sm">Import format</span>
               </FieldLegend>
               <RadioGroup defaultValue="json" onValueChange={(v) => handleFormatChange(v as ImportFormat)}>
                 <div className="flex items-center gap-x-2">

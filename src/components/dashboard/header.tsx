@@ -29,7 +29,7 @@ const Header = (): React.ReactElement => {
           <SidebarTrigger className="[&>svg]:text-muted-foreground [&>svg]:size-6!" />
           <div className="flex flex-col gap-y-2">
             <p className="flex items-center gap-x-2 font-serif text-2xl lg:gap-x-4 lg:text-4xl">
-              <BookIcon className="size-8" /> BookShelf
+              <BookIcon className="size-8" /> Bookshelf
             </p>
           </div>
         </div>
