@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { computeResults, hasGenreChanges } from "./calibre-sync-results";
+import { computeResults } from "./calibre-sync-results";
 import type { BookshelfBook } from "./calibre-sync-results";
 
 function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSync {
@@ -459,22 +459,5 @@ describe("computeResults — genre updates", () => {
     const bookshelf = makeBookshelf({ genres: ["Horror"] });
     const { genreUpdates } = computeResults([calibre], [bookshelf]);
     expect(genreUpdates[0]!.newGenres).toEqual([]);
-  });
-});
-
-describe("hasGenreChanges", () => {
-  it("reports a change when a matched book's Genres are replaced", () => {
-    const results = computeResults([makeCalibре({ tags: ["Horror"] })], [makeBookshelf()]);
-    expect(hasGenreChanges(results)).toBe(true);
-  });
-
-  it("reports a change when a book to create has a canonical genre", () => {
-    const results = computeResults([makeCalibре({ tags: ["Horror"] })], []);
-    expect(hasGenreChanges(results)).toBe(true);
-  });
-
-  it("reports no change when books to create have no canonical genre", () => {
-    const results = computeResults([makeCalibре({ tags: ["Uncategorized"] })], []);
-    expect(hasGenreChanges(results)).toBe(false);
   });
 });

@@ -250,12 +250,3 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
   return results;
 }
-
-/**
- * Whether applying these results changes any book's Genre links: a matched
- * book's Genres are replaced, or a created book gets at least one Genre.
- * Either can flip a book's automatic privacy, so stats must be recalculated.
- */
-export function hasGenreChanges(results: SyncResults): boolean {
-  return results.genreUpdates.length > 0 || results.toCreate.some((book) => toGenreNames(book.tags).length > 0);
-}

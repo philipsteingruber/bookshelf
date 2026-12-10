@@ -17,7 +17,6 @@ import {
   upsertSeries,
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -25,7 +24,6 @@ import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
 import {
   computeResults,
-  hasGenreChanges,
   type BookUpdate,
   type GenreUpdate,
   type MetadataUpdate,
@@ -237,9 +235,8 @@ async function applyCreates(
   toCreate: CalibreBookSync[],
   userId: string,
   pageCountMap: Map<number, number>,
-): Promise<{ errors: string[]; progressLogged: number }> {
+): Promise<string[]> {
   const errors: string[] = [];
-  let progressLogged = 0;
   for (const b of toCreate) {
     try {
       const coverUrl = await uploadCover(b.coverPath);
@@ -287,7 +284,6 @@ async function applyCreates(
           await tx.readingProgress.create({
             data: { userId, bookId: created.id, progress: initialProgress },
           });
-          progressLogged++;
         }
       });
     } catch (err) {
@@ -304,7 +300,7 @@ async function applyCreates(
       );
     }
   }
-  return { errors, progressLogged };
+  return errors;
 }
 
 async function applyBookUpdates(bookUpdates: BookUpdate[]): Promise<string[]> {
@@ -540,21 +536,12 @@ async function main(): Promise<void> {
     printResults(results, apply, pageCountMap);
 
     if (apply) {
-      const { errors: createErrors, progressLogged: createdProgressLogged } = await applyCreates(
-        results.toCreate,
-        user.id,
-        pageCountMap,
-      );
+      const createErrors = await applyCreates(results.toCreate, user.id, pageCountMap);
       const updateErrors = await applyBookUpdates(results.bookUpdates);
       const metadataErrors = await applyMetadataUpdates(results.metadataUpdates, user.id);
       const ratingErrors = await applyRatingUpdates(results.ratingUpdates);
       const genreErrors = await applyGenreUpdates(results.genreUpdates, user.id);
       const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
-
-      // Genre changes can flip a book's automatic privacy, which changes what the stats count.
-      if (results.progressUpdates.length > 0 || createdProgressLogged > 0 || hasGenreChanges(results)) {
-        await recalculateAllUserStats(prisma, user);
-      }
 
       printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, genreErrors, progressErrors);
 
