@@ -21,7 +21,7 @@ import {
 import { useMounted } from "@/hooks/ui";
 import { cn } from "@/lib/utils";
 
-import ThemeToggle from "../theme-toggle";
+import AppearanceToggle from "../appearance-toggle";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 
@@ -82,7 +82,7 @@ export const AppSidebar = (): React.ReactElement => {
         </SidebarGroup>
         <SidebarGroup>
           <SidebarGroupContent className="flex items-center justify-center gap-x-8">
-            <ThemeToggle />
+            <AppearanceToggle />
             {!isMounted ? (
               <Spinner />
             ) : (
