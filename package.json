@@ -23,7 +23,6 @@
     "check:base": "tsx scripts/check-base.ts",
     "prepare": "husky",
     "cleanup:covers": "tsx scripts/cleanup-orphaned-covers.ts",
-    "backfill:user-stats": "tsx scripts/backfill-user-stats.ts",
     "backfill:cover-urls": "tsx scripts/backfill-cover-urls.ts",
     "backfill:dnf-at": "tsx scripts/backfill-dnf-at.ts",
     "cleanup:stale-status-dates": "tsx scripts/cleanup-stale-status-dates.ts",
