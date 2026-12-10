@@ -30,10 +30,10 @@ export interface SummaryCardContent {
 }
 
 /** How many names a list line shows before cutting the rest to "+N more", so the layout never breaks. */
-const NAMED_LIMIT = 2;
+const MAX_NAMES_PER_CARD_LINE = 2;
 
 const formatNamedList = (names: string[]): string => {
-  const { named, more } = truncateNames(names, NAMED_LIMIT);
+  const { named, more } = truncateNames(names, MAX_NAMES_PER_CARD_LINE);
   return more ? `${named.join(", ")} ${more}` : named.join(", ");
 };
 
