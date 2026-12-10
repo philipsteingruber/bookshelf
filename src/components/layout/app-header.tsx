@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { BookIcon, FlameIcon, PlusIcon } from "lucide-react";
+import { FlameIcon, PlusIcon } from "lucide-react";
 
 import ExportDataDialog from "@/components/settings/export-data-dialog";
 import ImportDataDialog from "@/components/settings/import-data-dialog";
@@ -32,8 +32,8 @@ const AppHeader = (): React.ReactElement => {
           {/* Phones only: on desktop the sidebar's own top icon toggles it. */}
           <SidebarTrigger className="[&>svg]:text-muted-foreground md:hidden [&>svg]:size-6!" />
           <div className="flex flex-col gap-y-2">
-            <Link href="/" className="flex items-center gap-x-2 font-serif text-2xl lg:gap-x-4 lg:text-4xl">
-              <BookIcon className="size-8" /> Bookshelf
+            <Link href="/" className="font-serif text-2xl lg:text-4xl">
+              Bookshelf
             </Link>
           </div>
         </div>
