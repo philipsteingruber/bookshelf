@@ -45,9 +45,9 @@ const TYPE_STYLES: Record<NonNullable<RecommendationBook["type"]>, StyleConfig> 
     divider: "border-success/25",
   },
   standard: {
-    card: "bg-white dark:bg-neutral-900",
-    border: "border-gray-200 dark:border-neutral-700",
-    divider: "border-neutral-100 dark:border-neutral-700",
+    card: "bg-card",
+    border: "border-border",
+    divider: "border-border",
   },
   stretch: {
     card: "bg-warning/10",
