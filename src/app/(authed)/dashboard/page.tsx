@@ -12,6 +12,7 @@ import ReadingProgressCard from "@/components/dashboard/reading-progress-card";
 import SetGoalDialog from "@/components/dashboard/set-goal-dialog";
 import StatusCategoryHeader from "@/components/dashboard/status-category-header";
 import ErrorState from "@/components/error-state";
+import PageHeader from "@/components/layout/page-header";
 import LoadingState from "@/components/loading-state";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -120,103 +121,110 @@ const Page = (): React.ReactElement => {
   }
 
   return (
-    <div className="flex h-full w-full flex-col p-4 pl-4 md:pl-8">
-      <ReviewBanner />
-      <div className="mb-2 flex items-center justify-end gap-2 md:pr-4">
-        <Label htmlFor="show-private-books" className="text-muted-foreground text-sm font-normal">
-          Show private books
-        </Label>
-        <Switch id="show-private-books" checked={showPrivateBooks} onCheckedChange={setShowPrivateBooks} />
-      </div>
-      {readingBooksToShowCount > 0 && (
-        <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
-          <StatusCategoryHeader
-            text="Currently Reading"
-            count={readingBooksCount}
-            visibleCount={readingBooksToShowCount}
-            href="/books?status=READING"
-          />
-          <div className="flex h-full flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
-            {readingBooksToShow.map((book) =>
-              breakPoint === "sm" ? (
-                <BookCard book={book} key={book.id} showStatusButton={false} className="w-64" />
-              ) : (
-                <ReadingProgressCard
-                  book={book}
-                  key={book.id}
-                  className="w-full min-w-[240px] md:w-[450px] md:max-w-[500px] xl:h-full"
-                />
-              ),
-            )}
+    <>
+      <PageHeader
+        title="Dashboard"
+        actions={
+          <>
+            <Label htmlFor="show-private-books" className="text-muted-foreground text-sm font-normal">
+              Show private books
+            </Label>
+            <Switch id="show-private-books" checked={showPrivateBooks} onCheckedChange={setShowPrivateBooks} />
+          </>
+        }
+      />
+      <div className="flex h-full w-full flex-col p-4 pl-4 md:pl-8">
+        <ReviewBanner />
+        {readingBooksToShowCount > 0 && (
+          <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
+            <StatusCategoryHeader
+              text="Currently Reading"
+              count={readingBooksCount}
+              visibleCount={readingBooksToShowCount}
+              href="/books?status=READING"
+            />
+            <div className="flex h-full flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
+              {readingBooksToShow.map((book) =>
+                breakPoint === "sm" ? (
+                  <BookCard book={book} key={book.id} showStatusButton={false} className="w-64" />
+                ) : (
+                  <ReadingProgressCard
+                    book={book}
+                    key={book.id}
+                    className="w-full min-w-[240px] md:w-[450px] md:max-w-[500px] xl:h-full"
+                  />
+                ),
+              )}
+            </div>
           </div>
+        )}
+        <div className="mb-4 flex w-full flex-col items-center gap-y-4 md:items-start md:gap-x-8 md:pr-4 xl:flex-row">
+          {readNextBooksToShowCount > 0 && (
+            <div className="flex w-full flex-1 flex-col items-center gap-y-2 md:w-3/5 md:items-start">
+              <StatusCategoryHeader
+                text="Up Next"
+                count={readNextBooksCount}
+                visibleCount={readNextBooksToShowCount}
+                href="/books?status=READ_NEXT"
+              />
+              <div className="flex flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
+                {readNextBooksToShow.map((book) => (
+                  <BookCard book={book} key={book.id} className="w-64" showStatusButton={false} preload />
+                ))}
+              </div>
+            </div>
+          )}
+          {recentlyReadBooksToShowCount > 0 && (
+            <div className="mb-8 flex w-full flex-col items-center gap-y-2 md:w-2/5 md:items-start">
+              <StatusCategoryHeader
+                text="Recently Finished"
+                count={recentlyReadBooks.length}
+                visibleCount={recentlyReadBooksToShowCount}
+                href="/books?status=READ"
+              />
+              <div className="flex h-full w-full flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
+                {recentlyReadBooksToShow.map((book) => {
+                  return (
+                    <Tooltip key={book.id}>
+                      <TooltipTrigger asChild>
+                        <div>
+                          <BookCard book={book} showStatusButton={false} className="w-64 rounded-md" />
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent>{`Finished on ${book.finishedAt ? formatInTimeZone(book.finishedAt, timezone, "PP") : ""}`}</TooltipContent>
+                    </Tooltip>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
-      )}
-      <div className="mb-4 flex w-full flex-col items-center gap-y-4 md:items-start md:gap-x-8 md:pr-4 xl:flex-row">
-        {readNextBooksToShowCount > 0 && (
-          <div className="flex w-full flex-1 flex-col items-center gap-y-2 md:w-3/5 md:items-start">
-            <StatusCategoryHeader
-              text="Up Next"
-              count={readNextBooksCount}
-              visibleCount={readNextBooksToShowCount}
-              href="/books?status=READ_NEXT"
-            />
-            <div className="flex flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
-              {readNextBooksToShow.map((book) => (
-                <BookCard book={book} key={book.id} className="w-64" showStatusButton={false} preload />
-              ))}
-            </div>
-          </div>
-        )}
-        {recentlyReadBooksToShowCount > 0 && (
-          <div className="mb-8 flex w-full flex-col items-center gap-y-2 md:w-2/5 md:items-start">
-            <StatusCategoryHeader
-              text="Recently Finished"
-              count={recentlyReadBooks.length}
-              visibleCount={recentlyReadBooksToShowCount}
-              href="/books?status=READ"
-            />
-            <div className="flex h-full w-full flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
-              {recentlyReadBooksToShow.map((book) => {
-                return (
-                  <Tooltip key={book.id}>
-                    <TooltipTrigger asChild>
-                      <div>
-                        <BookCard book={book} showStatusButton={false} className="w-64 rounded-md" />
-                      </div>
-                    </TooltipTrigger>
-                    <TooltipContent>{`Finished on ${book.finishedAt ? formatInTimeZone(book.finishedAt, timezone, "PP") : ""}`}</TooltipContent>
-                  </Tooltip>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:flex xl:gap-x-4">
+          <ReadingGoalCard
+            currentCount={booksReadThisYear}
+            goal={currentGoal}
+            isOnTrack={isOnTrack}
+            threshold={pageCountThreshold}
+            setThreshold={setThreshold}
+            isSettingThreshold={isSettingThreshold}
+            onEditClick={() => setIsReadingGoalDialogOpen(true)}
+            paceMessage={paceMessage}
+            progressPercentage={progressPercentage}
+            expectedAtThisPoint={expectedAtThisPoint}
+          />
+          <SetGoalDialog
+            open={isReadingGoalDialogOpen}
+            onOpenChange={setIsReadingGoalDialogOpen}
+            currentGoal={currentGoal}
+            onSave={setGoal}
+            isSaving={isSettingGoal}
+          />
+          {dashBoardCardData.map((item) => (
+            <DashboardCard {...item} key={item.header} />
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:flex xl:gap-x-4">
-        <ReadingGoalCard
-          currentCount={booksReadThisYear}
-          goal={currentGoal}
-          isOnTrack={isOnTrack}
-          threshold={pageCountThreshold}
-          setThreshold={setThreshold}
-          isSettingThreshold={isSettingThreshold}
-          onEditClick={() => setIsReadingGoalDialogOpen(true)}
-          paceMessage={paceMessage}
-          progressPercentage={progressPercentage}
-          expectedAtThisPoint={expectedAtThisPoint}
-        />
-        <SetGoalDialog
-          open={isReadingGoalDialogOpen}
-          onOpenChange={setIsReadingGoalDialogOpen}
-          currentGoal={currentGoal}
-          onSave={setGoal}
-          isSaving={isSettingGoal}
-        />
-        {dashBoardCardData.map((item) => (
-          <DashboardCard {...item} key={item.header} />
-        ))}
-      </div>
-    </div>
+    </>
   );
 };
 

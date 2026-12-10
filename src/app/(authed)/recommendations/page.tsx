@@ -6,6 +6,7 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { RotateCcwIcon, SendIcon } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
+import PageHeader from "@/components/layout/page-header";
 import type { RecommendationBook } from "@/components/recommendations/recommendation-card";
 import { RecommendationCard } from "@/components/recommendations/recommendation-card";
 import {
@@ -289,27 +290,29 @@ const Page = (): React.ReactElement => {
       </AlertDialog>
 
       <div className="flex flex-1 flex-col">
-        {/* Header */}
-        <div className="bg-background sticky top-0 z-10 flex items-center justify-between border-b px-6 py-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-semibold">Book Recommendations</h1>
-            {messages.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPendingConfirm("startOver")}
-                className="text-muted-foreground gap-1.5 text-xs"
-              >
-                <RotateCcwIcon className="size-3" />
-                Start over
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2.5 text-sm text-neutral-500">
-            <span>Include reading history</span>
-            <Switch checked={includeHistory} onCheckedChange={handleToggle} aria-label="Include reading history" />
-          </div>
-        </div>
+        <PageHeader
+          title="Recommendations"
+          className="bg-background sticky top-0 z-10 border-b"
+          actions={
+            <>
+              {messages.length > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPendingConfirm("startOver")}
+                  className="text-muted-foreground gap-1.5 text-xs"
+                >
+                  <RotateCcwIcon className="size-3" />
+                  Start over
+                </Button>
+              )}
+              <div className="flex items-center gap-2.5 text-sm text-neutral-500">
+                <span>Include reading history</span>
+                <Switch checked={includeHistory} onCheckedChange={handleToggle} aria-label="Include reading history" />
+              </div>
+            </>
+          }
+        />
 
         {/* Conversation area */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
