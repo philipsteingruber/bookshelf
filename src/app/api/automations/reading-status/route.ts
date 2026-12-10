@@ -4,9 +4,9 @@ import type { NextRequest } from "next/server";
 import { resolveAutomationUser } from "@/lib/automations/auth";
 import { getProgressBefore } from "@/lib/automations/progress-before";
 import { getRecentCutoff, isRecentWindow, RECENT_WINDOWS } from "@/lib/automations/recent-cutoff";
+import { computeAutomationStreak } from "@/lib/automations/streak";
 import { logger, performanceLogger } from "@/lib/common/logger";
 import prisma from "@/lib/prisma";
-import { validateCurrentStreak } from "@/lib/reading";
 
 /**
  * Read-only status for external personal-app widgets — currently just
@@ -19,8 +19,8 @@ import { validateCurrentStreak } from "@/lib/reading";
  *
  * Deliberately reuses the same Prisma model and business logic the
  * app's own tRPC procedures use (a widened variant of
- * `bookRouter.getDashBoardBooks`' reading-books query, `userRouter.getUserStats`'
- * streak validation) rather than hand-rolling simplified versions, and returns
+ * `bookRouter.getDashBoardBooks`' reading-books query, the streak utilities
+ * behind `UserStats`) rather than hand-rolling simplified versions, and returns
  * one merged `books` list — any book currently being read, or with a
  * progress log inside the recent window (below) — instead of two separately-shaped
  * lists.
@@ -46,11 +46,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   // active, and is the point progressBefore measures from.
   const recentCutoff = getRecentCutoff(recentWindow, user.timezone);
 
-  const [statsRow, booksRaw] = await Promise.all([
-    prisma.userStats.upsert({
+  const [allProgress, booksRaw] = await Promise.all([
+    // All of the user's progress, Private Books included: the automation
+    // APIs ignore privacy (ADR 0003), so the streak is computed live rather
+    // than read from the UserStats cache, which leaves private reading out.
+    prisma.readingProgress.findMany({
       where: { userId: user.id },
-      create: { userId: user.id },
-      update: {},
+      include: { book: { select: { pageCount: true, id: true, title: true, finishedAt: true } } },
+      orderBy: { createdAt: "asc" },
     }),
     // Every book that's either currently being read, or had a progress
     // log inside the window regardless of status (e.g. one that was just
@@ -120,10 +123,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   return NextResponse.json({
     books,
-    streak: {
-      current: validateCurrentStreak(statsRow, user.timezone),
-      longest: statsRow.longestStreak,
-      lastReadingDate: statsRow.lastReadingDate?.toISOString() ?? null,
-    },
+    streak: computeAutomationStreak(allProgress, user),
   });
 }
