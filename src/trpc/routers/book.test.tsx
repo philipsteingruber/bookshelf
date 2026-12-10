@@ -1234,6 +1234,19 @@ describe("bookRouter", () => {
       expect(result.recentlyReadBooks[0]?.privacy).toEqual(expectedPrivacy);
     });
 
+    it("leaves Private Books out of the Up Next count even when includePrivate is set", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks({ includePrivate: true });
+
+      expect(mockDb.book.count).toHaveBeenCalledWith({
+        where: { status: "READ_NEXT", userId: expect.any(String), ...notPrivateBookWhere },
+      });
+    });
+
     it("leaves Private Books out of the Currently Reading count even when includePrivate is set", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 

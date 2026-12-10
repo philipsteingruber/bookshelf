@@ -599,7 +599,7 @@ export const bookRouter = createTRPCRouter({
               readingProgresses: { take: 1, orderBy: { createdAt: "desc" }, select: { createdAt: true } },
             },
           }),
-          // The Currently Reading count never includes Private Books, whatever the lists show.
+          // The counts never include Private Books, whatever the lists show.
           ctx.db.book.count({
             where: { status: "READING", userId: ctx.currentUser.id, ...notPrivateBookWhere },
           }),
@@ -610,7 +610,7 @@ export const bookRouter = createTRPCRouter({
             include: BOOK_WITH_PRIVACY_INCLUDE,
           }),
           ctx.db.book.count({
-            where: { status: "READ_NEXT", userId: ctx.currentUser.id },
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id, ...notPrivateBookWhere },
           }),
           ctx.db.book.findMany({
             where: {

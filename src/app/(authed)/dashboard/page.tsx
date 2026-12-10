@@ -58,8 +58,8 @@ const Page = (): React.ReactElement => {
   } = useReadingGoals();
 
   const breakPoint = useBreakPoint();
-  // Lists are sized by the books returned, not the counts: the Currently Reading count always leaves out
-  // Private Books, so it can be smaller than the list when they are shown.
+  // Lists are sized by the books returned, not the counts: the counts always leave out Private Books,
+  // so they can be smaller than the lists when Private Books are shown.
   const readingBooksToShowCount = Math.min(getDashboardMaxReadingBooksCount(breakPoint), readingBooks.length);
   const readingBooksToShow = readingBooks.slice(0, readingBooksToShowCount);
 
