@@ -3,13 +3,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "@/generated/prisma/client";
-import {
-  createFakeBook,
-  createFakeReadingProgressWithBook,
-  createFakeUser,
-  createFakeUserStats,
-  createMockDb,
-} from "@/lib/test-utils";
+import { createFakeBook, createFakeReadingProgressWithBook, createFakeUser, createMockDb } from "@/lib/test-utils";
 
 import { GET } from "./route";
 
@@ -48,8 +42,6 @@ describe("GET /api/automations/reading-status", () => {
     db.current = mockDb;
     user.current = createFakeUser({ timezone: "UTC", minimumPagesForStreak: 0 });
 
-    // The UserStats cache leaves private reading out, so it holds no streak here.
-    vi.mocked(mockDb.userStats.upsert).mockResolvedValue(createFakeUserStats({ currentStreak: 0, longestStreak: 0 }));
     // The route selects the latest progress row alongside each book.
     const privateBookRow = { ...privateBook, readingProgresses: [] };
     vi.mocked(mockDb.book.findMany).mockResolvedValue([privateBookRow]);
