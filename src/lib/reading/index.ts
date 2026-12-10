@@ -37,4 +37,3 @@ export {
   transformProgressHistory,
 } from "./reading-stats-utils";
 export type { FinishedBook, StreakRun } from "./reading-stats-utils";
-export { calculateStreakUpdate, isToday, isYesterday } from "./streak-utils";
