@@ -13,6 +13,7 @@ import {
   createTitleSort,
   getEffectivePrivacy,
   isStatusTransitionAllowed,
+  notPrivateBookWhere,
   parseAuthorString,
   PRIVACY_GENRES_INCLUDE,
   syncBookAuthors,
@@ -25,7 +26,6 @@ import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
-import type { BookWithSeries } from "@/lib/types/book";
 
 import { requireOwnedBook } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -584,59 +584,67 @@ export const bookRouter = createTRPCRouter({
     return { series };
   }),
 
-  getDashBoardBooks: authedProcedure.query(async ({ ctx }) => {
-    const [readingBooks, readingBooksCount, readNextBooks, readNextBooksCount, recentlyReadBooks] = await Promise.all([
-      ctx.db.book.findMany({
-        where: { status: "READING", userId: ctx.currentUser.id },
-        take: 10,
-        include: {
-          ...SERIES_INCLUDE,
-          readingProgresses: { take: 1, orderBy: { createdAt: "desc" }, select: { createdAt: true } },
-        },
-      }),
-      ctx.db.book.count({
-        where: { status: "READING", userId: ctx.currentUser.id },
-      }),
-      ctx.db.book.findMany({
-        where: { status: "READ_NEXT", userId: ctx.currentUser.id },
-        orderBy: { updatedAt: "desc" },
-        take: 10,
-        include: SERIES_INCLUDE,
-      }),
-      ctx.db.book.count({
-        where: { status: "READ_NEXT", userId: ctx.currentUser.id },
-      }),
-      ctx.db.book.findMany({
-        where: {
-          status: "READ",
-          finishedAt: {
-            gte: subWeeks(new Date(), 2),
-          },
-          userId: ctx.currentUser.id,
-        },
-        orderBy: { finishedAt: "desc" },
-        take: 10,
-        include: SERIES_INCLUDE,
-      }),
-    ]);
+  getDashBoardBooks: authedProcedure
+    .input(z.object({ includePrivate: z.boolean().default(false) }).optional())
+    .query(async ({ ctx, input }) => {
+      // The lists hide Private Books unless asked to show them.
+      const listPrivacyWhere: BookWhereInput = input?.includePrivate ? {} : notPrivateBookWhere;
+      const [readingBooks, readingBooksCount, readNextBooks, readNextBooksCount, recentlyReadBooks] = await Promise.all(
+        [
+          ctx.db.book.findMany({
+            where: { status: "READING", userId: ctx.currentUser.id, ...listPrivacyWhere },
+            take: 10,
+            include: {
+              ...BOOK_WITH_PRIVACY_INCLUDE,
+              readingProgresses: { take: 1, orderBy: { createdAt: "desc" }, select: { createdAt: true } },
+            },
+          }),
+          // The Currently Reading count never includes Private Books, whatever the lists show.
+          ctx.db.book.count({
+            where: { status: "READING", userId: ctx.currentUser.id, ...notPrivateBookWhere },
+          }),
+          ctx.db.book.findMany({
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id, ...listPrivacyWhere },
+            orderBy: { updatedAt: "desc" },
+            take: 10,
+            include: BOOK_WITH_PRIVACY_INCLUDE,
+          }),
+          ctx.db.book.count({
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id },
+          }),
+          ctx.db.book.findMany({
+            where: {
+              status: "READ",
+              finishedAt: {
+                gte: subWeeks(new Date(), 2),
+              },
+              userId: ctx.currentUser.id,
+              ...listPrivacyWhere,
+            },
+            orderBy: { finishedAt: "desc" },
+            take: 10,
+            include: BOOK_WITH_PRIVACY_INCLUDE,
+          }),
+        ],
+      );
 
-    const sortedReadingBooks = [...readingBooks]
-      .sort((a, b) => {
-        const aDate = a.readingProgresses[0]?.createdAt ?? null;
-        const bDate = b.readingProgresses[0]?.createdAt ?? null;
-        if (aDate === null && bDate === null) return 0;
-        if (aDate === null) return 1;
-        if (bDate === null) return -1;
-        return bDate.getTime() - aDate.getTime();
-      })
-      .map(({ readingProgresses: _, ...book }) => book as BookWithSeries);
+      const sortedReadingBooks = [...readingBooks]
+        .sort((a, b) => {
+          const aDate = a.readingProgresses[0]?.createdAt ?? null;
+          const bDate = b.readingProgresses[0]?.createdAt ?? null;
+          if (aDate === null && bDate === null) return 0;
+          if (aDate === null) return 1;
+          if (bDate === null) return -1;
+          return bDate.getTime() - aDate.getTime();
+        })
+        .map(({ readingProgresses: _, ...book }) => withEffectivePrivacy(book));
 
-    return {
-      readingBooks: sortedReadingBooks,
-      readingBooksCount,
-      readNextBooks,
-      readNextBooksCount,
-      recentlyReadBooks,
-    };
-  }),
+      return {
+        readingBooks: sortedReadingBooks,
+        readingBooksCount,
+        readNextBooks: readNextBooks.map(withEffectivePrivacy),
+        readNextBooksCount,
+        recentlyReadBooks: recentlyReadBooks.map(withEffectivePrivacy),
+      };
+    }),
 });

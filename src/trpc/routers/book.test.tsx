@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
-import { createAuthorSort, createTitleSort, PRIVACY_GENRES_INCLUDE, withEffectivePrivacy } from "@/lib/book";
+import {
+  createAuthorSort,
+  createTitleSort,
+  notPrivateBookWhere,
+  PRIVACY_GENRES_INCLUDE,
+  withEffectivePrivacy,
+} from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
 
@@ -1071,7 +1077,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getDashBoardBooks();
 
-      expect(result.readingBooks).toEqual([readingBook]);
+      expect(result.readingBooks).toEqual([withEffectivePrivacy(readingBook)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ status: "READING" }),
@@ -1115,7 +1121,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getDashBoardBooks();
 
-      expect(result.readNextBooks).toEqual([readNextBook]);
+      expect(result.readNextBooks).toEqual([withEffectivePrivacy(readNextBook)]);
     });
 
     it("returns readNextBooksCount from the count query", async () => {
@@ -1142,7 +1148,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getDashBoardBooks();
 
-      expect(result.recentlyReadBooks).toEqual([recentBook]);
+      expect(result.recentlyReadBooks).toEqual([withEffectivePrivacy(recentBook)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -1180,6 +1186,64 @@ describe("bookRouter", () => {
             where: expect.objectContaining({ userId: mockUser.id }),
           }),
         );
+      });
+    });
+
+    it("leaves Private Books out of all three lists by default", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks();
+
+      const listWheres = vi.mocked(mockDb.book.findMany).mock.calls.map((call) => call[0]?.where);
+      expect(listWheres).toHaveLength(3);
+      listWheres.forEach((where) => expect(where).toEqual(expect.objectContaining(notPrivateBookWhere)));
+    });
+
+    it("keeps Private Books in all three lists when includePrivate is set", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks({ includePrivate: true });
+
+      const listWheres = vi.mocked(mockDb.book.findMany).mock.calls.map((call) => call[0]?.where);
+      expect(listWheres).toHaveLength(3);
+      listWheres.forEach((where) => expect(where).not.toEqual(expect.objectContaining(notPrivateBookWhere)));
+    });
+
+    it("returns each listed book with its effective privacy", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      const genrePrivateBook = createFakeBook({
+        privacyMode: "AUTOMATIC",
+        genres: [{ name: "Erotica", isPrivate: true }],
+      });
+      const mockBook = { ...genrePrivateBook, readingProgresses: [] };
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([mockBook]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(1);
+
+      const result = await caller.getDashBoardBooks({ includePrivate: true });
+
+      const expectedPrivacy = { isPrivate: true, privateGenre: "Erotica" };
+      expect(result.readingBooks[0]?.privacy).toEqual(expectedPrivacy);
+      expect(result.readNextBooks[0]?.privacy).toEqual(expectedPrivacy);
+      expect(result.recentlyReadBooks[0]?.privacy).toEqual(expectedPrivacy);
+    });
+
+    it("leaves Private Books out of the Currently Reading count even when includePrivate is set", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks({ includePrivate: true });
+
+      expect(mockDb.book.count).toHaveBeenCalledWith({
+        where: { status: "READING", userId: expect.any(String), ...notPrivateBookWhere },
       });
     });
   });
