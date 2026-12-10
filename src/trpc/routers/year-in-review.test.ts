@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { notPrivateBookWhere } from "@/lib/book/privacy";
 import { createFakeBook, createFakeReadingGoal, createMockCaller } from "@/lib/test-utils";
 import type { BookWithSeries } from "@/lib/types/book";
+import { reviewPrivacySelect } from "@/lib/year-in-review/year-in-review";
 import { yearInReviewRouter } from "@/trpc/routers/year-in-review";
 
 const finishedBooksIn = (year: number, count: number): (BookWithSeries & { authors: [] })[] =>
@@ -102,6 +104,40 @@ describe("yearInReviewRouter", () => {
       );
     });
 
+    it("loads each book's privacy mode and Genre private flags", async () => {
+      const { caller, mockDb } = createReviewCaller();
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+
+      await caller.getReview(2025);
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ select: expect.objectContaining(reviewPrivacySelect) }),
+      );
+    });
+
+    it("loads the privacy mode and Genre private flags of each progress entry's book", async () => {
+      const { caller, mockDb } = createReviewCaller();
+      vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 6));
+
+      await caller.getReview(2025);
+
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: { book: { select: expect.objectContaining(reviewPrivacySelect) } },
+        }),
+      );
+    });
+
+    it("leaves a Private Book out of the Finished Book count", async () => {
+      const { caller, mockDb } = createReviewCaller();
+      const [privateBook, ...books] = finishedBooksIn(2025, 7);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([{ ...privateBook, privacyMode: "PRIVATE" }, ...books]);
+
+      const review = await caller.getReview(2025);
+
+      expect(review.stats.booksFinished.count).toBe(6);
+    });
+
     it("rejects an ineligible year as not found", async () => {
       const { caller, mockDb } = createReviewCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue(finishedBooksIn(2025, 4));
@@ -135,6 +171,29 @@ describe("yearInReviewRouter", () => {
       expect(mockDb.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ userId: mockUser.id }) }),
       );
+    });
+
+    it("leaves Private Books out of the books it counts", async () => {
+      const { caller, mockDb } = createReviewCaller();
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      await caller.getEligibleYears();
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ AND: expect.arrayContaining([notPrivateBookWhere]) }),
+        }),
+      );
+    });
+
+    it("does not count a Private Book toward a year", async () => {
+      const { caller, mockDb } = createReviewCaller();
+      const [privateBook, ...books] = finishedBooksIn(2025, 5);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([{ ...privateBook, privacyMode: "PRIVATE" }, ...books]);
+
+      const { years } = await caller.getEligibleYears();
+
+      expect(years).toEqual([]);
     });
 
     it("reports the current year in the user's timezone", async () => {
