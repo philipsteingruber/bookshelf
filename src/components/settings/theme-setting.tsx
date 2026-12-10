@@ -24,7 +24,7 @@ const ThemeSetting = (): React.ReactElement => {
       <DialogTrigger asChild>
         <Button variant="outline" className="cursor-pointer" aria-label="Theme">
           <PaletteIcon />
-          <span className="hidden lg:inline">Theme</span>
+          <span className="hidden 2xl:inline">Theme</span>
         </Button>
       </DialogTrigger>
       <DialogContent>

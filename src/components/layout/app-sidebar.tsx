@@ -66,10 +66,7 @@ export const AppSidebar = (): React.ReactElement => {
             {sidebarItems.map((item) => (
               <SidebarMenuItem
                 key={item.title}
-                className={cn(
-                  currentPathName === item.href ? "bg-neutral-200 dark:bg-neutral-800" : null,
-                  "rounded-md",
-                )}
+                className={cn(currentPathName === item.href ? "bg-muted" : null, "rounded-md")}
               >
                 <SidebarMenuButton asChild>
                   <Link href={item.href} className="mb-4 text-lg font-semibold" onClick={handleNavClick}>

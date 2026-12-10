@@ -306,7 +306,7 @@ const Page = (): React.ReactElement => {
                   Start over
                 </Button>
               )}
-              <div className="flex items-center gap-2.5 text-sm text-neutral-500">
+              <div className="text-muted-foreground flex items-center gap-2.5 text-sm">
                 <span>Include reading history</span>
                 <Switch checked={includeHistory} onCheckedChange={handleToggle} aria-label="Include reading history" />
               </div>
@@ -317,7 +317,7 @@ const Page = (): React.ReactElement => {
         {/* Conversation area */}
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {messages.length === 0 ? (
-            <div className="flex h-full items-center justify-center text-sm text-neutral-400">
+            <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
               Ask for a recommendation to get started.
             </div>
           ) : (
@@ -326,7 +326,7 @@ const Page = (): React.ReactElement => {
                 if (message.role === "user") {
                   return (
                     <div key={message.id} className="flex justify-end">
-                      <div className="max-w-[60%] rounded-2xl rounded-tr-sm bg-neutral-900 px-4 py-2.5 text-sm leading-relaxed text-white dark:bg-neutral-700">
+                      <div className="bg-foreground text-background dark:bg-accent dark:text-accent-foreground max-w-[60%] rounded-2xl rounded-tr-sm px-4 py-2.5 text-sm leading-relaxed">
                         {message.content}
                       </div>
                     </div>
@@ -346,7 +346,7 @@ const Page = (): React.ReactElement => {
                 if (message.type === "answer") {
                   return (
                     <div key={message.id} className="flex flex-col gap-3">
-                      <div className="prose prose-sm dark:prose-invert max-w-[75%] rounded-xl border bg-white px-4 py-3 text-sm leading-relaxed text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                      <div className="prose prose-sm dark:prose-invert bg-card text-card-foreground max-w-[75%] rounded-xl border px-4 py-3 text-sm leading-relaxed">
                         <ReactMarkdown>{message.text}</ReactMarkdown>
                       </div>
                       {message.books.length > 0 && (
@@ -363,7 +363,7 @@ const Page = (): React.ReactElement => {
                 // type === "recommendations"
                 return (
                   <div key={message.id} className="flex flex-col gap-3">
-                    <div className="prose prose-sm dark:prose-invert max-w-[75%] rounded-xl border bg-white px-4 py-3 text-sm leading-relaxed text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
+                    <div className="prose prose-sm dark:prose-invert bg-card text-card-foreground max-w-[75%] rounded-xl border px-4 py-3 text-sm leading-relaxed">
                       <ReactMarkdown>{message.blurb}</ReactMarkdown>
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -380,7 +380,7 @@ const Page = (): React.ReactElement => {
                 );
               })}
               {isPending && (
-                <div className="flex items-center gap-2 text-sm text-neutral-400">
+                <div className="text-muted-foreground flex items-center gap-2 text-sm">
                   <Spinner className="size-4" />
                   {isSlowQuery ? "This is taking a bit longer than usual…" : "Finding recommendations…"}
                 </div>
@@ -391,7 +391,7 @@ const Page = (): React.ReactElement => {
         </div>
 
         {/* Input area */}
-        <div className="border-t bg-white px-6 py-4 dark:bg-neutral-900">
+        <div className="bg-card border-t px-6 py-4">
           <div className="flex items-center gap-3">
             <Textarea
               ref={textareaRef}

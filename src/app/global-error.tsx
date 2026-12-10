@@ -8,12 +8,13 @@ import "@/app/globals.css";
 import { AlertCircle, RefreshCwIcon } from "lucide-react";
 import React from "react";
 
+import { fontVariables } from "@/app/fonts";
 import { Button } from "@/components/ui/button";
 import { Card, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
 const GlobalError = ({ reset }: { error: Error & { digest?: string }; reset: () => void }): React.ReactElement => {
   return (
-    <html lang="en">
+    <html lang="en" className={fontVariables}>
       <body className="antialiased">
         <main className="flex min-h-screen items-center justify-center p-4">
           <Card className="w-full max-w-md">

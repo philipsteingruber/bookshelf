@@ -19,13 +19,15 @@ import { SidebarTrigger } from "../ui/sidebar";
 const Header = (): React.ReactElement => {
   return (
     <>
-      <header className="relative flex w-full items-center justify-between gap-4 overflow-hidden p-2 py-4">
+      {/* Wraps instead of squeezing: when the settings row no longer fits beside the logo it drops onto its own line,
+          and the settings buttons collapse to icons below 2xl. */}
+      <header className="relative flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-2 overflow-hidden p-2 py-4">
         {process.env.NODE_ENV === "development" && (
           <div className="bg-warning text-warning-foreground absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded px-3 py-0.5 text-xl font-medium">
             Development
           </div>
         )}
-        <div className="flex items-center gap-8">
+        <div className="flex shrink-0 items-center gap-8">
           <SidebarTrigger className="[&>svg]:text-muted-foreground [&>svg]:size-6!" />
           <div className="flex flex-col gap-y-2">
             <p className="flex items-center gap-x-2 font-serif text-2xl lg:gap-x-4 lg:text-4xl">
@@ -33,11 +35,11 @@ const Header = (): React.ReactElement => {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-x-8 pr-4">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pr-4 lg:gap-x-8">
           <StreakThresholdSetting>
             <StreakIndicator className="hidden md:flex" />
           </StreakThresholdSetting>
-          <div className="flex items-center gap-x-4">
+          <div className="flex flex-wrap items-center justify-end gap-2 lg:gap-x-4">
             <ThemeSetting />
             <PrivateGenresSetting />
             <ImportDataDialog />
@@ -80,15 +82,15 @@ const StreakIndicator = ({ className }: { className?: string }): React.ReactElem
     <div
       className={cn(
         hasStreak ? "rounded-md border-2 font-semibold shadow-md" : null,
-        "flex cursor-default items-center gap-x-2 px-4 py-2",
+        "flex cursor-default items-center gap-x-2 px-4 py-2 whitespace-nowrap",
         className,
       )}
     >
       {isPending ? null : (
         <>
-          <FlameIcon className={cn(hasStreak ? "text-warning" : "text-white")} />
-          <span className="text-primary hidden lg:flex">{getMessage()}</span>
-          <span className="text-primary flex lg:hidden">{getShortMessage()}</span>
+          <FlameIcon className={cn("shrink-0", hasStreak ? "text-warning" : "text-muted-foreground")} />
+          <span className="text-primary hidden 2xl:flex">{getMessage()}</span>
+          <span className="text-primary flex 2xl:hidden">{getShortMessage()}</span>
         </>
       )}
     </div>

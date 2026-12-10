@@ -60,7 +60,7 @@ const StreakThresholdSetting = ({ children }: { children: React.ReactNode }): Re
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogTrigger className="underline decoration-dotted">{children}</DialogTrigger>
+      <DialogTrigger className="shrink-0 underline decoration-dotted">{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Minimum pages needed for streak</DialogTitle>

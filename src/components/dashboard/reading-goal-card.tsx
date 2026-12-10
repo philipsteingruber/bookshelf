@@ -61,7 +61,7 @@ const ReadingGoalCard = ({
     <Card className={cn("h-40 w-full", className)}>
       <CardContent className="flex w-full justify-between">
         <div className="mt-2 flex w-full -translate-y-3 flex-col items-center gap-y-1">
-          <span className="text-xs font-semibold uppercase xl:hidden">Reading goal</span>
+          <span className="text-xs font-semibold xl:hidden">Reading goal</span>
           <p className="hidden items-center gap-x-1 text-center text-sm font-semibold xl:flex xl:whitespace-nowrap">
             <span>{`${currentCount} of ${goal} books`}</span>
             <Dialog open={isThresholdDialogOpen} onOpenChange={handleDialogOpenChange}>
