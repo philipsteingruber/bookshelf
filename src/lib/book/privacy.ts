@@ -56,7 +56,7 @@ export const notPrivateBookWhere = { NOT: isPrivateBookWhere } satisfies BookWhe
 
 /** Prisma `include` fragment that loads what `getEffectivePrivacy` needs besides the scalar `privacyMode`. */
 export const PRIVACY_GENRES_INCLUDE = {
-  genres: { select: { name: true, isPrivate: true }, orderBy: { name: "asc" } },
+  genres: { select: { name: true, isPrivate: true } },
 } as const;
 
 /** Adds the book's effective privacy to a book loaded with `PRIVACY_GENRES_INCLUDE`. */
