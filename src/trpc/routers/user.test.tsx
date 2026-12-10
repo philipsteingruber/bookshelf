@@ -370,15 +370,6 @@ describe("userRouter", () => {
       expect(result.currentStreak).toBe(1);
     });
 
-    it("computes the stats without reading the UserStats cache", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-
-      await caller.getUserStats();
-
-      expect(mockDb.userStats.upsert).not.toHaveBeenCalled();
-    });
-
     it("returns streakThreshold from user", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 25 });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
@@ -574,6 +565,17 @@ describe("userRouter", () => {
         { name: "Romance", isPrivate: true },
       ]);
     });
+
+    it("leaves the reading stats out of the export", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+      const exported = await caller.getExportData();
+
+      expect(exported).not.toHaveProperty("userStats");
+    });
   });
 
   describe("importData", () => {
@@ -617,7 +619,6 @@ describe("userRouter", () => {
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.userStats.findUnique).mockResolvedValue(null);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => callback(mockDb));
     }
 
@@ -845,6 +846,31 @@ describe("userRouter", () => {
         create: { userId: mockUser.id, name: "Romance", isPrivate: true },
         update: { isPrivate: true },
       });
+    });
+
+    it("imports the books of an older export that still carries reading stats", async () => {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([createFakeBook({ userId: mockUser.id })]);
+      const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      const olderExport = {
+        ...exported,
+        userStats: {
+          id: "clstats00000001",
+          currentStreak: 3,
+          longestStreak: 12,
+          lastQualifyingReadingDate: "2025-02-01T00:00:00.000Z",
+          lastReadingDate: "2025-02-01T00:00:00.000Z",
+          totalPagesRead: 412,
+          totalActiveDays: 20,
+          updatedAt: "2025-02-01T00:00:00.000Z",
+        },
+      };
+
+      await caller.importData({ format: "json", data: { json: olderExport } });
+
+      expect(mockDb.book.create).toHaveBeenCalledTimes(1);
     });
 
     it("looks up an existing book for a CSV progress row by the row's author", async () => {

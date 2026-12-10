@@ -117,20 +117,6 @@ goal      Int      (Target number of books, Default: 20)
 @@unique([userId, year])
 ```
 
-### UserStats
-
-```prisma
-id                        String    (CUID, Primary Key)
-userId                    String    (Unique, Foreign Key to User)
-currentStreak             Int       (Default: 0)
-longestStreak             Int       (Default: 0)
-lastQualifyingReadingDate DateTime? (Optional)
-lastReadingDate           DateTime? (Optional)
-totalPagesRead            Int       (Default: 0)
-totalActiveDays           Int       (Default: 0)
-updatedAt                 DateTime
-```
-
 ---
 
 ## API Endpoints (tRPC)

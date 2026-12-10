@@ -2,7 +2,7 @@ import type { auth } from "@clerk/nextjs/server";
 import type { Logger } from "pino";
 import { vi } from "vitest";
 
-import type { PrismaClient, ReadingGoal, ReadingProgress, User, UserStats } from "@/generated/prisma/client";
+import type { PrismaClient, ReadingGoal, ReadingProgress, User } from "@/generated/prisma/client";
 import type { PrivacyMode } from "@/generated/prisma/enums";
 import type { PrivacyGenre, PrivacyInput } from "@/lib/book";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
@@ -46,11 +46,6 @@ export function createMockDb(): PrismaClient {
       create: vi.fn(),
       update: vi.fn(),
       upsert: vi.fn(),
-    },
-    userStats: {
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-      update: vi.fn(),
     },
     series: {
       findMany: vi.fn(),
@@ -239,21 +234,6 @@ export const createFakeReadingGoal = (overrides?: Partial<ReadingGoal>): Reading
     userId: "test-user-123",
     year: currentYear,
     goal: 20,
-    ...overrides,
-  };
-};
-
-export const createFakeUserStats = (overrides?: Partial<UserStats>): UserStats => {
-  return {
-    id: "test-stats-123",
-    userId: "test-user-123",
-    currentStreak: 0,
-    longestStreak: 0,
-    lastReadingDate: null,
-    lastQualifyingReadingDate: null,
-    totalPagesRead: 0,
-    totalActiveDays: 0,
-    updatedAt: new Date(),
     ...overrides,
   };
 };

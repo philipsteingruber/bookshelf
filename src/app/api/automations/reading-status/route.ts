@@ -20,7 +20,7 @@ import prisma from "@/lib/prisma";
  * Deliberately reuses the same Prisma model and business logic the
  * app's own tRPC procedures use (a widened variant of
  * `bookRouter.getDashBoardBooks`' reading-books query, the streak utilities
- * behind `UserStats`) rather than hand-rolling simplified versions, and returns
+ * behind `user.getUserStats`) rather than hand-rolling simplified versions, and returns
  * one merged `books` list — any book currently being read, or with a
  * progress log inside the recent window (below) — instead of two separately-shaped
  * lists.
@@ -48,8 +48,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const [allProgress, booksRaw] = await Promise.all([
     // All of the user's progress, Private Books included: the automation
-    // APIs ignore privacy (ADR 0003), so the streak is computed live rather
-    // than read from the UserStats cache, which leaves private reading out.
+    // APIs ignore privacy (ADR 0003), so the streak counts private reading
+    // that the in-app stats leave out.
     prisma.readingProgress.findMany({
       where: { userId: user.id },
       include: { book: { select: { pageCount: true, id: true, title: true, finishedAt: true } } },

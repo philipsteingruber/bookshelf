@@ -41,7 +41,6 @@ describe("readingProgressRouter", () => {
         } as unknown as PrismaClient;
         return callback(fakeTxClient);
       });
-      // Mock UserStats operations (called after transaction)
 
       const result = await caller.createReadingProgressInstance({
         bookId: 1,

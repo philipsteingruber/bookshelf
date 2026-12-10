@@ -148,7 +148,6 @@ describe("JSON round trip", () => {
         { name: "Fantasy", isPrivate: false },
         { name: "Horror", isPrivate: true },
       ],
-      userStats: null,
       exportDate: "2025-02-04T00:00:00.000Z",
     });
     return importJSONSchema.parse(JSON.parse(json));

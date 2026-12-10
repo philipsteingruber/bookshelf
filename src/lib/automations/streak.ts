@@ -9,9 +9,9 @@ export type AutomationStreak = {
 };
 
 /**
- * The reading-status API's streak, computed live from the user's full
- * ReadingProgress history instead of the UserStats cache. That cache leaves
- * out private reading; the automation APIs ignore privacy (ADR 0003), so a day
+ * The reading-status API's streak, computed from the user's full
+ * ReadingProgress history. The in-app stats leave out private reading; the
+ * automation APIs ignore privacy (ADR 0003), so a day
  * spent only on a Private Book still counts here. Applies the same rules as the
  * in-app streak: the user's minimum pages per day and their time zone.
  *
