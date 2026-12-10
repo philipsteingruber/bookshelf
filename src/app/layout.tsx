@@ -7,7 +7,6 @@ import { ThemeProvider } from "next-themes";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "sonner";
 
-import DevThemeTools from "@/components/theme/dev-theme-tools";
 import ThemeAttributeSync from "@/components/theme/theme-attribute-sync";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { THEME_PRE_PAINT_SCRIPT } from "@/lib/theme/themes";
@@ -36,8 +35,6 @@ const Layout = ({ children }: { children: React.ReactNode }): React.ReactElement
               </SidebarProvider>
             </ThemeProvider>
             <Toaster />
-            {/* Theme comparison panel and shortcut; renders nothing outside development. Remove with #83. */}
-            <DevThemeTools />
           </body>
         </html>
       </TRPCProvider>
