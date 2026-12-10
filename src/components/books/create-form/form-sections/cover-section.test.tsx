@@ -21,10 +21,18 @@ const unchanged: CoverValue = { type: "unchanged" };
 
 describe("CoverSection", () => {
   describe("Tab rendering", () => {
-    it("renders Upload file tab as default active tab", () => {
+    it("selects the Upload file tab by default", () => {
       render(<CoverSection coverValue={unchanged} onCoverChange={vi.fn()} isUploading={false} />);
-      expect(screen.getByRole("tab", { name: "Upload file" })).toBeInTheDocument();
-      expect(screen.getByRole("tab", { name: "Enter URL" })).toBeInTheDocument();
+      expect(screen.getByRole("tab", { name: "Upload file" })).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("offers an Enter URL tab that starts unselected", () => {
+      render(<CoverSection coverValue={unchanged} onCoverChange={vi.fn()} isUploading={false} />);
+      expect(screen.getByRole("tab", { name: "Enter URL" })).toHaveAttribute("aria-selected", "false");
+    });
+
+    it("shows the file dropzone before any tab is chosen", () => {
+      render(<CoverSection coverValue={unchanged} onCoverChange={vi.fn()} isUploading={false} />);
       expect(screen.getByTestId("dropzone")).toBeInTheDocument();
     });
 
