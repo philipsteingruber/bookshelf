@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Prisma } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
-import { createAuthorSort, createTitleSort, PRIVACY_GENRES_INCLUDE } from "@/lib/book";
+import { createAuthorSort, createTitleSort, PRIVACY_GENRES_INCLUDE, withEffectivePrivacy } from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
 
@@ -605,7 +605,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getBook(fakeBook.id);
 
-      expect(result.book).toMatchObject(fakeBook);
+      expect(result.book).toEqual(withEffectivePrivacy(fakeBook));
     });
     it("returns the book's effective privacy", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
@@ -670,7 +670,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getBooks();
 
-      expect(result.books).toMatchObject([fakeBook1, fakeBook2]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1), withEffectivePrivacy(fakeBook2)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: { userId: fakeBook1.userId },
         ...baseQuery,
@@ -699,7 +699,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getBooks({ status: "READING" });
 
-      expect(result.books).toMatchObject([fakeBook1]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: fakeBook1.userId,
@@ -720,7 +720,7 @@ describe("bookRouter", () => {
 
       const result = await caller.getBooks({ search: "filter" });
 
-      expect(result.books).toMatchObject([fakeBook]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: fakeBook.userId,
@@ -748,7 +748,7 @@ describe("bookRouter", () => {
         sortDirection: "asc",
       });
 
-      expect(result.books).toMatchObject([fakeBook1, fakeBook2]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1), withEffectivePrivacy(fakeBook2)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -770,7 +770,7 @@ describe("bookRouter", () => {
         sortDirection: "desc",
       });
 
-      expect(result.books).toMatchObject([fakeBook2, fakeBook1]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook2), withEffectivePrivacy(fakeBook1)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -792,7 +792,7 @@ describe("bookRouter", () => {
         sortDirection: "asc",
       });
 
-      expect(result.books).toMatchObject([fakeBook1, fakeBook2]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1), withEffectivePrivacy(fakeBook2)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -814,7 +814,7 @@ describe("bookRouter", () => {
         sortDirection: "desc",
       });
 
-      expect(result.books).toMatchObject([fakeBook2, fakeBook1]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook2), withEffectivePrivacy(fakeBook1)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
@@ -833,7 +833,7 @@ describe("bookRouter", () => {
       const limit = 1;
       const result = await caller.getBooks({ limit });
 
-      expect(result.books).toMatchObject([fakeBook]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook.userId },
@@ -856,7 +856,7 @@ describe("bookRouter", () => {
         sortDirection: "desc",
       });
 
-      expect(result.books).toMatchObject([fakeBook2, fakeBook1]);
+      expect(result.books).toEqual([withEffectivePrivacy(fakeBook2), withEffectivePrivacy(fakeBook1)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: {
