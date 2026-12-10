@@ -1,0 +1,4 @@
+#!/bin/bash
+
+# Runs after git merge and git pull. ORIG_HEAD is the commit before the merge.
+bash .husky/lib/sync-deps.sh ORIG_HEAD HEAD
