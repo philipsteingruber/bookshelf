@@ -1,7 +1,6 @@
 import type { BooksFinishedStat } from "./books-finished";
 import { truncateNames } from "./named-list";
 import type { SummaryCardFormat } from "./summary-card-format";
-import type { TopAuthorsStat } from "./top-authors";
 import type { TopGenresStat } from "./top-genres";
 import type { YearInReview } from "./year-in-review";
 
@@ -38,8 +37,6 @@ const formatNamedList = (names: string[]): string => {
   return more ? `${named.join(", ")} ${more}` : named.join(", ");
 };
 
-const formatTopAuthors = ({ authors }: TopAuthorsStat): string => formatNamedList(authors);
-
 const formatGoalResult = ({ count, goal }: BooksFinishedStat, isInProgress: boolean): string | undefined => {
   if (!goal) return undefined;
   const outcome = goal.met ? "Goal reached" : isInProgress ? "Goal in progress" : "Goal missed";
@@ -72,7 +69,7 @@ export const buildSummaryCard = (review: YearInReview, format: SummaryCardFormat
   return {
     ...(format === "portrait" && buildPortraitLines(review)),
     yearLabel: isInProgress ? `${year} so far` : `${year}`,
-    ...(stats.topAuthors && { topAuthor: formatTopAuthors(stats.topAuthors) }),
+    ...(stats.topAuthors && { topAuthor: formatNamedList(stats.topAuthors.authors) }),
     ...(goalResult && { goalResult }),
     booksFinished: formatNumber(stats.booksFinished.count),
     pagesRead: formatNumber(stats.pagesRead.total),
