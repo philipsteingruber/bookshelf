@@ -5,7 +5,6 @@ import z from "zod";
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -130,8 +129,6 @@ export const readingProgressRouter = createTRPCRouter({
         });
       }
 
-      await recalculateAllUserStats(ctx.db, ctx.currentUser);
-
       ctx.logger.info(
         {
           bookId: input.bookId,
@@ -229,8 +226,6 @@ export const readingProgressRouter = createTRPCRouter({
             where: { id: readingProgressToDelete.bookId },
             data: updateData,
           });
-
-          await recalculateAllUserStats(tx, ctx.currentUser);
         });
         deleteReadingProgressTransactionTimer.end({ success: true });
       } catch (error) {

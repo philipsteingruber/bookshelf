@@ -24,7 +24,6 @@ import {
 import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
-import { recalculateAllUserStats } from "@/lib/reading/stats-updates";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 
@@ -362,18 +361,12 @@ export const bookRouter = createTRPCRouter({
       const setPrivacyTimer = performanceLogger("DB: Set book privacy mode", 1000, ctx.logger);
 
       setPrivacyTimer.start();
-      // Private reading counts toward no stat, so a privacy change can move
-      // every stat derived from reading progress, past years included. The
-      // recalculation shares the write's transaction, so a failed one rolls
-      // the privacy change back instead of leaving the stats stale.
-      const updatedBook = await ctx.db.$transaction(async (tx) => {
-        const book = await tx.book.update({
-          where: { id: bookId },
-          data: { privacyMode },
-          include: PRIVACY_GENRES_INCLUDE,
-        });
-        await recalculateAllUserStats(tx, ctx.currentUser);
-        return book;
+      // Stats are computed on read and leave private reading out (ADR 0003,
+      // ADR 0004), so a privacy change needs no stats step of its own.
+      const updatedBook = await ctx.db.book.update({
+        where: { id: bookId },
+        data: { privacyMode },
+        include: PRIVACY_GENRES_INCLUDE,
       });
       setPrivacyTimer.end({ bookId });
 
