@@ -1516,7 +1516,7 @@ describe("bookRouter", () => {
     beforeEach(() => vi.clearAllMocks());
 
     // setPrivacy recalculates stats; give each mock DB an empty reading history to recalculate from.
-    const createSetPrivacyCaller = () => {
+    const createSetPrivacyCaller = (): ReturnType<typeof createMockCaller<typeof bookRouter>> => {
       const mockCaller = createMockCaller(bookRouter);
       vi.mocked(mockCaller.mockDb.readingProgress.findMany).mockResolvedValue([]);
       return mockCaller;
