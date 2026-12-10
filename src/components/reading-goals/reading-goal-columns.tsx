@@ -62,7 +62,7 @@ export const columns: ColumnDef<EnrichedGoalHistoryEntry>[] = [
   },
   {
     accessorKey: "difference",
-    header: "vs Goal",
+    header: "vs goal",
     cell: ({ row }) => {
       const difference = row.getValue("difference") as number;
       const goal = row.original.goal;
@@ -84,7 +84,7 @@ export const columns: ColumnDef<EnrichedGoalHistoryEntry>[] = [
   },
   {
     accessorKey: "differenceFromPrevious",
-    header: "vs Prev Year",
+    header: "vs prev year",
     cell: ({ row }) => {
       const diff = row.getValue("differenceFromPrevious") as number | null;
 

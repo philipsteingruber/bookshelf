@@ -58,17 +58,17 @@ export const sortGroups: { text: string; items: SortItem[] }[] = [
     text: "BY DATE",
     items: [
       {
-        text: "Recently Updated",
+        text: "Recently updated",
         Icon: CalendarPlusIcon,
         value: "RECENTLY_UPDATED",
       },
       {
-        text: "Recently Added",
+        text: "Recently added",
         Icon: CalendarPlusIcon,
         value: "RECENTLY_ADDED",
       },
       {
-        text: "Recently Finished",
+        text: "Recently finished",
         Icon: CheckIcon,
         value: "RECENTLY_FINISHED",
       },
@@ -86,15 +86,15 @@ export const sortGroups: { text: string; items: SortItem[] }[] = [
   {
     text: "BY RATING & LENGTH",
     items: [
-      { text: "Highest Rated", Icon: TrendingUp, value: "HIGHEST_RATED" },
-      { text: "Lowest Rated", Icon: TrendingDown, value: "LOWEST_RATED" },
-      { text: "Shortest First", Icon: FileTextIcon, value: "SHORTEST_FIRST" },
-      { text: "Longest First", Icon: FileTextIcon, value: "LONGEST_FIRST" },
+      { text: "Highest rated", Icon: TrendingUp, value: "HIGHEST_RATED" },
+      { text: "Lowest rated", Icon: TrendingDown, value: "LOWEST_RATED" },
+      { text: "Shortest first", Icon: FileTextIcon, value: "SHORTEST_FIRST" },
+      { text: "Longest first", Icon: FileTextIcon, value: "LONGEST_FIRST" },
     ],
   },
   {
     text: "BY SERIES",
-    items: [{ text: "Series Order", Icon: LibraryIcon, value: "SERIES_ORDER" }],
+    items: [{ text: "Series order", Icon: LibraryIcon, value: "SERIES_ORDER" }],
   },
 ] as const;
 

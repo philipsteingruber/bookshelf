@@ -93,7 +93,7 @@ export const AppSidebar = (): React.ReactElement => {
                 <ClerkLoaded>
                   <SignedOut>
                     <SignInButton>
-                      <Button>Sign In</Button>
+                      <Button>Sign in</Button>
                     </SignInButton>
                   </SignedOut>
                   <SignedIn>

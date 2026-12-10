@@ -77,7 +77,7 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
               )}
             </div>
             <div className="flex w-full flex-col items-center gap-y-2 sm:w-1/3">
-              <Label htmlFor="progressType">Progress Type</Label>
+              <Label htmlFor="progressType">Progress type</Label>
               <Select
                 value={selectedProgressType}
                 onValueChange={(value) => setSelectedProgressType(value as "%" | "pages")}

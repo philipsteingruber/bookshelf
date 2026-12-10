@@ -16,7 +16,7 @@ const ReadingGoalHistoryTable = ({
   return (
     <Card className={cn("h-full w-full", className)}>
       <CardHeader className="h-full w-full">
-        <CardTitle className="h-full w-full items-center justify-center text-center">Goal History</CardTitle>
+        <CardTitle className="h-full w-full items-center justify-center text-center">Goal history</CardTitle>
       </CardHeader>
       <CardContent>
         <DataTable columns={columns} data={data} />

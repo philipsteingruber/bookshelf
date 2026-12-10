@@ -51,17 +51,17 @@ const SORT_CONFIG: Record<SortOptions, { sortBy: SortableField; sortDirection: "
 const statusFilterOptions: StatusFilterOption[] = [
   {
     Icon: LibraryIcon,
-    text: "All Books",
+    text: "All books",
     value: "ALL_BOOKS",
   },
   {
     Icon: BookmarkIcon,
-    text: "To Read",
+    text: "To read",
     value: "TO_READ",
   },
   {
     Icon: ClockIcon,
-    text: "Read Next",
+    text: "Read next",
     value: "READ_NEXT",
   },
   {
@@ -237,7 +237,7 @@ const LibraryFilterPicker = ({
       <div className="flex w-full flex-col items-center gap-y-4 sm:gap-y-2 md:flex-row md:justify-between">
         <span className="flex items-center gap-x-2 text-sm">
           <FilterIcon className="size-6" />
-          Filters & Sorting
+          Filters & sorting
         </span>
 
         <Select value={selectedSorting} onValueChange={onSortingChange}>
@@ -291,11 +291,11 @@ const LibraryFilterPicker = ({
         <div className="flex items-center gap-x-2">
           <Checkbox id="unrated" checked={unrated} onCheckedChange={onUnratedChange} />
           <Label htmlFor="unrated" className="cursor-pointer">
-            Unrated Only
+            Unrated only
           </Label>
         </div>
         <Button onClick={onClearFilters} disabled={!hasActiveFilters}>
-          Reset Filters
+          Reset filters
         </Button>
       </div>
     </Card>

@@ -24,7 +24,7 @@ const StreakThresholdSetting = ({ children }: { children: React.ReactNode }): Re
 
   const { mutate: updateThreshold, isPending: isUpdatingThreshold } = trpc.user.setStreakThreshold.useMutation({
     onSuccess: () => {
-      toast.success("Successfully updated streak threshold");
+      toast.success("Streak Minimum updated");
       utils.user.getUserStats.invalidate();
       utils.readingProgress.getRecentReadingProgress.invalidate();
       setIsOpen(false);
