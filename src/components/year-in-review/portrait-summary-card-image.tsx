@@ -22,7 +22,8 @@ const PortraitSummaryCardImage = ({ content, covers }: SummaryCardImageProps): R
     style={{
       display: "flex",
       flexDirection: "column",
-      gap: 56,
+      // Tighter than the square card so the stat tiles leave room for two rows of covers
+      gap: 40,
       width: "100%",
       height: "100%",
       padding: PADDING,
@@ -32,9 +33,10 @@ const PortraitSummaryCardImage = ({ content, covers }: SummaryCardImageProps): R
   >
     <CardHeader yearLabel={content.yearLabel} />
 
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {statTiles(content).map((stat) => (
-        <StatTile key={stat.label} {...stat} width={TILE_WIDTH} />
+        // One line per tile keeps the card's height fixed, so both rows of covers always fit
+        <StatTile key={stat.label} {...stat} width={TILE_WIDTH} padding="22px 32px" singleLine />
       ))}
     </div>
 

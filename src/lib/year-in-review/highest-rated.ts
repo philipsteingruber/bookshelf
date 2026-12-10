@@ -2,6 +2,7 @@ import type { Book } from "@/generated/prisma/client";
 
 import { defineStat, statIfPresent } from "./stat-module";
 import type { YearInReviewStats } from "./stats";
+import { SUMMARY_CARD_FORMAT_SPECS } from "./summary-card-format";
 
 /** The book fields the highest-rated stat reads, on top of what makes a book a Finished Book. */
 export type RatedBookFields = Pick<Book, "id" | "title" | "author" | "coverUrl" | "rating">;
@@ -31,7 +32,8 @@ export interface HighestRatedStat {
   topRated: RatedBook[];
 }
 
-const TOP_RATED_LIMIT = 5;
+/** Enough top-rated books for the Summary Card format with the most covers (the portrait card's two rows). */
+export const TOP_RATED_LIMIT = Math.max(...Object.values(SUMMARY_CARD_FORMAT_SPECS).map(({ maxCovers }) => maxCovers));
 
 const byRatingThenMostRecent = (a: RatedBook, b: RatedBook): number =>
   b.rating - a.rating || b.finishedAt.getTime() - a.finishedAt.getTime();

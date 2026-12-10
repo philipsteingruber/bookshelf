@@ -17,12 +17,15 @@ export interface SummaryCardFormatSpec {
   label: string;
   /** The rendered size, in pixels. */
   size: SummaryCardSize;
+  /** The most top-rated covers the card shows, in rows of five. */
+  maxCovers: number;
 }
 
-// 1080 wide stays sharp when shared on Discord; portrait matches a phone story's 9:16
+// 1080 wide stays sharp when shared on Discord; portrait matches a phone story's 9:16 and has room for a
+// second row of covers
 export const SUMMARY_CARD_FORMAT_SPECS: Record<SummaryCardFormat, SummaryCardFormatSpec> = {
-  square: { label: "Square", size: { width: 1080, height: 1080 } },
-  portrait: { label: "Portrait", size: { width: 1080, height: 1920 } },
+  square: { label: "Square", size: { width: 1080, height: 1080 }, maxCovers: 5 },
+  portrait: { label: "Portrait", size: { width: 1080, height: 1920 }, maxCovers: 10 },
 };
 
 const isSummaryCardFormat = (value: string): value is SummaryCardFormat =>

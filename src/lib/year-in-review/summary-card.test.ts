@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { RatedBook } from "./highest-rated";
 import { buildSummaryCard } from "./summary-card";
+import { SUMMARY_CARD_FORMAT_SPECS } from "./summary-card-format";
 import type { YearInReviewStats } from "./stats";
 import type { YearInReview } from "./year-in-review";
 
@@ -143,6 +144,28 @@ describe("buildSummaryCard", () => {
     );
 
     expect(card.covers.map((cover) => cover.id)).toEqual([1, 2, 3]);
+  });
+
+  it("caps the covers at the format's cover limit", () => {
+    const topRated = Array.from({ length: SUMMARY_CARD_FORMAT_SPECS.portrait.maxCovers }, (_, i) =>
+      ratedBook(i + 1, 5),
+    );
+    const review = makeReview({}, { highestRated: { rating: 5, books: topRated, topRated } });
+
+    const card = buildSummaryCard(review, "square");
+
+    expect(card.covers).toHaveLength(SUMMARY_CARD_FORMAT_SPECS.square.maxCovers);
+  });
+
+  it("gives the portrait card more covers than the square card", () => {
+    const topRated = Array.from({ length: SUMMARY_CARD_FORMAT_SPECS.portrait.maxCovers }, (_, i) =>
+      ratedBook(i + 1, 5),
+    );
+    const review = makeReview({}, { highestRated: { rating: 5, books: topRated, topRated } });
+
+    const card = buildSummaryCard(review, "portrait");
+
+    expect(card.covers.map((cover) => cover.id)).toEqual(topRated.map((book) => book.id));
   });
 
   it("shows no covers when no Finished Book is rated", () => {

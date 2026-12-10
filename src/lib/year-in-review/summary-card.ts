@@ -1,6 +1,6 @@
 import type { BooksFinishedStat } from "./books-finished";
 import { truncateNames } from "./named-list";
-import type { SummaryCardFormat } from "./summary-card-format";
+import { SUMMARY_CARD_FORMAT_SPECS, type SummaryCardFormat } from "./summary-card-format";
 import type { TopGenresStat } from "./top-genres";
 import type { YearInReview } from "./year-in-review";
 
@@ -74,7 +74,9 @@ export const buildSummaryCard = (review: YearInReview, format: SummaryCardFormat
     booksFinished: formatNumber(stats.booksFinished.count),
     pagesRead: formatNumber(stats.pagesRead.total),
     ...(streakDays != null && { longestStreak: `${formatNumber(streakDays)} ${streakDays === 1 ? "day" : "days"}` }),
-    // Already capped and ordered by rating, then most recently finished, by the highest-rated stat
-    covers: (stats.highestRated?.topRated ?? []).map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
+    // Already ordered by rating, then most recently finished, by the highest-rated stat
+    covers: (stats.highestRated?.topRated ?? [])
+      .slice(0, SUMMARY_CARD_FORMAT_SPECS[format].maxCovers)
+      .map(({ id, title, coverUrl }) => ({ id, title, coverUrl })),
   };
 };

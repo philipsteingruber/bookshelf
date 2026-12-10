@@ -37,6 +37,10 @@ export interface StatTileProps {
   /** Long values such as author names render smaller so they fit the tile. */
   compact?: boolean;
   width?: number;
+  /** CSS padding; the portrait card uses a tighter one to fit two rows of covers. */
+  padding?: string;
+  /** Keeps a compact value on one line, cut with an ellipsis, so the tile never grows taller. */
+  singleLine?: boolean;
 }
 
 /** The card's stat tiles in display order, leaving out any whose stat is absent. */
@@ -69,6 +73,8 @@ export const StatTile = ({
   detail,
   compact = false,
   width = STAT_TILE_WIDTH,
+  padding = "28px 32px",
+  singleLine = false,
 }: StatTileProps): React.ReactElement => (
   <div
     style={{
@@ -76,7 +82,7 @@ export const StatTile = ({
       flexDirection: "column",
       gap: 8,
       width,
-      padding: "28px 32px",
+      padding,
       borderRadius: 24,
       backgroundColor: colors.panel,
     }}
@@ -89,7 +95,7 @@ export const StatTile = ({
         color: colors.foreground,
         overflow: "hidden",
         textOverflow: "ellipsis",
-        whiteSpace: compact ? "normal" : "nowrap",
+        whiteSpace: compact && !singleLine ? "normal" : "nowrap",
       }}
     >
       {value}
@@ -134,7 +140,7 @@ export const TopRatedCovers = ({ covers }: { covers: SummaryCardImageCover[] }):
   covers.length > 0 ? (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <SectionLabel>Top rated</SectionLabel>
-      <div style={{ display: "flex", gap: 24 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
         {covers.map((cover) => (
           <Cover key={cover.id} cover={cover} />
         ))}
