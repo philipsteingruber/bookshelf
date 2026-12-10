@@ -25,6 +25,7 @@ function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSyn
     datestarted: null,
     dnf: false,
     isReadNext: false,
+    tags: [],
     ...overrides,
   };
 }

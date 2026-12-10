@@ -40,6 +40,9 @@ export interface CalibreBookSync {
   datestarted: Date | null;
   dnf: boolean;
   isReadNext: boolean;
+  // Every Calibre tag name on the book, unfiltered. Only those on the genre
+  // allowlist become Genres (toGenreNames in genre-allowlist.ts).
+  tags: string[];
 }
 
 const CALIBRE_QUERY = `
@@ -84,11 +87,22 @@ const AUTHORS_QUERY = `
   ORDER BY bal.id
 `;
 
+const TAGS_QUERY = `
+  SELECT btl.book AS book, t.name AS name
+  FROM books_tags_link btl
+  JOIN tags t ON t.id = btl.tag
+`;
+
 interface CalibreAuthorRow {
   book: number;
   link_id: number;
   name: string;
   sort: string;
+}
+
+interface CalibreTagRow {
+  book: number;
+  name: string;
 }
 
 interface CalibreRawRow {
@@ -171,6 +185,8 @@ export function readCalibreSyncData(calibreDbPath: string, cwaDbPath: string): C
       authorsByBookId.set(row.book, list);
     }
 
+    const tagsByBookId = groupTagsByBook(calibreDb.prepare(TAGS_QUERY).all() as CalibreTagRow[]);
+
     const cwaReadRows = cwaDb
       .prepare("SELECT book_id, read_status, last_modified FROM book_read_link")
       .all() as CwaReadRow[];
@@ -248,6 +264,7 @@ export function readCalibreSyncData(calibreDbPath: string, cwaDbPath: string): C
         datestarted: row.datestarted ? new Date(row.datestarted) : null,
         dnf: row.dnf === 1,
         isReadNext: readNextBookIds.has(row.id),
+        tags: tagsByBookId.get(row.id) ?? [],
         rating: row.rating ?? null,
       };
     });
@@ -255,4 +272,14 @@ export function readCalibreSyncData(calibreDbPath: string, cwaDbPath: string): C
     calibreDb.close();
     cwaDb.close();
   }
+}
+
+export function groupTagsByBook(rows: CalibreTagRow[]): Map<number, string[]> {
+  const tagsByBookId = new Map<number, string[]>();
+  for (const row of rows) {
+    const list = tagsByBookId.get(row.book) ?? [];
+    list.push(row.name);
+    tagsByBookId.set(row.book, list);
+  }
+  return tagsByBookId;
 }
