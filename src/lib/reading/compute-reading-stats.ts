@@ -1,6 +1,18 @@
+import type { Prisma } from "@/generated/prisma/client";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 import { calculateOverallStats, calculateStreakDetails, toDateKey } from "./reading-stats-utils";
+
+/**
+ * The book fields to load with each ReadingProgress row that feeds the reading stats (the shape of
+ * `ReadingProgressWithBook`). Privacy-blind: callers that leave out Private Books add `PRIVACY_SELECT` themselves.
+ */
+export const READING_STATS_BOOK_SELECT = {
+  pageCount: true,
+  id: true,
+  title: true,
+  finishedAt: true,
+} as const satisfies Prisma.BookSelect;
 
 export interface ReadingStatsSettings {
   minimumPagesForStreak: number;

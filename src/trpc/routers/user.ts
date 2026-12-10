@@ -3,7 +3,7 @@ import z from "zod";
 import { isBookPrivate, PRIVACY_GENRES_INCLUDE, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
-import { calculateYearlyStats, computeReadingStats, getYearInTimezone } from "@/lib/reading";
+import { calculateYearlyStats, computeReadingStats, getYearInTimezone, READING_STATS_BOOK_SELECT } from "@/lib/reading";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 
@@ -129,11 +129,7 @@ export const userRouter = createTRPCRouter({
 
     const progress = await ctx.db.readingProgress.findMany({
       where: { userId: ctx.currentUser.id },
-      include: {
-        book: {
-          select: { pageCount: true, id: true, title: true, finishedAt: true, ...PRIVACY_SELECT },
-        },
-      },
+      include: { book: { select: { ...READING_STATS_BOOK_SELECT, ...PRIVACY_SELECT } } },
       orderBy: { createdAt: "asc" },
     });
     // Progress on Private Books counts toward none of the reading stats (ADR 0003).
