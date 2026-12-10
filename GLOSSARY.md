@@ -51,3 +51,11 @@ _Avoid_: Favourite author
 **Top Genre**:
 One of the (at most three) **Genres** with the most **Finished Books** in a year, ranked by that count and then by name. A **Private Genre** is never a Top Genre, even on a book the reader marked public.
 _Avoid_: Favourite genre
+
+**Started Series**:
+A series whose first **Finished Book** (the earliest finished, in the reader's timezone) falls in a given year. A series is started once: a later year with more books of it doesn't start it again. **Private Books** are ignored.
+_Avoid_: New series, picked-up series
+
+**Completed Series**:
+A series with at least two non-**Private** books in the reader's library, all of them **Finished Books**, the last of which was finished in a given year. Judged on the books the reader has, not the series' real length. A series can be a **Started Series** and a **Completed Series** in the same year.
+_Avoid_: Finished series
