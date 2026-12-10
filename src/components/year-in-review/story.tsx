@@ -26,6 +26,7 @@ import {
   togglePause,
 } from "./playback";
 import { storySlides } from "./slides";
+import { spaceTogglesPause, STORY_NAVIGATION_ATTRIBUTE } from "./story-keys";
 import StoryProgress from "./story-progress";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
@@ -111,8 +112,8 @@ const Story = ({ review }: StoryProps): React.ReactElement => {
   }, [api, playback.index]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    // Only when the Story itself has focus, so space still presses a focused button such as Download.
-    if (event.key === " " && event.target === event.currentTarget) {
+    // Also after clicking an arrow, which leaves focus on it; controls like Download keep space for themselves
+    if (event.key === " " && event.target instanceof Element && spaceTogglesPause(event.target, event.currentTarget)) {
       event.preventDefault();
       setPlayback((state) => togglePause(state, context));
     }
@@ -149,8 +150,8 @@ const Story = ({ review }: StoryProps): React.ReactElement => {
           </CarouselItem>
         ))}
       </CarouselContent>
-      <CarouselPrevious className="hidden sm:inline-flex" />
-      <CarouselNext className="hidden sm:inline-flex" />
+      <CarouselPrevious className="hidden sm:inline-flex" {...{ [STORY_NAVIGATION_ATTRIBUTE]: true }} />
+      <CarouselNext className="hidden sm:inline-flex" {...{ [STORY_NAVIGATION_ATTRIBUTE]: true }} />
     </Carousel>
   );
 };
