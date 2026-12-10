@@ -1,12 +1,12 @@
 import type { TRPCClientErrorLike } from "@trpc/client";
 
 import { ReadStatus } from "@/generated/prisma/enums";
-import type { BookWithSeries } from "@/lib/types/book";
+import type { BookWithPrivacy } from "@/lib/types/book";
 import { trpc } from "@/trpc/client";
 import type { AppRouter } from "@/trpc/routers/_app";
 
 interface UseBookReturn {
-  book: BookWithSeries | null;
+  book: BookWithPrivacy | null;
   isPending: boolean;
   isError: boolean;
   error: TRPCClientErrorLike<AppRouter> | Error | null;
@@ -22,7 +22,7 @@ interface UseBookReturn {
 export const useBook = (bookId: string): UseBookReturn => {
   const utils = trpc.useUtils();
 
-  const getCachedBook = (): BookWithSeries | undefined => {
+  const getCachedBook = (): BookWithPrivacy | undefined => {
     const allBooksQueries = utils.book.getBooks.getData();
 
     if (allBooksQueries?.books) {
