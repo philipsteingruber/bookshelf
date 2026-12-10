@@ -50,7 +50,7 @@ const BookCard = ({
         <CardContent
           className={cn("m-0 flex h-full w-full gap-y-2 p-0", orientation === "vertical" ? "flex-col" : null)}
         >
-          <div className="relative aspect-10/16 w-full bg-linear-to-br from-gray-100 to-gray-200">
+          <div className="from-muted to-secondary relative aspect-10/16 w-full bg-linear-to-br">
             {imageError ? (
               <BookCoverFallback size="md" title={book.title} />
             ) : (

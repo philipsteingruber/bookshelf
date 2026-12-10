@@ -73,11 +73,13 @@ const getPickStyle = (type: RecommendationBook["type"]): StyleConfig => {
   return STATUS_STYLES[PICK_TYPES[type].status];
 };
 
+/* eslint-disable no-restricted-syntax -- The blue conversational style is kept until it is restyled onto Theme tokens. */
 const CONVERSATIONAL_STYLE: StyleConfig = {
   card: "bg-blue-50 dark:bg-blue-950/30",
   border: "border-blue-300 dark:border-blue-800",
   divider: "border-blue-200 dark:border-blue-800",
 };
+/* eslint-enable no-restricted-syntax */
 
 interface RecommendationCardProps {
   recommendation: RecommendationBook;
@@ -129,34 +131,24 @@ export const RecommendationCard = ({ recommendation }: RecommendationCardProps):
           href={goodreadsUrl}
           target="_blank"
           rel="noopener noreferrer"
+          // eslint-disable-next-line no-restricted-syntax -- Blue link matches the conversational style above until both are restyled.
           className="text-sm leading-tight font-semibold text-blue-700 underline hover:text-blue-900 dark:text-blue-400"
         >
           {recommendation.title}
         </Link>
-        <span className="text-xs text-neutral-500">{recommendation.author}</span>
-        <span className="text-xs text-neutral-400">
+        <span className="text-muted-foreground text-xs">{recommendation.author}</span>
+        <span className="text-muted-foreground text-xs">
           {recommendation.pageCount !== null ? `${recommendation.pageCount} pages` : "—"}
         </span>
-        <div
-          className={cn(
-            "mt-auto border-t pt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400",
-            styles.divider,
-          )}
-        >
+        <div className={cn("text-muted-foreground mt-auto border-t pt-2 text-xs leading-relaxed", styles.divider)}>
           <ReactMarkdown
             components={{
               p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-              strong: ({ children }) => (
-                <strong className="font-semibold text-neutral-700 dark:text-neutral-300">{children}</strong>
-              ),
+              strong: ({ children }) => <strong className="text-foreground font-semibold">{children}</strong>,
               ul: ({ children }) => <ul className="my-1 ml-3 list-disc space-y-0.5">{children}</ul>,
               li: ({ children }) => <li>{children}</li>,
-              h2: ({ children }) => (
-                <p className="mt-1 font-semibold text-neutral-700 dark:text-neutral-300">{children}</p>
-              ),
-              h3: ({ children }) => (
-                <p className="mt-1 font-semibold text-neutral-700 dark:text-neutral-300">{children}</p>
-              ),
+              h2: ({ children }) => <p className="text-foreground mt-1 font-semibold">{children}</p>,
+              h3: ({ children }) => <p className="text-foreground mt-1 font-semibold">{children}</p>,
             }}
           >
             {recommendation.reason}

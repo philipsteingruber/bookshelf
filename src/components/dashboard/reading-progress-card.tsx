@@ -47,7 +47,7 @@ const ReadingProgressCard = ({
       onMouseEnter={handleMouseEnter}
     >
       <CardContent className="flex h-full w-full p-0">
-        <div className="relative aspect-2/3 h-full shrink-0 bg-linear-to-br from-gray-100 to-gray-200">
+        <div className="from-muted to-secondary relative aspect-2/3 h-full shrink-0 bg-linear-to-br">
           {imageError ? (
             <BookCoverFallback size="sm" title={book.title} />
           ) : (
