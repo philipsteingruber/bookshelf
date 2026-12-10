@@ -69,3 +69,13 @@ _Avoid_: Daily streak, reading chain
 **Streak Minimum**:
 The number of pages the reader must read in a day for that day to extend a **Reading Streak**; the reader chooses it.
 _Avoid_: Streak threshold, daily goal
+
+## Look and feel
+
+**Theme**:
+A named visual style for the whole app (its palette, typefaces and shape), chosen by the reader per device. Every Theme exists in each **Appearance**.
+_Avoid_: Style, skin, variant
+
+**Appearance**:
+Whether the app is shown light or dark, or follows the device's setting. Independent of the **Theme**.
+_Avoid_: Theme, color mode, dark mode (as the setting's name)
