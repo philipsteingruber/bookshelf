@@ -6,17 +6,24 @@ import { getHTTPStatusCodeFromError } from "@trpc/server/http";
 
 import PortraitSummaryCardImage from "@/components/year-in-review/portrait-summary-card-image";
 import SummaryCardImage from "@/components/year-in-review/summary-card-image";
+import type { SummaryCardImageProps } from "@/components/year-in-review/summary-card-parts";
 import { logger } from "@/lib/common/logger";
 import { fetchCoverDataUri } from "@/lib/year-in-review/fetch-cover";
 import { buildSummaryCard } from "@/lib/year-in-review/summary-card";
-import { parseSummaryCardFormat, summaryCardSize } from "@/lib/year-in-review/summary-card-format";
+import {
+  parseSummaryCardFormat,
+  SUMMARY_CARD_FORMAT_SPECS,
+  type SummaryCardFormat,
+} from "@/lib/year-in-review/summary-card-format";
 import { parseReviewYear } from "@/lib/year-in-review/year-in-review";
 import { createCallerFactory, createTRPCContext } from "@/trpc/init";
 import { appRouter } from "@/trpc/routers/_app";
 
 const createCaller = createCallerFactory(appRouter);
 
-const layouts = {
+// Kept beside the route rather than in the format specs: those are shared with the client slide, which must not
+// pull in the `next/og` layouts
+const layouts: Record<SummaryCardFormat, React.ComponentType<SummaryCardImageProps>> = {
   square: SummaryCardImage,
   portrait: PortraitSummaryCardImage,
 };
@@ -53,7 +60,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     const Layout = layouts[format];
     return new ImageResponse(<Layout content={content} covers={covers} />, {
-      ...summaryCardSize(format),
+      ...SUMMARY_CARD_FORMAT_SPECS[format].size,
       // Reader-specific, and the current year changes as reading is logged
       headers: { "Cache-Control": "private, no-store" },
     });
