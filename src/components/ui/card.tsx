@@ -28,6 +28,8 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+// Local edit to this ShadCN file: font-heading lets the Theme pick the heading typeface.
+// Keep it when re-adding the card component with `shadcn add`.
 function CardTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

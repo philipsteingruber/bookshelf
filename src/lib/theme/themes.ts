@@ -1,5 +1,6 @@
-// The one place a Theme is registered. Adding a Theme means adding its entry here and its
-// token values in src/app/themes/; removing one means deleting both.
+// The one place a Theme is registered. Adding a Theme means three things: its entry here, its
+// token values in src/app/themes/<id>.css, and an @import of that file in src/app/globals.css.
+// Removing one means deleting all three.
 export const THEMES = [
   { id: "classic", name: "Classic" },
   { id: "paper-ink", name: "Paper & ink" },

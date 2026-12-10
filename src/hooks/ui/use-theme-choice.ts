@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_THEME, resolveTheme, THEME_ATTRIBUTE, THEME_STORAGE_KEY, type ThemeId } from "@/lib/theme/themes";
 
 // The Theme lives outside React: localStorage holds this device's choice and the root `html`
-// attribute selects the token set. Every caller of useThemeChoice (the Settings picker, and the
-// dev comparison tooling) reads and writes this one store, so they can never disagree.
+// attribute selects the token set. Every caller of useThemeChoice reads and writes this one
+// store, so they can never disagree.
 const listeners = new Set<() => void>();
 
 const readStoredTheme = (): string | null => {

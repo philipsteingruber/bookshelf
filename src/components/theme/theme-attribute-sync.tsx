@@ -4,12 +4,12 @@ import { useLayoutEffect } from "react";
 
 import { applyStoredTheme } from "@/hooks/ui";
 
-// The pre-paint script in the root layout sets the Theme attribute on `html`. In development,
-// Strict Mode's remount resets `html` to the attributes React renders from JSX, clearing it, and
-// nothing in render can restore it because the server cannot know the stored Theme. This is a
-// DOM sync with an external store (localStorage) that must happen after mount, so an effect is
-// the right tool; useLayoutEffect runs before paint, so there is no visible flash. In production
-// it re-applies the value the script already set, a no-op.
+// Belt and braces, as next-themes does for its own class: the pre-paint script in the root layout
+// is what applies the Theme, and this re-applies it once after hydration in case anything
+// rebuilt or reset the `html` attributes since (the server can't render the stored Theme, so
+// render can't guarantee it). Syncing the DOM with an external store (localStorage) after mount
+// is what an effect is for; useLayoutEffect runs before paint, so a re-apply never flashes.
+// Normally it re-sets the value the script already set, a no-op.
 const ThemeAttributeSync = (): null => {
   useLayoutEffect(() => {
     applyStoredTheme();
