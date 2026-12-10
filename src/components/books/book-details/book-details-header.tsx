@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { PenIcon } from "lucide-react";
 
+import BookGenres from "@/components/books/book-details/book-genres";
 import DeleteBookDialog from "@/components/books/book-details/delete-book-dialog";
 import PrivateBadge from "@/components/books/private-badge";
 import { Button } from "@/components/ui/button";
@@ -58,6 +59,7 @@ const BookDetailsHeader = ({ book, className }: { book: BookWithPrivacy; classNa
         <span className="font-serif text-xl italic">{book.author}</span>
         {book.privacy.isPrivate && <PrivateBadge />}
       </div>
+      <BookGenres genres={book.genres} className="mt-2" />
     </div>
   );
 };
