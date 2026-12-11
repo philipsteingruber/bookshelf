@@ -1048,7 +1048,7 @@ describe("reading-stats-utils", () => {
 });
 
 describe("getYearPositionInTimezone", () => {
-  it("places the first day of the year at day 1", () => {
+  it("counts New Year's Day as the year's first day", () => {
     expect(getYearPositionInTimezone(new Date("2026-01-01T12:00:00Z"), "UTC")).toEqual({
       year: 2026,
       dayOfYear: 1,
