@@ -14,6 +14,7 @@ import {
   calculateWeeklyStats,
   calculateYearlyStats,
   getQualifyingDays,
+  getYearPositionInTimezone,
   transformProgressHistory,
 } from "./reading-stats-utils";
 
@@ -1043,5 +1044,35 @@ describe("reading-stats-utils", () => {
       const entries = [{ progress: 95, createdAt: new Date("2026-01-01") }];
       expect(calculatePagesForBook(entries as never, book({ finishedAt: new Date("2026-01-02") }))).toBe(300); // full pageCount, not 95% of it (285)
     });
+  });
+});
+
+describe("getYearPositionInTimezone", () => {
+  it("places the first day of the year at day 1", () => {
+    expect(getYearPositionInTimezone(new Date("2026-01-01T12:00:00Z"), "UTC")).toEqual({
+      year: 2026,
+      dayOfYear: 1,
+      daysInYear: 365,
+    });
+  });
+
+  it("reports the reader's new year while UTC is still in the old one", () => {
+    // 06:00 on 1 January 2027 in Auckland
+    const result = getYearPositionInTimezone(new Date("2026-12-31T17:00:00Z"), "Pacific/Auckland");
+
+    expect(result).toEqual({ year: 2027, dayOfYear: 1, daysInYear: 365 });
+  });
+
+  it("reports the reader's old year while UTC is already in the new one", () => {
+    // 19:00 on 31 December 2026 in New York
+    const result = getYearPositionInTimezone(new Date("2027-01-01T00:00:00Z"), "America/New_York");
+
+    expect(result).toEqual({ year: 2026, dayOfYear: 365, daysInYear: 365 });
+  });
+
+  it("counts the extra day of a leap year", () => {
+    const result = getYearPositionInTimezone(new Date("2028-12-31T12:00:00Z"), "UTC");
+
+    expect(result).toEqual({ year: 2028, dayOfYear: 366, daysInYear: 366 });
   });
 });

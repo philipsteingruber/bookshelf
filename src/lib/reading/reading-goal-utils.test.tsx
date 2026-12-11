@@ -7,6 +7,7 @@ import type {
   BooksFinishedByYear,
   EnrichedGoalHistoryEntry,
   GoalHistoryEntry,
+  PagesReadByYear,
   ReadingGoalHistoryEntry,
   YearPosition,
 } from "@/lib/types";
@@ -30,7 +31,7 @@ describe("readingGoalUtils", () => {
       position = midJanuary,
     }: {
       booksFinishedByYear?: BooksFinishedByYear[];
-      pagesReadByYear?: { year: number; pages: number }[];
+      pagesReadByYear?: PagesReadByYear[];
       readingGoal?: number | null;
       position?: YearPosition;
     }) => calculateReadingGoalStats({ booksFinishedByYear, pagesReadByYear, readingGoal, yearPosition: position });

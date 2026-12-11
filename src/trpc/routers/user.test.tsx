@@ -5,6 +5,7 @@ import type z from "zod";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingCalendarProgress } from "@/lib/reading";
 import type { bookCSVSchema } from "@/lib/schemas/import";
+import type { PagesReadByYear } from "@/lib/types";
 import {
   createFakeBook,
   createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
@@ -17,12 +18,16 @@ import { userRouter } from "@/trpc/routers/user";
 
 const mockDate = new Date("2026-01-15T12:00:00Z");
 
+type FakeBookOverrides = Parameters<typeof createFakeBook>[0];
+/** A book as the Pages Read queries load it: with its progress entries alongside. */
+type FakeBookWithProgress = ReturnType<typeof createFakeBook> & { readingProgresses: ReadingCalendarProgress[] };
+
 /** A 100-page book (one page per percentage point) with its progress entries loaded alongside it. */
 const bookWithProgress = (
   id: number,
   entries: { createdAt: string; progress: number }[],
-  overrides: Parameters<typeof createFakeBook>[0] = {},
-): ReturnType<typeof createFakeBook> & { readingProgresses: ReadingCalendarProgress[] } => ({
+  overrides: FakeBookOverrides = {},
+): FakeBookWithProgress => ({
   ...createFakeBook({ id, title: `Book ${id}`, pageCount: 100, ...overrides }),
   readingProgresses: entries.map(({ createdAt, progress }) => ({
     bookId: id,
@@ -31,10 +36,8 @@ const bookWithProgress = (
   })),
 });
 
-/** A book loaded with its (empty) progress, as the yearly book stats query loads it. */
-const withoutProgress = (
-  overrides: Parameters<typeof createFakeBook>[0] = {},
-): ReturnType<typeof createFakeBook> & { readingProgresses: ReadingCalendarProgress[] } => ({
+/** A book loaded with no progress entries. */
+const withoutProgress = (overrides: FakeBookOverrides = {}): FakeBookWithProgress => ({
   ...createFakeBook(overrides),
   readingProgresses: [],
 });
@@ -211,7 +214,7 @@ describe("userRouter", () => {
         vi.useRealTimers();
       });
 
-      const pagesReadIn = (result: { pagesReadByYear: { year: number; pages: number }[] }, year: number): number =>
+      const pagesReadIn = (result: { pagesReadByYear: PagesReadByYear[] }, year: number): number =>
         result.pagesReadByYear.find((entry) => entry.year === year)?.pages ?? 0;
 
       it("counts pages logged this year in a book still being read", async () => {
@@ -379,18 +382,6 @@ describe("userRouter", () => {
         const result = await caller.getYearlyBookStats();
 
         expect(result.yearPosition).toEqual({ year: 2027, dayOfYear: 1, daysInYear: 365 });
-      });
-
-      it("reports the number of days in a leap year", async () => {
-        vi.useFakeTimers();
-        vi.setSystemTime(new Date("2028-12-31T12:00:00Z"));
-        const reader = createFakeUser({ timezone: "UTC" });
-        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: reader });
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        const result = await caller.getYearlyBookStats();
-
-        expect(result.yearPosition).toEqual({ year: 2028, dayOfYear: 366, daysInYear: 366 });
       });
     });
 
