@@ -109,7 +109,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
   );
 
   const enrichedGoalHistory = useMemo(
-    () => (yearPosition ? enrichGoalHistory(goalHistory, yearPosition) : []),
+    () => enrichGoalHistory(goalHistory, yearPosition ?? null),
     [goalHistory, yearPosition],
   );
 

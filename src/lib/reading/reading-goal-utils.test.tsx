@@ -617,5 +617,13 @@ describe("readingGoalUtils", () => {
 
       expect(result[0].expectedAtThisPoint).toBeNull();
     });
+
+    it("returns null for expectedAtThisPoint when the reader's year is unknown", () => {
+      const input: GoalHistoryEntry[] = [{ year: currentYear, goal: 10, actual: 3, pages: 0 }];
+
+      const result = enrichGoalHistory(input, null);
+
+      expect(result[0].expectedAtThisPoint).toBeNull();
+    });
   });
 });

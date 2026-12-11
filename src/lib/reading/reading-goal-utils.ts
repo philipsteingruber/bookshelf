@@ -156,11 +156,12 @@ export function checkGoalCelebration({
 
 /**
  * Adds progress, differences and the current year's expected-by-today count to each goal history entry.
- * `yearPosition` is today's place in the reader's year, as the server reports it.
+ * `yearPosition` is today's place in the reader's year, as the server reports it; while it is unknown (the
+ * yearly stats haven't loaded) no entry has an expected-by-today count.
  */
 export const enrichGoalHistory = (
   goalHistory: GoalHistoryEntry[],
-  yearPosition: YearPosition,
+  yearPosition: YearPosition | null,
 ): EnrichedGoalHistoryEntry[] => {
   if (goalHistory.length === 0) {
     return [];
@@ -169,7 +170,9 @@ export const enrichGoalHistory = (
   const reversed = goalHistory.toReversed();
   const result = reversed.map((entry, index) => {
     const expectedAtThisPoint =
-      entry.year === yearPosition.year && entry.goal > 0 ? expectedByToday(entry.goal, yearPosition) : null;
+      yearPosition !== null && entry.year === yearPosition.year && entry.goal > 0
+        ? expectedByToday(entry.goal, yearPosition)
+        : null;
 
     return {
       ...entry,
