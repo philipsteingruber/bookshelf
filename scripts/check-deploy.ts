@@ -21,6 +21,14 @@ const fetchText = async (url: string): Promise<string> => {
   if (!response.ok) {
     throw new Error(`GET ${url} returned ${response.status}`);
   }
+  // Deployment Protection redirects to vercel.com/login, which is a Next.js app with its own
+  // stylesheets: reading it would report every Theme missing instead of the real cause.
+  const landedOn = new URL(response.url).origin;
+  if (landedOn !== new URL(url).origin) {
+    throw new Error(
+      `GET ${url} redirected to ${landedOn}, a protection or login page. Is VERCEL_AUTOMATION_BYPASS_SECRET set and current?`,
+    );
+  }
   return response.text();
 };
 
