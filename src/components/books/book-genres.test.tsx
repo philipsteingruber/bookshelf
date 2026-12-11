@@ -20,4 +20,19 @@ describe("BookGenres", () => {
     const { container } = render(<BookGenres genres={[]} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("leaves Genre names untruncated when the list isn't capped", () => {
+    const { container } = render(<BookGenres genres={[{ name: "Historical Fiction", isPrivate: false }]} />);
+    expect(container.querySelector(".truncate")).not.toBeInTheDocument();
+  });
+
+  it("keeps an uncapped list free to wrap onto several lines", () => {
+    render(<BookGenres genres={[{ name: "Horror", isPrivate: false }]} />);
+    expect(screen.getByRole("list")).toHaveClass("flex-wrap");
+  });
+
+  it("keeps a capped list on a single line", () => {
+    render(<BookGenres genres={[{ name: "Horror", isPrivate: false }]} max={2} />);
+    expect(screen.getByRole("list")).toHaveClass("flex-nowrap");
+  });
 });

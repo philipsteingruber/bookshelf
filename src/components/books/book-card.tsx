@@ -87,7 +87,7 @@ const BookCard = ({
             {showGenres && (
               // Reserved even when empty, so cards in a grid row keep one height and late-synced Genres don't shift it.
               <div data-testid="genre-row" className="h-[22px]">
-                <BookGenres genres={book.genres} max={2} className="flex-nowrap overflow-hidden" />
+                <BookGenres genres={book.genres} max={2} />
               </div>
             )}
             {showRating && (
