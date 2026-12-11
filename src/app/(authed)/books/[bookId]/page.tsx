@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 import BookDetailsCover from "@/components/books/book-details/book-details-cover";
 import BookDetailsHeader from "@/components/books/book-details/book-details-header";
-import BookGenres from "@/components/books/book-details/book-genres";
+import BookGenres from "@/components/books/book-genres";
 import BookPrivacyControl from "@/components/books/book-details/book-privacy-control";
 import { ReadingProgressEstimateCard } from "@/components/books/book-details/reading-progress-estimate-card";
 import ReadingProgressHistoryGraph from "@/components/books/book-details/reading-progress-history-graph";

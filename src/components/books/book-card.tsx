@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 
 import BookCoverFallback from "@/components/books/book-cover-fallback";
+import BookGenres from "@/components/books/book-genres";
 import PrivateBadge from "@/components/books/private-badge";
 import { useImageError } from "@/hooks/ui";
-import BookGenres from "@/components/books/book-details/book-genres";
 import type { BookWithPrivacy } from "@/lib/types/book";
 import { formatSeriesIndex } from "@/lib/book";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
@@ -17,6 +17,9 @@ import { Card, CardContent } from "../ui/card";
 import { StarRating } from "../ui/star-rating";
 
 import ReadStatusButton from "./readstatus-button";
+
+/** How many Genres a card shows before folding the rest into a "+N" badge. */
+export const CARD_GENRE_LIMIT = 2;
 
 interface BookCardProps {
   book: BookWithPrivacy;
@@ -87,7 +90,7 @@ const BookCard = ({
             {showGenres && (
               // Reserved even when empty, so cards in a grid row keep one height and late-synced Genres don't shift it.
               <div data-testid="genre-row" className="h-[22px]">
-                <BookGenres genres={book.genres} max={2} className="flex-nowrap overflow-hidden" />
+                <BookGenres genres={book.genres} max={CARD_GENRE_LIMIT} />
               </div>
             )}
             {showRating && (

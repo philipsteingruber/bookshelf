@@ -5,7 +5,7 @@ import { withEffectivePrivacy } from "@/lib/book";
 import type { PrivacyGenre } from "@/lib/book";
 import { createFakeBook } from "@/lib/test-utils";
 
-import BookCard from "./book-card";
+import BookCard, { CARD_GENRE_LIMIT } from "./book-card";
 
 vi.mock("@/trpc/client", () => ({
   trpc: {
@@ -25,12 +25,24 @@ const renderCard = (bookGenres: PrivacyGenre[], showGenres = true): void => {
   );
 };
 
-describe("BookCard", () => {
-  it("shows at most two Genres, in alphabetical order", () => {
-    renderCard(genres("Horror", "Crime", "Fantasy"));
+// The Genre names shown as badges, leaving out the "+N" count of hidden ones.
+const visibleGenres = (): (string | null)[] =>
+  screen
+    .getAllByRole("listitem")
+    .map((item) => item.textContent)
+    .filter((text) => !text?.startsWith("+"));
 
-    const shown = screen.getAllByRole("listitem").map((item) => item.textContent);
-    expect(shown.filter((text) => !text?.startsWith("+"))).toEqual(["Crime", "Fantasy"]);
+describe("BookCard", () => {
+  it("shows no more Genres than the card's Genre limit", () => {
+    renderCard(genres("Crime", "Fantasy", "Horror", "Mystery", "Romance", "Thriller"));
+
+    expect(visibleGenres()).toHaveLength(CARD_GENRE_LIMIT);
+  });
+
+  it("shows the alphabetically first Genres", () => {
+    renderCard(genres("Mystery", "Horror", "Crime", "Fantasy"));
+
+    expect(visibleGenres()).toEqual(["Crime", "Fantasy", "Horror", "Mystery"].slice(0, CARD_GENRE_LIMIT));
   });
 
   it("shows a badge counting the Genres that don't fit", () => {
