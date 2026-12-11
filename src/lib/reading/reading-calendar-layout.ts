@@ -37,3 +37,38 @@ export const buildReadingCalendarWeeks = (year: number): ReadingCalendarWeeks =>
 
   return { weeks, months };
 };
+
+/** The month of a date key (YYYY-MM-DD), 0 (January) to 11 (December). */
+export const monthIndexOfDateKey = (date: string): number => parseInt(date.slice(5, 7), 10) - 1;
+
+/** Days each arrow key moves on a Reading Calendar: weeks run left to right, weekdays top to bottom. */
+const ARROW_STEPS = new Map([
+  ["ArrowLeft", -7],
+  ["ArrowRight", 7],
+  ["ArrowUp", -1],
+  ["ArrowDown", 1],
+]);
+
+const addDays = (date: string, days: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * Where keyboard focus goes from `date` when `key` is pressed on a Reading Calendar: the arrows move a week
+ * sideways or a day up or down, Home goes to the year's first day and End to `lastDate` (today, or the
+ * year's last day for a past year). A move that would leave the year or land after `lastDate` stays put.
+ * Returns null for keys that don't move focus, so the caller leaves them alone.
+ */
+export const moveReadingCalendarFocus = (
+  date: string,
+  key: string,
+  { year, lastDate }: { year: number; lastDate: string },
+): string | null => {
+  const firstDate = `${year}-01-01`;
+  if (key === "Home") return firstDate;
+  if (key === "End") return lastDate;
+
+  const step = ARROW_STEPS.get(key);
+  if (step === undefined) return null;
+  const target = addDays(date, step);
+  return target < firstDate || target > lastDate ? date : target;
+};
