@@ -140,7 +140,7 @@ export const userRouter = createTRPCRouter({
       booksFinishedByYear: stats.booksFinishedByYear,
       pagesReadByYear,
       // The reader's year, so goal stats never take "this year" from the browser clock
-      currentYear: getYearPositionInTimezone(now, timezone),
+      yearPosition: getYearPositionInTimezone(now, timezone),
     };
   }),
 

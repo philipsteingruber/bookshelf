@@ -96,7 +96,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
   const booksFinishedByYear = data?.booksFinishedByYear;
   const pagesReadByYear = data?.pagesReadByYear;
   // The reader's year from the server, never the browser clock; until it arrives every stat stays empty
-  const currentYear = data?.currentYear;
+  const yearPosition = data?.yearPosition;
 
   const goalHistory = useMemo(
     () =>
@@ -109,8 +109,8 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
   );
 
   const enrichedGoalHistory = useMemo(
-    () => (currentYear ? enrichGoalHistory(goalHistory, currentYear) : []),
-    [goalHistory, currentYear],
+    () => (yearPosition ? enrichGoalHistory(goalHistory, yearPosition) : []),
+    [goalHistory, yearPosition],
   );
 
   const {
@@ -126,18 +126,18 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
     expectedAtThisPoint,
   } = useMemo(
     () =>
-      currentYear
+      yearPosition
         ? calculateReadingGoalStats({
             booksFinishedByYear: booksFinishedByYear ?? [],
             pagesReadByYear: pagesReadByYear ?? [],
             readingGoal,
-            currentYear,
+            yearPosition,
           })
         : EMPTY_READING_GOAL_STATS,
-    [booksFinishedByYear, pagesReadByYear, readingGoal, currentYear],
+    [booksFinishedByYear, pagesReadByYear, readingGoal, yearPosition],
   );
 
-  const celebrationYear = currentYear?.year;
+  const celebrationYear = yearPosition?.year;
   const isLoadingGoalStats = fetchingReadingGoal || fetchingReadingGoalHistory || isCalculatingYearlyStats;
 
   // An effect because the toast and its localStorage bookkeeping sync with an external system once the goal

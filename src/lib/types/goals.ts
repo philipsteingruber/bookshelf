@@ -19,7 +19,7 @@ export interface ReadingGoalStatsOptions {
   /** The user's current reading goal (number of books), or null if not set. */
   readingGoal?: number | null;
   /** Today's place in the reader's year, as the server reports it. */
-  currentYear: YearPosition;
+  yearPosition: YearPosition;
 }
 
 export interface ReadingGoalStats {

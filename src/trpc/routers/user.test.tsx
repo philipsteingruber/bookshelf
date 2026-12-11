@@ -378,7 +378,7 @@ describe("userRouter", () => {
 
         const result = await caller.getYearlyBookStats();
 
-        expect(result.currentYear).toEqual({ year: 2027, dayOfYear: 1, daysInYear: 365 });
+        expect(result.yearPosition).toEqual({ year: 2027, dayOfYear: 1, daysInYear: 365 });
       });
 
       it("reports the number of days in a leap year", async () => {
@@ -390,7 +390,7 @@ describe("userRouter", () => {
 
         const result = await caller.getYearlyBookStats();
 
-        expect(result.currentYear).toEqual({ year: 2028, dayOfYear: 366, daysInYear: 366 });
+        expect(result.yearPosition).toEqual({ year: 2028, dayOfYear: 366, daysInYear: 366 });
       });
     });
 

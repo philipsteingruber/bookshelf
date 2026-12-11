@@ -33,7 +33,7 @@ describe("readingGoalUtils", () => {
       pagesReadByYear?: { year: number; pages: number }[];
       readingGoal?: number | null;
       position?: YearPosition;
-    }) => calculateReadingGoalStats({ booksFinishedByYear, pagesReadByYear, readingGoal, currentYear: position });
+    }) => calculateReadingGoalStats({ booksFinishedByYear, pagesReadByYear, readingGoal, yearPosition: position });
 
     describe("booksReadThisYear", () => {
       it("takes booksReadThisYear from the current year's finished books", () => {
