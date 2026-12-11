@@ -8,6 +8,7 @@ import { BookIcon, FileTextIcon } from "lucide-react";
 import DashboardCard from "@/components/dashboard/dashboard-card";
 import PageHeader from "@/components/layout/page-header";
 import LoadingState from "@/components/loading-state";
+import ReadingCalendarCard from "@/components/reading-calendar/reading-calendar-card";
 import ReadingGoalHistoryTable from "@/components/reading-goals/reading-goal-history-table";
 import { useReadingGoals } from "@/hooks/reading";
 
@@ -46,6 +47,9 @@ const Page = (): React.ReactElement => {
             footer={`On pace for ${onPaceForPages} by Dec 31`}
             icon={FileTextIcon}
           />
+        </div>
+        <div className="w-full md:w-3/5">
+          <ReadingCalendarCard />
         </div>
         <div className="flex w-3/5 flex-col items-center justify-center">
           <ReadingGoalHistoryTable data={goalHistory} />

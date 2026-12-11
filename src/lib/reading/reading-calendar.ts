@@ -1,9 +1,7 @@
-import { formatInTimeZone } from "date-fns-tz";
-
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { calculatePagesFromProgress } from "@/lib/book";
 
-import { getYearInTimezone } from "./reading-stats-utils";
+import { getYearInTimezone, toDateKey } from "./reading-stats-utils";
 
 export type ReadingCalendarBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
 export type ReadingCalendarProgress = Pick<ReadingProgress, "bookId" | "progress" | "createdAt">;
@@ -64,7 +62,7 @@ export const buildReadingCalendarDays = ({
       );
       if (pages === 0) return;
 
-      const date = formatInTimeZone(entry.createdAt, timezone, "yyyy-MM-dd");
+      const date = toDateKey(entry.createdAt, timezone);
       const day = daysByDate.get(date) ?? { date, pages: 0, pagesByBook: {} };
       day.pages += pages;
       day.pagesByBook[entry.bookId] = (day.pagesByBook[entry.bookId] ?? 0) + pages;
@@ -72,4 +70,97 @@ export const buildReadingCalendarDays = ({
     });
 
   return [...daysByDate.values()];
+};
+
+/** A day's shade: 0 for no reading, then 1 (least) to 4 (most) relative to the year's other reading days. */
+export type ReadingCalendarLevel = 0 | 1 | 2 | 3 | 4;
+
+/** The value at fraction `q` of sorted `values`, interpolating linearly between neighbours. */
+const quantile = (sorted: number[], q: number): number => {
+  const position = (sorted.length - 1) * q;
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+};
+
+/**
+ * Adds each day's shade level. The cut points are the quartiles of the reading days' pages, so the shading
+ * is relative to the reader's own year: a day takes one level more for each cut point it exceeds. Days tied
+ * at a cut point stay in the lower level, so a year of mostly equal days doesn't shade them all darkest. The
+ * year's busiest days are always the darkest, even when they are its only reading days. Days without reading
+ * get level 0.
+ */
+export const withReadingCalendarLevels = <T extends { pages: number }>(
+  days: T[],
+): (T & { level: ReadingCalendarLevel })[] => {
+  const sorted = days
+    .map((day) => day.pages)
+    .filter((pages) => pages > 0)
+    .sort((a, b) => a - b);
+  if (sorted.length === 0) return days.map((day) => ({ ...day, level: 0 }));
+
+  const [lowerQuartile, median, upperQuartile] = [0.25, 0.5, 0.75].map((q) => quantile(sorted, q));
+  const busiest = sorted[sorted.length - 1];
+
+  const levelOf = (pages: number): ReadingCalendarLevel => {
+    if (pages <= 0) return 0;
+    if (pages >= busiest || pages > upperQuartile) return 4;
+    if (pages > median) return 3;
+    if (pages > lowerQuartile) return 2;
+    return 1;
+  };
+
+  return days.map((day) => ({ ...day, level: levelOf(day.pages) }));
+};
+
+export interface CurrentYearReadingCalendarInput {
+  /** The current time; the year and today are taken from it in the reader's timezone. */
+  now: Date;
+  timezone: string;
+  /** The reader's non-private books; titles name the books read on each day. */
+  books: (ReadingCalendarBook & { title: string })[];
+  /** All of the reader's progress on those books, not only this year's. */
+  progress: ReadingCalendarProgress[];
+}
+
+/** A book read on a Reading Calendar day, with the pages read in it that day. */
+export interface ReadingCalendarDayBook {
+  id: number;
+  title: string;
+  pages: number;
+}
+
+export interface CurrentYearReadingCalendar {
+  year: number;
+  /** Today as YYYY-MM-DD in the reader's timezone; later days of the year have not come yet. */
+  today: string;
+  days: { date: string; pages: number; level: ReadingCalendarLevel; books: ReadingCalendarDayBook[] }[];
+}
+
+/** The current year's Reading Calendar in the reader's timezone: each reading day, its shade and its books. */
+export const buildCurrentYearReadingCalendar = ({
+  now,
+  timezone,
+  books,
+  progress,
+}: CurrentYearReadingCalendarInput): CurrentYearReadingCalendar => {
+  const year = getYearInTimezone(now, timezone);
+  const titles = new Map(books.map((book) => [book.id, book.title]));
+  const days = withReadingCalendarLevels(buildReadingCalendarDays({ year, timezone, books, progress }));
+
+  return {
+    year,
+    today: toDateKey(now, timezone),
+    days: days.map(({ date, pages, level, pagesByBook }) => ({
+      date,
+      pages,
+      level,
+      books: Object.entries(pagesByBook).map(([bookId, bookPages]) => {
+        const title = titles.get(Number(bookId));
+        // Only books passed in can credit pages, so a missing title is a bug, not a book to show untitled
+        if (title === undefined) throw new Error(`Reading Calendar day ${date} credits unknown book ${bookId}`);
+        return { id: Number(bookId), title, pages: bookPages };
+      }),
+    })),
+  };
 };
