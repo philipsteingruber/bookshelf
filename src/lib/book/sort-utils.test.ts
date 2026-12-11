@@ -8,7 +8,7 @@ describe("toOrderBy", () => {
   const cases = SORTABLE_FIELDS.flatMap((field) => SORT_DIRECTIONS.map((direction) => ({ field, direction })));
 
   // The tie-breaker is pinned once, by the it.each below; the per-field tests check what comes before it.
-  const keysBeforeTieBreaker = (field: SortableField, direction: SortDirection) =>
+  const keysBeforeTieBreaker = (field: SortableField, direction: SortDirection): ReturnType<typeof toOrderBy> =>
     toOrderBy(field, direction).slice(0, -1);
 
   it.each(cases)(
