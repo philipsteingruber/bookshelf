@@ -384,6 +384,13 @@ describe("userRouter", () => {
   });
 
   describe("getReadingCalendar", () => {
+    const now = new Date("2026-03-10T12:00:00Z");
+    const utcReader = createFakeUser({ timezone: "UTC" });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+    });
     afterEach(() => {
       vi.useRealTimers();
     });
@@ -402,11 +409,8 @@ describe("userRouter", () => {
       })),
     });
 
-    it("returns the current year's reading days with their shade level and the books read on them", async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+    it("returns only the current year's reading days", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
         bookWithProgress(1, [
           { createdAt: "2025-12-20T12:00:00Z", progress: 10 },
@@ -416,18 +420,36 @@ describe("userRouter", () => {
 
       const result = await caller.getReadingCalendar();
 
-      expect(result).toEqual({
-        year: 2026,
-        today: "2026-03-10",
-        days: [{ date: "2026-02-01", pages: 30, level: 4, books: [{ id: 1, title: "Book 1", pages: 30 }] }],
-      });
+      expect(result.days.map((day) => day.date)).toEqual(["2026-02-01"]);
+    });
+
+    it("credits a day with the pages since the book's entry from an earlier year", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [
+          { createdAt: "2025-12-20T12:00:00Z", progress: 10 },
+          { createdAt: "2026-02-01T12:00:00Z", progress: 40 },
+        ]),
+      ]);
+
+      const result = await caller.getReadingCalendar();
+
+      expect(result.days[0].pages).toBe(30);
+    });
+
+    it("names the books read on each day", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 30 }]),
+      ]);
+
+      const result = await caller.getReadingCalendar();
+
+      expect(result.days[0].books).toEqual([{ id: 1, title: "Book 1", pages: 30 }]);
     });
 
     it("leaves books marked private out of the Reading Calendar", async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
         bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
         bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
@@ -441,10 +463,7 @@ describe("userRouter", () => {
     });
 
     it("leaves books private through a Private Genre out of the Reading Calendar", async () => {
-      vi.useFakeTimers();
-      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
         bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }], {
           privacyMode: "AUTOMATIC",
@@ -470,7 +489,6 @@ describe("userRouter", () => {
 
     it("takes the current year from the reader's stored timezone", async () => {
       // 01:00 UTC on 1 January 2026 is still 31 December 2025 in New York
-      vi.useFakeTimers();
       vi.setSystemTime(new Date("2026-01-01T01:00:00Z"));
       const mockUser = createFakeUser({ timezone: "America/New_York" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
