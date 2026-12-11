@@ -964,16 +964,19 @@ describe("bookRouter", () => {
       );
     });
 
-    it("ends the orderBy sent to findMany with the id tie-breaker so tied books keep a stable page", async () => {
+    it("orders a later search page by the requested field, then by id as the tie-breaker", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.book.count).mockResolvedValue(0);
 
-      await caller.getBooks({ sortBy: "pageCount", sortDirection: "desc", page: 2 });
+      await caller.getBooks({ search: "fic", sortBy: "pageCount", sortDirection: "desc", page: 2 });
 
-      const { orderBy } = vi.mocked(mockDb.book.findMany).mock.calls[0][0] ?? {};
-      expect(Array.isArray(orderBy) ? orderBy.at(-1) : orderBy).toEqual({ id: "asc" });
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ pageCount: { sort: "desc", nulls: "last" } }, { id: "asc" }],
+        }),
+      );
     });
 
     it("filters by rating with gte operator", async () => {
