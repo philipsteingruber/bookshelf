@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/trpc/client";
 
+import { ReadingCalendarDayCell } from "./reading-calendar-day-cell";
 import { ReadingCalendarGrid } from "./reading-calendar-grid";
 
 /** The current year's Reading Calendar, for the History page. */
@@ -21,7 +22,7 @@ const ReadingCalendarCard = (): React.ReactElement => {
         <CardTitle>Reading Calendar</CardTitle>
         <CardDescription>
           {data
-            ? `Pages Read each day in ${data.year}, shaded against your other reading days.`
+            ? `Pages Read each day in ${data.year}, shaded against your other reading days. Hover or tap a day for its books.`
             : "Pages Read each day this year."}
         </CardDescription>
       </CardHeader>
@@ -35,7 +36,12 @@ const ReadingCalendarCard = (): React.ReactElement => {
             <AlertDescription>Try refreshing the page.</AlertDescription>
           </Alert>
         ) : (
-          <ReadingCalendarGrid year={data.year} days={data.days} today={data.today} />
+          <ReadingCalendarGrid
+            year={data.year}
+            days={data.days}
+            today={data.today}
+            renderCell={(context) => <ReadingCalendarDayCell {...context} />}
+          />
         )}
       </CardContent>
     </Card>
