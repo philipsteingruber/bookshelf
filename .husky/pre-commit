@@ -1,5 +1,14 @@
 #!/bin/bash
 
+# Refuse leftover merge-conflict markers in added lines before running the slower checks.
+# husky runs hooks with -e, and grep exits 1 when nothing matches, hence "|| true".
+CONFLICT_LINES=$(git diff --cached -U0 --no-color | grep -nE '^\+(<{7}|={7}|>{7})( |$)' || true)
+if [ -n "$CONFLICT_LINES" ]; then
+  echo "Staged changes contain merge-conflict markers. Resolve them before committing:"
+  git diff --cached --name-only -G'^(<{7}|={7}|>{7})( |$)'
+  exit 1
+fi
+
 # Create logs directory if it doesn't exist
 mkdir -p .husky/logs
 

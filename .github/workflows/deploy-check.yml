@@ -1,0 +1,41 @@
+name: Deploy check
+
+# Vercel reports each finished deployment as a GitHub deployment status.
+# GitHub runs this workflow from the default branch's copy of this file.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  css:
+    name: Deployed CSS has every Theme
+    if: github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Check out the deployed commit, so the Theme registry matches what was built.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.deployment.sha }}
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        env:
+          # Placeholder only: the postinstall prisma generate never connects.
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+
+      - name: Check the deployment's CSS
+        env:
+          # Protection Bypass for Automation, from the Vercel project's Deployment Protection settings.
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          DEPLOYMENT_URL: ${{ github.event.deployment_status.environment_url || github.event.deployment_status.target_url }}
+        run: pnpm check:deploy "$DEPLOYMENT_URL"
