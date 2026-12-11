@@ -30,7 +30,11 @@ const Page = (): React.ReactElement => {
   }
 
   const numCoversToShow =
-    breakPoint === "sm" || breakPoint === "md" ? 0 : breakPoint === "lg" || breakPoint === "xl" ? 2 : 5;
+    breakPoint === "sm" || breakPoint === "md"
+      ? 0
+      : breakPoint === "lg" || breakPoint === "xl" || breakPoint === "xl-wide"
+        ? 2
+        : 5;
   const coversToShow = !data
     ? []
     : data.seriesData.map((series) => {

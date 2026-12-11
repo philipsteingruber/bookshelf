@@ -5,6 +5,9 @@ const breakpoints = {
   md: 768,
   lg: 1024,
   xl: 1280,
+  // Measured, not estimated: with an expanded sidebar and a scrollbar, the dashboard first fits
+  // 4 Up next and 3 Recently finished cards at ~2287 px; rounded up for a small margin.
+  "xl-wide": 2300,
   "2xl": 2560, //1440p and up
 };
 
@@ -13,14 +16,17 @@ sm: Mobile L
 md: Tablet L
 lg: Laptop
 xl: 1080p Display
+xl-wide: 1440p Display with Windows scaling at 110% (~2327 px)
 2xl: 1440p Display
 */
 
-export type BreakPoint = "sm" | "md" | "lg" | "xl" | "2xl";
+export type BreakPoint = "sm" | "md" | "lg" | "xl" | "xl-wide" | "2xl";
 
-const getBreakPointFromWidth = (width: number): BreakPoint => {
+export const getBreakPointFromWidth = (width: number): BreakPoint => {
   if (width >= breakpoints["2xl"]) {
     return "2xl";
+  } else if (width >= breakpoints["xl-wide"]) {
+    return "xl-wide";
   } else if (width >= breakpoints.xl) {
     return "xl";
   } else if (width >= breakpoints.lg) {

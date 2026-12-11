@@ -1,6 +1,6 @@
 "use client";
 
-import { parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs";
+import { createSerializer, parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs";
 
 import { DEFAULT_FILTER, DEFAULT_SORTING, READ_STATUS_OPTIONS, sortGroups, VALIDATION_LIMITS } from "@/lib/constants";
 import type { SortOptions } from "@/lib/types";
@@ -24,3 +24,6 @@ export const librarySearchParams = {
   pageSize: pageSizeParser,
   unrated: unratedParser,
 };
+
+// Builds a Library URL from typed values, so a renamed sort or status breaks the build instead of the link.
+export const serializeLibraryUrl = createSerializer(librarySearchParams);
