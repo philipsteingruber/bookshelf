@@ -39,6 +39,7 @@ Leave untested: `main()` and anything calling `process.exit`; direct DB or API c
 - One behaviour per test. A name containing "and" is two tests.
 - Names read as a sentence after "it" and state the behaviour and outcome: `it("draws all remaining cards when the deck is smaller than the count")`. Name the mechanic, not a constant's current value, and leave out "should", "correctly" and "properly".
 - Router tests use `createMockCaller` and the factories in `@/lib/test-utils`.
+- Tests run in plain Node unless they are in the `dom` project in `vitest.config.ts`: component and hook `.tsx` tests, plus a short list of named `.ts` files. A new `.ts` test that uses `document`, `window` or `localStorage` fails with "is not defined" until it is added to that list.
 
 ## Fixing errors
 
