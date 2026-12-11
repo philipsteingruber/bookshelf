@@ -54,6 +54,7 @@ export {
   getQualifyingDays,
   getYearInTimezone,
   isFinishedBook,
+  toDateKey,
   transformProgressHistory,
 } from "./reading-stats-utils";
 export type { FinishedBook, StreakRun } from "./reading-stats-utils";

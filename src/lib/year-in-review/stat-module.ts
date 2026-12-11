@@ -28,6 +28,8 @@ export type StatBook<TSelect extends BookSelect> = StatBookFields<typeof baseBoo
 /** Everything a stat module can build from. All of it is loaded once and shared by every stat. */
 export interface StatInput<TBook> {
   year: number;
+  /** When the review is built; the year is still in progress when `now` falls in it in the reader's timezone. */
+  now: Date;
   settings: YearInReviewSettings;
   /** All of the reader's books, whatever their status. */
   books: TBook[];
