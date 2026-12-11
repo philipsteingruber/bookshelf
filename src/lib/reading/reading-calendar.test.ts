@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReadingCalendarBook, ReadingCalendarInput, ReadingCalendarProgress } from "./reading-calendar";
-import { buildReadingCalendarDays, withReadingCalendarLevels } from "./reading-calendar";
+import {
+  buildCurrentYearReadingCalendar,
+  buildReadingCalendarDays,
+  withReadingCalendarLevels,
+} from "./reading-calendar";
 
 const makeBook = (overrides: Partial<ReadingCalendarBook> = {}): ReadingCalendarBook => ({
   id: 1,
@@ -146,9 +150,80 @@ describe("withReadingCalendarLevels", () => {
     expect(withReadingCalendarLevels([])).toEqual([]);
   });
 
-  it("gives a day without reading level 0", () => {
+  it("keeps days tied at the bottom of the year in the lightest level", () => {
+    const days = [10, 10, 10, 10, 50].map((pages, index) => day(`2025-01-0${index + 1}`, pages));
+
+    const result = withReadingCalendarLevels(days);
+
+    expect(result.map((entry) => entry.level)).toEqual([1, 1, 1, 1, 4]);
+  });
+
+  it("shades every reading day darkest when they all have the same pages", () => {
+    const days = [25, 25, 25].map((pages, index) => day(`2025-01-0${index + 1}`, pages));
+
+    const result = withReadingCalendarLevels(days);
+
+    expect(result.map((entry) => entry.level)).toEqual([4, 4, 4]);
+  });
+
+  it("leaves a day without reading unshaded", () => {
     const result = withReadingCalendarLevels([day("2025-06-01", 0), day("2025-06-02", 30)]);
 
     expect(result[0].level).toBe(0);
+  });
+});
+
+describe("buildCurrentYearReadingCalendar", () => {
+  const titledBook = (id: number, title: string): ReadingCalendarBook & { title: string } => ({
+    ...makeBook({ id, pageCount: 100 }),
+    title,
+  });
+
+  it("takes the year from the current time in the reader's timezone", () => {
+    // 01:00 UTC on 1 January 2026 is still 31 December 2025 in New York
+    const result = buildCurrentYearReadingCalendar({
+      now: new Date("2026-01-01T01:00:00Z"),
+      timezone: "America/New_York",
+      books: [],
+      progress: [],
+    });
+
+    expect(result.year).toBe(2025);
+  });
+
+  it("dates today in the reader's timezone", () => {
+    const result = buildCurrentYearReadingCalendar({
+      now: new Date("2026-01-01T01:00:00Z"),
+      timezone: "America/New_York",
+      books: [],
+      progress: [],
+    });
+
+    expect(result.today).toBe("2025-12-31");
+  });
+
+  it("names each book read on a day alongside the pages read in it", () => {
+    const result = buildCurrentYearReadingCalendar({
+      now: new Date("2026-03-10T12:00:00Z"),
+      timezone: "UTC",
+      books: [titledBook(1, "Dune"), titledBook(2, "Emma")],
+      progress: [makeProgress("2026-02-01T09:00:00Z", 20, 1), makeProgress("2026-02-01T21:00:00Z", 5, 2)],
+    });
+
+    expect(result.days[0].books).toEqual([
+      { id: 1, title: "Dune", pages: 20 },
+      { id: 2, title: "Emma", pages: 5 },
+    ]);
+  });
+
+  it("shades each reading day relative to the year's other reading days", () => {
+    const result = buildCurrentYearReadingCalendar({
+      now: new Date("2026-03-10T12:00:00Z"),
+      timezone: "UTC",
+      books: [titledBook(1, "Dune")],
+      progress: [makeProgress("2026-02-01T12:00:00Z", 10), makeProgress("2026-02-02T12:00:00Z", 60)],
+    });
+
+    expect(result.days.map((day) => day.level)).toEqual([1, 4]);
   });
 });

@@ -17,11 +17,18 @@ export {
   getDashboardRecentlyReadBooksCount,
 } from "./dashboard-utils";
 export { validateProgress } from "./progress-validation-utils";
-export { buildReadingCalendarDays, withReadingCalendarLevels } from "./reading-calendar";
+export {
+  buildCurrentYearReadingCalendar,
+  buildReadingCalendarDays,
+  withReadingCalendarLevels,
+} from "./reading-calendar";
 export { buildReadingCalendarWeeks } from "./reading-calendar-layout";
 export type { ReadingCalendarWeeks } from "./reading-calendar-layout";
 export type {
+  CurrentYearReadingCalendar,
+  CurrentYearReadingCalendarInput,
   ReadingCalendarBook,
+  ReadingCalendarDayBook,
   ReadingCalendarDay,
   ReadingCalendarInput,
   ReadingCalendarLevel,
