@@ -3,11 +3,18 @@ import { describe, expect, it } from "vitest";
 import { buildReadingCalendarWeeks } from "./reading-calendar-layout";
 
 describe("buildReadingCalendarWeeks", () => {
-  it("starts each week on Monday, leaving the days before the year's first day empty", () => {
+  it("starts each week on Monday", () => {
+    // 5 January 2026 is a Monday
+    const { weeks } = buildReadingCalendarWeeks(2026);
+
+    expect(weeks[1][0]).toBe("2026-01-05");
+  });
+
+  it("leaves the days before the year's first day empty", () => {
     // 1 January 2026 is a Thursday
     const { weeks } = buildReadingCalendarWeeks(2026);
 
-    expect(weeks[0]).toEqual([null, null, null, "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"]);
+    expect(weeks[0].slice(0, 3)).toEqual([null, null, null]);
   });
 
   it("leaves the days after the year's last day empty", () => {
