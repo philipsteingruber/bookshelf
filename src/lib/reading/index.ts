@@ -21,6 +21,7 @@ export {
   buildCurrentYearReadingCalendar,
   buildReadingCalendarDays,
   calculatePagesReadByYear,
+  sumPagesRead,
   withReadingCalendarLevels,
 } from "./reading-calendar";
 export { describeReadingCalendarDay } from "./reading-calendar-day-detail";

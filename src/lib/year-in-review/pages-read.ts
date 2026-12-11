@@ -1,5 +1,5 @@
-import { buildReadingCalendarDays, monthIndexOfDateKey } from "@/lib/reading";
-import type { ReadingCalendarBook, ReadingCalendarProgress } from "@/lib/reading";
+import { buildReadingCalendarDays, monthIndexOfDateKey, sumPagesRead } from "@/lib/reading";
+import type { ReadingCalendarBook, ReadingCalendarDay, ReadingCalendarProgress } from "@/lib/reading";
 
 import { defineStat } from "./stat-module";
 import type { YearInReviewStats } from "./stats";
@@ -29,10 +29,10 @@ export type PagesReadStats = Pick<YearInReviewStats, "pagesRead" | "busiestMonth
  * Pages read in each calendar month of the year (index 0 = January), in the reader's timezone: each month
  * is the sum of its Reading Calendar days, so the two can't disagree.
  */
-const calculatePagesByMonth = ({ year, books, progress, settings: { timezone } }: PagesReadInput): number[] => {
+const calculatePagesByMonth = (days: ReadingCalendarDay[]): number[] => {
   const pagesByMonth: number[] = Array.from({ length: MONTHS_IN_YEAR }, () => 0);
 
-  buildReadingCalendarDays({ year, timezone, books, progress }).forEach((day) => {
+  days.forEach((day) => {
     pagesByMonth[monthIndexOfDateKey(day.date)] += day.pages;
   });
 
@@ -49,9 +49,15 @@ const buildBusiestMonthStat = (pagesByMonth: number[]): BusiestMonthStat | undef
  * Pages Read for one year and its busiest month. Independent of the Reading Threshold: every book with
  * progress in the year counts, whether finished, still being read or abandoned.
  */
-export const buildPagesReadStats = (input: PagesReadInput): PagesReadStats => {
-  const pagesByMonth = calculatePagesByMonth(input);
-  const total = pagesByMonth.reduce((sum, pages) => sum + pages, 0);
+export const buildPagesReadStats = ({
+  year,
+  books,
+  progress,
+  settings: { timezone },
+}: PagesReadInput): PagesReadStats => {
+  const days = buildReadingCalendarDays({ year, timezone, books, progress });
+  const total = sumPagesRead(days);
+  const pagesByMonth = calculatePagesByMonth(days);
   const busiestMonth = buildBusiestMonthStat(pagesByMonth);
 
   return busiestMonth ? { pagesRead: { total }, busiestMonth } : { pagesRead: { total } };
