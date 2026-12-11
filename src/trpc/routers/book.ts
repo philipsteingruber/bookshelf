@@ -54,6 +54,7 @@ export const bookRouter = createTRPCRouter({
         { author: { contains: filters.search, mode: "insensitive" } },
         { series: { name: { contains: filters.search, mode: "insensitive" } } },
         { isbn: { contains: filters.search, mode: "insensitive" } },
+        { genres: { some: { name: { contains: filters.search, mode: "insensitive" } } } },
       ];
     }
     if (filters?.unrated) {
