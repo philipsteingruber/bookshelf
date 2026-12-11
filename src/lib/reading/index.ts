@@ -17,6 +17,13 @@ export {
   getDashboardRecentlyReadBooksCount,
 } from "./dashboard-utils";
 export { validateProgress } from "./progress-validation-utils";
+export { buildReadingCalendarDays } from "./reading-calendar";
+export type {
+  ReadingCalendarBook,
+  ReadingCalendarDay,
+  ReadingCalendarInput,
+  ReadingCalendarProgress,
+} from "./reading-calendar";
 export {
   buildGoalHistory,
   calculateReadingGoalStats,
