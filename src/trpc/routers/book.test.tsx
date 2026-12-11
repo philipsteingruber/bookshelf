@@ -653,7 +653,7 @@ describe("bookRouter", () => {
   describe("getBooks", () => {
     const baseQuery = {
       include: { series: true, ...PRIVACY_GENRES_INCLUDE },
-      orderBy: { titleSort: "asc" },
+      orderBy: [{ titleSort: "asc" }, { id: "asc" }],
       take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
       skip: 0,
     };
@@ -765,7 +765,7 @@ describe("bookRouter", () => {
         ...baseQuery,
         where: { userId: fakeBook1.userId },
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: { titleSort: "asc" },
+        orderBy: [{ titleSort: "asc" }, { id: "asc" }],
       });
     });
 
@@ -787,7 +787,7 @@ describe("bookRouter", () => {
         ...baseQuery,
         where: { userId: fakeBook1.userId },
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: { titleSort: "desc" },
+        orderBy: [{ titleSort: "desc" }, { id: "asc" }],
       });
     });
 
@@ -809,7 +809,7 @@ describe("bookRouter", () => {
         ...baseQuery,
         where: { userId: fakeBook1.userId },
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       });
     });
 
@@ -831,7 +831,7 @@ describe("bookRouter", () => {
         ...baseQuery,
         where: { userId: fakeBook1.userId },
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       });
     });
 
@@ -850,7 +850,7 @@ describe("bookRouter", () => {
         ...baseQuery,
         where: { userId: fakeBook.userId },
         take: limit,
-        orderBy: { titleSort: "asc" },
+        orderBy: [{ titleSort: "asc" }, { id: "asc" }],
       });
     });
 
@@ -881,7 +881,7 @@ describe("bookRouter", () => {
             genreMatch("book"),
           ],
         },
-        orderBy: { titleSort: "desc" },
+        orderBy: [{ titleSort: "desc" }, { id: "asc" }],
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
       });
     });
@@ -959,7 +959,22 @@ describe("bookRouter", () => {
 
       expect(mockDb.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: [{ series: { nameSort: "asc" } }, { seriesIndex: "asc" }, { titleSort: "asc" }],
+          orderBy: [{ series: { nameSort: "asc" } }, { seriesIndex: "asc" }, { titleSort: "asc" }, { id: "asc" }],
+        }),
+      );
+    });
+
+    it("orders a later search page by the requested field, then by id as the tie-breaker", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getBooks({ search: "fic", sortBy: "pageCount", sortDirection: "desc", page: 2 });
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [{ pageCount: { sort: "desc", nulls: "last" } }, { id: "asc" }],
         }),
       );
     });
@@ -1049,7 +1064,7 @@ describe("bookRouter", () => {
         expect(mockDb.book.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
             where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("Horror")]) }),
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" }, { id: "asc" }],
           }),
         );
       });
