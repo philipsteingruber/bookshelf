@@ -21,6 +21,9 @@ import ReadStatusButton from "./readstatus-button";
 /** How many Genres a card shows before folding the rest into a "+N" badge. */
 export const CARD_GENRE_LIMIT = 2;
 
+/** The Genre limit on a card too narrow for CARD_GENRE_LIMIT badges to show their names whole. */
+export const NARROW_CARD_GENRE_LIMIT = 1;
+
 interface BookCardProps {
   book: BookWithPrivacy;
   showStatusButton: boolean;
@@ -89,8 +92,14 @@ const BookCard = ({
             </p>
             {showGenres && (
               // Reserved even when empty, so cards in a grid row keep one height and late-synced Genres don't shift it.
-              <div data-testid="genre-row" className="h-[22px]">
-                <BookGenres genres={book.genres} max={CARD_GENRE_LIMIT} />
+              // The row's own width picks the list: two badges need about 12rem before short names truncate.
+              <div data-testid="genre-row" className="@container h-[22px]">
+                <div data-testid="genre-list-narrow" className="@min-[12rem]:hidden">
+                  <BookGenres genres={book.genres} max={NARROW_CARD_GENRE_LIMIT} />
+                </div>
+                <div data-testid="genre-list-wide" className="hidden @min-[12rem]:block">
+                  <BookGenres genres={book.genres} max={CARD_GENRE_LIMIT} />
+                </div>
               </div>
             )}
             {showRating && (
