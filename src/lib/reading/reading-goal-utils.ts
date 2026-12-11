@@ -1,32 +1,41 @@
-import { getDayOfYear, getDaysInYear } from "date-fns";
-
 import type {
-  BooksFinishedByYear,
   BuildGoalHistoryOptions,
   EnrichedGoalHistoryEntry,
   GoalHistoryEntry,
   ReadingGoalStats,
+  ReadingGoalStatsOptions,
+  YearPosition,
 } from "@/lib/types/goals";
 
-/**
- * Calculates reading goal statistics based on books finished and current goal.
- *
- * @param booksFinishedByYear - Array of yearly book counts from calculateYearlyStats
- * @param readingGoal - The user's current reading goal (number of books), or null if not set
- * @param referenceDate - Optional date to use for calculations (defaults to current date, useful for testing)
- * @returns Calculated statistics including progress, pace, and messaging
- */
-export function calculateReadingGoalStats(
-  booksFinishedByYear: BooksFinishedByYear[],
-  readingGoal?: number | null,
-  referenceDate: Date = new Date(),
-): ReadingGoalStats {
-  const currentYear = referenceDate.getFullYear();
-  const currentGoal = readingGoal ?? 0;
-  const booksReadThisYear = booksFinishedByYear.find((b) => b.year === currentYear)?.count ?? 0;
+/** The total reached by 31 December if the rest of the year goes at the pace so far. */
+const projectToYearEnd = (soFar: number, { dayOfYear, daysInYear }: YearPosition): number =>
+  Math.round((soFar / dayOfYear) * daysInYear);
 
-  const expectedAtThisPoint =
-    currentGoal > 0 ? Math.round((currentGoal / getDaysInYear(referenceDate)) * getDayOfYear(referenceDate)) : 0;
+/** How many of `goal` books should be read by today for an even pace across the year. */
+const expectedByToday = (goal: number, { dayOfYear, daysInYear }: YearPosition): number =>
+  Math.round((goal / daysInYear) * dayOfYear);
+
+/**
+ * Calculates reading goal statistics for the reader's current year. The year and day come from
+ * `yearPosition`, which the server reports in the reader's timezone, never from the browser clock.
+ *
+ * @param options.booksFinishedByYear - Yearly Finished Book counts from calculateYearlyStats
+ * @param options.pagesReadByYear - Yearly Pages Read, each the sum of that year's Reading Calendar days
+ * @param options.readingGoal - The user's current reading goal (number of books), or null if not set
+ * @param options.yearPosition - Today's place in the reader's year
+ * @returns Calculated statistics including progress, pace, projections and messaging
+ */
+export function calculateReadingGoalStats({
+  booksFinishedByYear,
+  pagesReadByYear,
+  readingGoal,
+  yearPosition,
+}: ReadingGoalStatsOptions): ReadingGoalStats {
+  const currentGoal = readingGoal ?? 0;
+  const booksReadThisYear = booksFinishedByYear.find((b) => b.year === yearPosition.year)?.count ?? 0;
+  const pagesReadThisYear = pagesReadByYear.find((p) => p.year === yearPosition.year)?.pages ?? 0;
+
+  const expectedAtThisPoint = currentGoal > 0 ? expectedByToday(currentGoal, yearPosition) : 0;
 
   const isOnTrack = booksReadThisYear >= expectedAtThisPoint;
   const behind = expectedAtThisPoint - booksReadThisYear;
@@ -40,6 +49,9 @@ export function calculateReadingGoalStats(
   return {
     currentGoal,
     booksReadThisYear,
+    pagesReadThisYear,
+    onPaceForBooks: projectToYearEnd(booksReadThisYear, yearPosition),
+    onPaceForPages: projectToYearEnd(pagesReadThisYear, yearPosition),
     progressPercentage,
     booksRemaining,
     isOnTrack,
@@ -49,16 +61,17 @@ export function calculateReadingGoalStats(
 }
 
 /**
- * Builds goal history by combining reading goal history with actual book counts.
+ * Builds goal history by combining reading goal history with actual book counts and Pages Read.
  *
  * @param options.readingGoalHistory - Array of historical reading goals from the database
- * @param options.booksFinishedByYear - Array of yearly book counts from calculateYearlyStats
- * @returns Combined history with goal targets and actual counts per year
+ * @param options.booksFinishedByYear - Yearly Finished Book counts from calculateYearlyStats
+ * @param options.pagesReadByYear - Yearly Pages Read; a goal year without an entry gets 0 pages
+ * @returns Combined history with goal targets, actual counts and Pages Read per year
  */
 export function buildGoalHistory({
   readingGoalHistory,
   booksFinishedByYear,
-  pagesFinishedByYear,
+  pagesReadByYear,
 }: BuildGoalHistoryOptions): GoalHistoryEntry[] {
   if (!readingGoalHistory) return [];
 
@@ -66,7 +79,7 @@ export function buildGoalHistory({
     year: entry.year,
     goal: entry.goal,
     actual: booksFinishedByYear.find((b) => b.year === entry.year)?.count ?? 0,
-    pages: pagesFinishedByYear.find((p) => p.year === entry.year)?.pages ?? 0,
+    pages: pagesReadByYear.find((p) => p.year === entry.year)?.pages ?? 0,
   }));
 }
 
@@ -74,7 +87,8 @@ export interface CheckGoalCelebrationParams {
   isLoading: boolean;
   booksReadThisYear: number;
   currentGoal: number;
-  year?: number;
+  /** The reader's current year, as the server reports it. */
+  year: number;
   storage?: {
     getItem: (key: string) => string | null;
     setItem: (key: string, value: string) => void;
@@ -99,7 +113,7 @@ export interface CheckGoalCelebrationResult {
  * @param params.isLoading - Whether goal data is still being fetched
  * @param params.booksReadThisYear - Number of books the user has finished this year
  * @param params.currentGoal - The user's reading goal for the year
- * @param params.year - The year to check (defaults to current year)
+ * @param params.year - The reader's current year, which keys the once-per-year bookkeeping
  * @param params.storage - Storage interface for persistence (defaults to localStorage)
  * @param params.onCelebrate - Callback to trigger when celebration should happen
  * @returns Object indicating whether celebration was triggered and for which goal
@@ -108,7 +122,7 @@ export function checkGoalCelebration({
   isLoading,
   booksReadThisYear,
   currentGoal,
-  year = new Date().getFullYear(),
+  year,
   storage = typeof window !== "undefined" ? localStorage : { getItem: () => null, setItem: () => {} },
   onCelebrate,
 }: CheckGoalCelebrationParams): CheckGoalCelebrationResult {
@@ -140,20 +154,24 @@ export function checkGoalCelebration({
   return { shouldCelebrate: false, celebratedGoal: null };
 }
 
+/**
+ * Adds progress, differences and the current year's expected-by-today count to each goal history entry.
+ * `yearPosition` is today's place in the reader's year, as the server reports it; while it is unknown (the
+ * yearly stats haven't loaded) no entry has an expected-by-today count.
+ */
 export const enrichGoalHistory = (
   goalHistory: GoalHistoryEntry[],
-  referenceDate: Date = new Date(),
+  yearPosition: YearPosition | null,
 ): EnrichedGoalHistoryEntry[] => {
   if (goalHistory.length === 0) {
     return [];
   }
 
-  const currentYear = referenceDate.getFullYear();
   const reversed = goalHistory.toReversed();
   const result = reversed.map((entry, index) => {
     const expectedAtThisPoint =
-      entry.year === currentYear && entry.goal > 0
-        ? Math.round((entry.goal / getDaysInYear(referenceDate)) * getDayOfYear(referenceDate))
+      yearPosition !== null && entry.year === yearPosition.year && entry.goal > 0
+        ? expectedByToday(entry.goal, yearPosition)
         : null;
 
     return {

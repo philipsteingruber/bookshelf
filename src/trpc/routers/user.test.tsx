@@ -5,6 +5,7 @@ import type z from "zod";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingCalendarProgress } from "@/lib/reading";
 import type { bookCSVSchema } from "@/lib/schemas/import";
+import type { PagesReadByYear } from "@/lib/types";
 import {
   createFakeBook,
   createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
@@ -12,9 +13,34 @@ import {
   createFakeUser,
   createMockCaller,
 } from "@/lib/test-utils";
+import { buildPagesReadStats } from "@/lib/year-in-review/pages-read";
 import { userRouter } from "@/trpc/routers/user";
 
 const mockDate = new Date("2026-01-15T12:00:00Z");
+
+type FakeBookOverrides = Parameters<typeof createFakeBook>[0];
+/** A book as the Pages Read queries load it: with its progress entries alongside. */
+type FakeBookWithProgress = ReturnType<typeof createFakeBook> & { readingProgresses: ReadingCalendarProgress[] };
+
+/** A 100-page book (one page per percentage point) with its progress entries loaded alongside it. */
+const bookWithProgress = (
+  id: number,
+  entries: { createdAt: string; progress: number }[],
+  overrides: FakeBookOverrides = {},
+): FakeBookWithProgress => ({
+  ...createFakeBook({ id, title: `Book ${id}`, pageCount: 100, ...overrides }),
+  readingProgresses: entries.map(({ createdAt, progress }) => ({
+    bookId: id,
+    progress,
+    createdAt: new Date(createdAt),
+  })),
+});
+
+/** A book loaded with no progress entries. */
+const withoutProgress = (overrides: FakeBookOverrides = {}): FakeBookWithProgress => ({
+  ...createFakeBook(overrides),
+  readingProgresses: [],
+});
 
 describe("userRouter", () => {
   beforeEach(() => vi.clearAllMocks());
@@ -176,13 +202,196 @@ describe("userRouter", () => {
   describe("getYearlyBookStats", () => {
     beforeEach(() => vi.clearAllMocks());
 
+    describe("Pages Read", () => {
+      const now = new Date("2026-03-10T12:00:00Z");
+      const utcReader = createFakeUser({ timezone: "UTC" });
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(now);
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const pagesReadIn = (result: { pagesReadByYear: PagesReadByYear[] }, year: number): number =>
+        result.pagesReadByYear.find((entry) => entry.year === year)?.pages ?? 0;
+
+      it("counts pages logged this year in a book still being read", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 40 }], { status: "READING" }),
+        ]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(pagesReadIn(result, 2026)).toBe(40);
+      });
+
+      it("counts pages logged this year in an Abandoned Book", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 25 }], { status: "DNF" }),
+        ]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(pagesReadIn(result, 2026)).toBe(25);
+      });
+
+      it("counts only this year's pages of a book finished this year but mostly read last year", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2025-12-20T12:00:00Z", progress: 90 }], {
+            status: "READ",
+            finishedAt: new Date("2026-01-05T12:00:00Z"),
+          }),
+        ]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(pagesReadIn(result, 2026)).toBe(10);
+      });
+
+      it("counts pages of a book below the Reading Threshold", async () => {
+        const reader = createFakeUser({ timezone: "UTC", defaultReadingThreshold: 200 });
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: reader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], {
+            status: "READ",
+            finishedAt: new Date("2026-02-02T12:00:00Z"),
+          }),
+        ]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(pagesReadIn(result, 2026)).toBe(100);
+      });
+
+      it("leaves books marked private out of Pages Read", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
+        ]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(pagesReadIn(result, 2026)).toBe(20);
+      });
+
+      it("leaves books private through a Private Genre out of Pages Read", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], {
+            genres: [{ name: "Erotica", isPrivate: true }],
+          }),
+        ]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(pagesReadIn(result, 2026)).toBe(20);
+      });
+
+      it("reports the current year's Pages Read equal to its Reading Calendar total", async () => {
+        const books = [
+          bookWithProgress(1, [
+            { createdAt: "2025-11-20T12:00:00Z", progress: 30 },
+            { createdAt: "2026-01-10T12:00:00Z", progress: 55 },
+            { createdAt: "2026-02-14T12:00:00Z", progress: 70 },
+          ]),
+          bookWithProgress(2, [{ createdAt: "2026-03-01T12:00:00Z", progress: 15 }], {
+            status: "READ",
+            finishedAt: new Date("2026-03-02T12:00:00Z"),
+          }),
+        ];
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
+
+        const calendar = await caller.getReadingCalendar();
+        const result = await caller.getYearlyBookStats();
+
+        const calendarTotal = calendar.days.reduce((sum, day) => sum + day.pages, 0);
+        expect(pagesReadIn(result, 2026)).toBe(calendarTotal);
+      });
+
+      it("reports Pages Read for an earlier year with reading in it", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [
+            { createdAt: "2024-06-01T12:00:00Z", progress: 30 },
+            { createdAt: "2025-06-01T12:00:00Z", progress: 80 },
+          ]),
+        ]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(pagesReadIn(result, 2024)).toBe(30);
+      });
+
+      it("reports an earlier year's Pages Read equal to its Year in Review Pages Read total", async () => {
+        const books = [
+          bookWithProgress(1, [
+            { createdAt: "2024-12-20T12:00:00Z", progress: 20 },
+            { createdAt: "2025-03-10T12:00:00Z", progress: 65 },
+          ]),
+          bookWithProgress(2, [{ createdAt: "2025-07-01T12:00:00Z", progress: 40 }], {
+            status: "READ",
+            finishedAt: new Date("2025-08-01T12:00:00Z"),
+          }),
+          bookWithProgress(3, [{ createdAt: "2025-09-01T12:00:00Z", progress: 30 }], { status: "DNF" }),
+        ];
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
+
+        const result = await caller.getYearlyBookStats();
+
+        const yearInReview = buildPagesReadStats({
+          year: 2025,
+          books,
+          progress: books.flatMap((book) => book.readingProgresses),
+          settings: { timezone: "UTC" },
+        });
+        expect(pagesReadIn(result, 2025)).toBe(yearInReview.pagesRead.total);
+      });
+
+      it("reports the current year even before any reading in it", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(result.pagesReadByYear).toEqual([{ year: 2026, pages: 0 }]);
+      });
+    });
+
+    describe("current year", () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it("reports the reader's new year when UTC is still in the old one", async () => {
+        vi.useFakeTimers();
+        // 06:00 Jan 1 2027 in Pacific/Auckland (UTC+13) while UTC is still on Dec 31 2026
+        vi.setSystemTime(new Date("2026-12-31T17:00:00Z"));
+        const reader = createFakeUser({ timezone: "Pacific/Auckland" });
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: reader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+        const result = await caller.getYearlyBookStats();
+
+        expect(result.yearPosition).toEqual({ year: 2027, dayOfYear: 1, daysInYear: 365 });
+      });
+    });
+
     it("returns booksFinishedByYear grouped by year", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       const books = [
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 250 }),
-        createFakeBook({ status: "READ", finishedAt: new Date("2024-03-10"), pageCount: 400 }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 250 }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2024-03-10"), pageCount: 400 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -200,7 +409,7 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ timezone: "America/New_York" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
-      const books = [createFakeBook({ status: "READ", finishedAt: new Date("2025-01-01T03:00:00Z"), pageCount: 300 })];
+      const books = [withoutProgress({ status: "READ", finishedAt: new Date("2025-01-01T03:00:00Z"), pageCount: 300 })];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
 
@@ -216,8 +425,8 @@ describe("userRouter", () => {
       });
 
       const books = [
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300 }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -231,9 +440,9 @@ describe("userRouter", () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
       const books = [
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300, privacyMode: "PUBLIC" }),
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 300, privacyMode: "PRIVATE" }),
-        createFakeBook({
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300, privacyMode: "PUBLIC" }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 300, privacyMode: "PRIVATE" }),
+        withoutProgress({
           status: "READ",
           finishedAt: new Date("2024-03-10"),
           pageCount: 300,
@@ -247,21 +456,6 @@ describe("userRouter", () => {
       const result = await caller.getYearlyBookStats();
 
       expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
-    });
-
-    it("leaves Private Books out of the pages finished per year", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
-
-      const books = [
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300, privacyMode: "PUBLIC" }),
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 250, privacyMode: "PRIVATE" }),
-      ];
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
-
-      const result = await caller.getYearlyBookStats();
-
-      expect(result.pagesFinishedByYear).toEqual([{ year: 2025, pages: 300 }]);
     });
 
     it("returns empty array when no finished books exist", async () => {
@@ -284,8 +478,8 @@ describe("userRouter", () => {
       });
 
       const books = [
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 150 }),
-        createFakeBook({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 150 }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
       ];
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
@@ -296,7 +490,7 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
-    it("only queries finished or previously-finished books for current user", async () => {
+    it("only queries the current user's books", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -304,12 +498,7 @@ describe("userRouter", () => {
       await caller.getYearlyBookStats();
 
       expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            userId: mockUser.id,
-            finishedAt: { not: null },
-          },
-        }),
+        expect.objectContaining({ where: expect.objectContaining({ userId: mockUser.id }) }),
       );
     });
   });
@@ -392,20 +581,6 @@ describe("userRouter", () => {
     });
     afterEach(() => {
       vi.useRealTimers();
-    });
-
-    /** A 100-page book (one page per percentage point) with its progress entries loaded alongside it. */
-    const bookWithProgress = (
-      id: number,
-      entries: { createdAt: string; progress: number }[],
-      overrides: Parameters<typeof createFakeBook>[0] = {},
-    ): ReturnType<typeof createFakeBook> & { readingProgresses: ReadingCalendarProgress[] } => ({
-      ...createFakeBook({ id, title: `Book ${id}`, pageCount: 100, ...overrides }),
-      readingProgresses: entries.map(({ createdAt, progress }) => ({
-        bookId: id,
-        progress,
-        createdAt: new Date(createdAt),
-      })),
     });
 
     it("returns only the current year's reading days", async () => {

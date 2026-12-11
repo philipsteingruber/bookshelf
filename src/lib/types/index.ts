@@ -6,7 +6,9 @@ export type {
   EnrichedGoalHistoryEntry,
   GoalHistoryEntry,
   ReadingGoalHistoryEntry,
+  PagesReadByYear,
   ReadingGoalStats,
+  YearPosition,
 } from "./goals";
 export type { BookCSVRow, CSVImportData, GoalCSVRow, ImportFormat, ImportResults, ProgressCSVRow } from "./import";
 export type {

@@ -1,19 +1,52 @@
 import z from "zod";
 
-import { isBookPrivate, notPrivateBookWhere, PRIVACY_GENRES_INCLUDE, PRIVACY_SELECT } from "@/lib/book";
+import type { PrismaClient } from "@/generated/prisma/client";
+import { isBookPrivate, notPrivateBookWhere, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
 import {
   buildCurrentYearReadingCalendar,
+  calculatePagesReadByYear,
   calculateYearlyStats,
   computeReadingStats,
   getYearInTimezone,
+  getYearPositionInTimezone,
   READING_STATS_BOOK_SELECT,
 } from "@/lib/reading";
+import type { ReadingCalendarBook, ReadingCalendarProgress } from "@/lib/reading";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 
 import { authedProcedure, createTRPCRouter } from "../init";
+
+/**
+ * The reader's non-private books with all of their progress, not only this year's: an earlier entry is the
+ * baseline for a day's pages. Every Pages Read calculation loads its books here.
+ */
+const findCountedBooksWithProgress = async (
+  db: PrismaClient,
+  userId: string,
+): Promise<{ books: CountedBook[]; progress: ReadingCalendarProgress[] }> => {
+  const books = await db.book.findMany({
+    // Only narrows the rows fetched: isBookPrivate below is the source of truth
+    where: { userId, AND: [notPrivateBookWhere] },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      pageCount: true,
+      finishedAt: true,
+      ...PRIVACY_SELECT,
+      readingProgresses: { select: { bookId: true, progress: true, createdAt: true } },
+    },
+  });
+  // Private Books count toward no reading stat (ADR 0003)
+  const countedBooks = books.filter((book) => !isBookPrivate(book));
+
+  return { books: countedBooks, progress: countedBooks.flatMap((book) => book.readingProgresses) };
+};
+
+type CountedBook = ReadingCalendarBook & { title: string };
 
 export const userRouter = createTRPCRouter({
   setReadingGoal: authedProcedure.input(z.number().int().positive()).mutation(async ({ ctx, input: newGoal }) => {
@@ -109,22 +142,20 @@ export const userRouter = createTRPCRouter({
   getYearlyBookStats: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Getting yearly book stats");
 
-    const threshold = ctx.currentUser.defaultReadingThreshold;
+    const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
 
-    const books = await ctx.db.book.findMany({
-      where: {
-        userId: ctx.currentUser.id,
-        finishedAt: { not: null },
-      },
-      include: PRIVACY_GENRES_INCLUDE,
-    });
-    const nonPrivateBooks = books.filter((book) => !isBookPrivate(book));
+    // Every book, not only finished ones: Pages Read counts books still being read and Abandoned Books
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id);
 
-    const stats = calculateYearlyStats(nonPrivateBooks, threshold, ctx.currentUser.timezone);
+    const now = new Date();
+    const stats = calculateYearlyStats(books, threshold, timezone);
+    const pagesReadByYear = calculatePagesReadByYear({ now, timezone, books, progress });
 
     return {
       booksFinishedByYear: stats.booksFinishedByYear,
-      pagesFinishedByYear: stats.pagesFinishedByYear,
+      pagesReadByYear,
+      // The reader's year, so goal stats never take "this year" from the browser clock
+      yearPosition: getYearPositionInTimezone(now, timezone),
     };
   }),
 
@@ -158,28 +189,13 @@ export const userRouter = createTRPCRouter({
   getReadingCalendar: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Getting the current year's Reading Calendar");
 
-    // All progress, not only this year's: an earlier entry is the baseline for a day's pages
-    const books = await ctx.db.book.findMany({
-      // Only narrows the rows fetched: isBookPrivate below is the source of truth
-      where: { userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
-      select: {
-        id: true,
-        title: true,
-        status: true,
-        pageCount: true,
-        finishedAt: true,
-        ...PRIVACY_SELECT,
-        readingProgresses: { select: { bookId: true, progress: true, createdAt: true } },
-      },
-    });
-    // Private Books count toward no reading stat (ADR 0003)
-    const countedBooks = books.filter((book) => !isBookPrivate(book));
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id);
 
     return buildCurrentYearReadingCalendar({
       now: new Date(),
       timezone: ctx.currentUser.timezone,
-      books: countedBooks,
-      progress: countedBooks.flatMap((book) => book.readingProgresses),
+      books,
+      progress,
     });
   }),
 

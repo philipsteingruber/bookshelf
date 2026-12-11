@@ -4,6 +4,8 @@ import type { ReadingCalendarBook, ReadingCalendarInput, ReadingCalendarProgress
 import {
   buildCurrentYearReadingCalendar,
   buildReadingCalendarDays,
+  calculatePagesReadByYear,
+  sumPagesRead,
   withReadingCalendarLevels,
 } from "./reading-calendar";
 
@@ -225,5 +227,63 @@ describe("buildCurrentYearReadingCalendar", () => {
     });
 
     expect(result.days.map((day) => day.level)).toEqual([1, 4]);
+  });
+});
+
+describe("sumPagesRead", () => {
+  it("adds up the pages of every Reading Calendar day", () => {
+    const days = [
+      { date: "2025-03-01", pages: 40, pagesByBook: { 1: 40 } },
+      { date: "2025-03-02", pages: 25, pagesByBook: { 1: 10, 2: 15 } },
+    ];
+
+    expect(sumPagesRead(days)).toBe(65);
+  });
+
+  it("returns 0 for a year without reading days", () => {
+    expect(sumPagesRead([])).toBe(0);
+  });
+});
+
+describe("calculatePagesReadByYear", () => {
+  const now = new Date("2026-03-10T12:00:00Z");
+
+  it("reports each year's Pages Read as the sum of its Reading Calendar days", () => {
+    const progress = [makeProgress("2025-11-01T12:00:00Z", 10), makeProgress("2026-02-01T12:00:00Z", 35)];
+
+    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
+
+    expect(result).toEqual([
+      { year: 2026, pages: 25 },
+      { year: 2025, pages: 10 },
+    ]);
+  });
+
+  it("reports the year a READ book was finished in even without progress logged that year", () => {
+    const books = [makeBook({ pageCount: 100, status: "READ", finishedAt: new Date("2024-05-01T12:00:00Z") })];
+
+    const result = calculatePagesReadByYear({ now, timezone: "UTC", books, progress: [] });
+
+    expect(result).toContainEqual({ year: 2024, pages: 100 });
+  });
+
+  it("reports the current year with no Pages Read before any reading in it", () => {
+    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [], progress: [] });
+
+    expect(result).toEqual([{ year: 2026, pages: 0 }]);
+  });
+
+  it("takes the current year from the reader's timezone", () => {
+    // 06:00 on 1 January 2027 in Auckland while UTC is still on 31 December 2026
+    const newYearsMorning = new Date("2026-12-31T17:00:00Z");
+
+    const result = calculatePagesReadByYear({
+      now: newYearsMorning,
+      timezone: "Pacific/Auckland",
+      books: [],
+      progress: [],
+    });
+
+    expect(result).toEqual([{ year: 2027, pages: 0 }]);
   });
 });

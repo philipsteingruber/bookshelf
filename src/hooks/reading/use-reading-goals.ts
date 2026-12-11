@@ -2,13 +2,26 @@
 
 import { useCallback, useEffect, useMemo } from "react";
 
-import { getDayOfYear, getDaysInYear } from "date-fns";
 import { toast } from "sonner";
 
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { buildGoalHistory, calculateReadingGoalStats, checkGoalCelebration, enrichGoalHistory } from "@/lib/reading";
-import type { EnrichedGoalHistoryEntry } from "@/lib/types";
+import type { EnrichedGoalHistoryEntry, ReadingGoalStats } from "@/lib/types";
 import { trpc } from "@/trpc/client";
+
+/** Goal stats while the reader's year hasn't arrived from the server; the callers show a loading state. */
+const EMPTY_READING_GOAL_STATS: ReadingGoalStats = {
+  currentGoal: 0,
+  booksReadThisYear: 0,
+  pagesReadThisYear: 0,
+  onPaceForBooks: 0,
+  onPaceForPages: 0,
+  progressPercentage: 0,
+  booksRemaining: 0,
+  isOnTrack: true,
+  paceMessage: "",
+  expectedAtThisPoint: 0,
+};
 
 interface UseReadingGoalsReturn {
   currentGoal: number;
@@ -81,53 +94,62 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
 
   const { data, isPending: isCalculatingYearlyStats } = trpc.user.getYearlyBookStats.useQuery();
   const booksFinishedByYear = data?.booksFinishedByYear;
-  const pagesFinishedByYear = data?.pagesFinishedByYear;
+  const pagesReadByYear = data?.pagesReadByYear;
+  // The reader's year from the server, never the browser clock; until it arrives every stat stays empty
+  const yearPosition = data?.yearPosition;
 
   const goalHistory = useMemo(
     () =>
       buildGoalHistory({
         readingGoalHistory,
         booksFinishedByYear: booksFinishedByYear ?? [],
-        pagesFinishedByYear: pagesFinishedByYear ?? [],
+        pagesReadByYear: pagesReadByYear ?? [],
       }),
-    [readingGoalHistory, booksFinishedByYear, pagesFinishedByYear],
+    [readingGoalHistory, booksFinishedByYear, pagesReadByYear],
   );
 
-  const enrichedGoalHistory = useMemo(() => enrichGoalHistory(goalHistory), [goalHistory]);
+  const enrichedGoalHistory = useMemo(
+    () => enrichGoalHistory(goalHistory, yearPosition ?? null),
+    [goalHistory, yearPosition],
+  );
 
   const {
     currentGoal,
     isOnTrack,
     booksReadThisYear,
+    pagesReadThisYear,
+    onPaceForBooks,
+    onPaceForPages,
     paceMessage,
     progressPercentage,
     booksRemaining,
     expectedAtThisPoint,
   } = useMemo(
-    () => calculateReadingGoalStats(booksFinishedByYear ?? [], readingGoal),
-    [booksFinishedByYear, readingGoal],
+    () =>
+      yearPosition
+        ? calculateReadingGoalStats({
+            booksFinishedByYear: booksFinishedByYear ?? [],
+            pagesReadByYear: pagesReadByYear ?? [],
+            readingGoal,
+            yearPosition,
+          })
+        : EMPTY_READING_GOAL_STATS,
+    [booksFinishedByYear, pagesReadByYear, readingGoal, yearPosition],
   );
 
-  const { pagesReadThisYear, onPaceForBooks, onPaceForPages } = useMemo(() => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const dayOfYear = getDayOfYear(now);
-    const daysInYear = getDaysInYear(now);
+  const celebrationYear = yearPosition?.year;
+  const isLoadingGoalStats = fetchingReadingGoal || fetchingReadingGoalHistory || isCalculatingYearlyStats;
 
-    const pagesThisYear = pagesFinishedByYear?.find((p) => p.year === currentYear)?.pages ?? 0;
-
-    return {
-      pagesReadThisYear: pagesThisYear,
-      onPaceForBooks: Math.round((booksReadThisYear / dayOfYear) * daysInYear),
-      onPaceForPages: Math.round((pagesThisYear / dayOfYear) * daysInYear),
-    };
-  }, [booksReadThisYear, pagesFinishedByYear]);
-
+  // An effect because the toast and its localStorage bookkeeping sync with an external system once the goal
+  // data has loaded; no user event marks the moment the goal is reached.
   useEffect(() => {
+    if (celebrationYear === undefined) return;
+
     checkGoalCelebration({
-      isLoading: fetchingReadingGoal || fetchingReadingGoalHistory || isCalculatingYearlyStats,
+      isLoading: isLoadingGoalStats,
       booksReadThisYear,
       currentGoal,
+      year: celebrationYear,
       onCelebrate: (goal) => {
         toast.success("Congratulations!", {
           description: `You've reached your reading goal of ${goal} books!`,
@@ -136,7 +158,7 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
         });
       },
     });
-  }, [booksReadThisYear, currentGoal, fetchingReadingGoal, fetchingReadingGoalHistory, isCalculatingYearlyStats]);
+  }, [booksReadThisYear, currentGoal, celebrationYear, isLoadingGoalStats]);
 
   return {
     currentGoal,

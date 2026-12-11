@@ -4,7 +4,12 @@ import React from "react";
 
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import type { ReadingCalendarDayBook, ReadingCalendarLevel, ReadingCalendarShadedDay } from "@/lib/reading";
-import { buildReadingCalendarWeeks, describeReadingCalendarDay, moveReadingCalendarFocus } from "@/lib/reading";
+import {
+  buildReadingCalendarWeeks,
+  describeReadingCalendarDay,
+  moveReadingCalendarFocus,
+  sumPagesRead,
+} from "@/lib/reading";
 import { cn } from "@/lib/utils";
 
 /** A day the grid draws: its shade, and the books read on it when the grid shows each day's detail. */
@@ -68,7 +73,7 @@ const Swatch = ({ className }: { className: string }): React.ReactElement => (
 );
 
 const describeYear = (year: number, days: ReadingCalendarGridDay[], today: string | undefined): string => {
-  const pages = days.reduce((sum, day) => sum + day.pages, 0);
+  const pages = sumPagesRead(days);
   const dayWord = days.length === 1 ? "day" : "days";
   const soFar = today ? " so far" : "";
   return days.length === 0

@@ -1,5 +1,6 @@
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { calculatePagesFromProgress } from "@/lib/book";
+import type { PagesReadByYear } from "@/lib/types/goals";
 
 import { getYearInTimezone, toDateKey } from "./reading-stats-utils";
 
@@ -70,6 +71,49 @@ export const buildReadingCalendarDays = ({
     });
 
   return [...daysByDate.values()];
+};
+
+/**
+ * A year's Pages Read: the sum of its Reading Calendar days. Every Pages Read total (the Reading Calendar,
+ * the Year in Review and the reading goal stats) goes through here, so they can never disagree.
+ */
+export const sumPagesRead = (days: Pick<ReadingCalendarDay, "pages">[]): number =>
+  days.reduce((sum, day) => sum + day.pages, 0);
+
+export interface PagesReadByYearInput {
+  /** The current time; the current year is taken from it in the reader's timezone and always reported. */
+  now: Date;
+  timezone: string;
+  books: ReadingCalendarBook[];
+  /** All of the reader's progress on those books. */
+  progress: ReadingCalendarProgress[];
+}
+
+/**
+ * Pages Read for every year with reading in it, plus the current year, newest first. Each year is the sum
+ * of its Reading Calendar days, so it always equals that year's Reading Calendar total.
+ * Callers filter out Private Books before calling.
+ */
+export const calculatePagesReadByYear = ({
+  now,
+  timezone,
+  books,
+  progress,
+}: PagesReadByYearInput): PagesReadByYear[] => {
+  const finishDates = books.flatMap((book) =>
+    book.status === "READ" && book.finishedAt != null ? [book.finishedAt] : [],
+  );
+  const years = new Set([
+    getYearInTimezone(now, timezone),
+    ...[...progress.map((entry) => entry.createdAt), ...finishDates].map((date) => getYearInTimezone(date, timezone)),
+  ]);
+
+  return [...years]
+    .sort((a, b) => b - a)
+    .map((year) => ({
+      year,
+      pages: sumPagesRead(buildReadingCalendarDays({ year, timezone, books, progress })),
+    }));
 };
 
 /** A day's shade: 0 for no reading, then 1 (least) to 4 (most) relative to the year's other reading days. */
