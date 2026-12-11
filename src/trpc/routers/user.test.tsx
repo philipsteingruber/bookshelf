@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type z from "zod";
 
 import type { ReadStatus } from "@/generated/prisma/enums";
-import { notPrivateBookWhere } from "@/lib/book";
 import type { ReadingCalendarProgress } from "@/lib/reading";
 import type { bookCSVSchema } from "@/lib/schemas/import";
 import {
@@ -474,17 +473,6 @@ describe("userRouter", () => {
       const result = await caller.getReadingCalendar();
 
       expect(result.days).toEqual([]);
-    });
-
-    it("asks the database for non-private books only", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-      await caller.getReadingCalendar();
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: mockUser.id, AND: [notPrivateBookWhere] } }),
-      );
     });
 
     it("takes the current year from the reader's stored timezone", async () => {

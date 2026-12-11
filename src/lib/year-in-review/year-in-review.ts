@@ -29,7 +29,6 @@ export type YearInReviewInputProgress = ReadingProgressWithBook & { book: Privac
  * and the year's Finished Books are picked.
  */
 export interface YearInReviewInput extends Omit<StatInput<YearInReviewBook>, "finishedBooks" | "books" | "progress"> {
-  now: Date;
   /** All of the reader's books, Private Books included. */
   books: YearInReviewInputBook[];
   /** All of the reader's logged progress, including progress on Private Books. */
@@ -65,7 +64,7 @@ const getFinishedBooksInYear = ({
  * Builds the Year in Review for one year from plain data (no I/O). Each stat is its own module,
  * combined from the list in `stats.ts`: add new stats there, not here.
  */
-export const buildYearInReview = ({ now, books, progress, ...rest }: YearInReviewInput): YearInReviewResult => {
+export const buildYearInReview = ({ books, progress, ...rest }: YearInReviewInput): YearInReviewResult => {
   // Private Books contribute nothing to a Year in Review (ADR 0003): drop them and their progress before any stat runs
   const input = {
     ...rest,
@@ -79,7 +78,7 @@ export const buildYearInReview = ({ now, books, progress, ...rest }: YearInRevie
     eligible: true,
     review: {
       year: input.year,
-      isInProgress: getYearInTimezone(now, input.settings.timezone) === input.year,
+      isInProgress: getYearInTimezone(input.now, input.settings.timezone) === input.year,
       stats: buildStats({ ...input, finishedBooks }),
     },
   };

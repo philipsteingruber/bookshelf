@@ -10,11 +10,12 @@ interface ReadingCalendarSlideProps {
 }
 
 /**
- * The year's Reading Calendar as a static grid: no tooltips or focusable cells, and it fits the slide's width
+ * The year's Reading Calendar as a static grid: no popovers or focusable cells, and it fits the slide's width
  * with no scroll container, so taps and swipes still move the Story. The grid's caption is the text alternative.
+ * For the year in progress, the days after today show as not yet come.
  */
 const ReadingCalendarSlide = ({ stat, year, isInProgress }: ReadingCalendarSlideProps): React.ReactElement => {
-  const { days, readingDays } = stat;
+  const { days, readingDays, today } = stat;
 
   return (
     <SlideFrame eyebrow={isInProgress ? "Reading Calendar so far" : "Reading Calendar"}>
@@ -22,7 +23,7 @@ const ReadingCalendarSlide = ({ stat, year, isInProgress }: ReadingCalendarSlide
         {isInProgress ? "You've read on " : "You read on "}
         <span className="tabular-nums">{readingDays.toLocaleString("en-US")}</span> {readingDays === 1 ? "day" : "days"}
       </p>
-      <ReadingCalendarGrid year={year} days={days} fit="width" className="max-w-3xl" />
+      <ReadingCalendarGrid year={year} days={days} today={today} fit="width" />
     </SlideFrame>
   );
 };

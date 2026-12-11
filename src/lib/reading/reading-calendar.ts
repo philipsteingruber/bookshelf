@@ -83,12 +83,21 @@ const quantile = (sorted: number[], q: number): number => {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
 };
 
+/** A Reading Calendar day with reading on it and its shade, as every Reading Calendar grid draws it. */
+export interface ReadingCalendarShadedDay {
+  /** YYYY-MM-DD in the reader's timezone. */
+  date: string;
+  /** The day's Pages Read across every book. */
+  pages: number;
+  level: ReadingCalendarLevel;
+}
+
 /**
- * Adds each day's shade level. The cut points are the quartiles of the reading days' pages, so the shading
- * is relative to the reader's own year: a day takes one level more for each cut point it exceeds. Days tied
- * at a cut point stay in the lower level, so a year of mostly equal days doesn't shade them all darkest. The
- * year's busiest days are always the darkest, even when they are its only reading days. Days without reading
- * get level 0.
+ * Adds each day's shade level, relative to the reader's own year. The cut points are the lower quartile,
+ * median and upper quartile of the reading days' pages: a reading day starts at level 1 and takes one level
+ * more for each cut point its pages are strictly greater than, so a day equal to a cut point stays below it.
+ * Days whose pages equal the year's most are level 4 whatever the cut points, so a year where every reading
+ * day has the same pages shades them all darkest. Days without reading get level 0.
  */
 export const withReadingCalendarLevels = <T extends { pages: number }>(
   days: T[],
@@ -134,7 +143,7 @@ export interface CurrentYearReadingCalendar {
   year: number;
   /** Today as YYYY-MM-DD in the reader's timezone; later days of the year have not come yet. */
   today: string;
-  days: { date: string; pages: number; level: ReadingCalendarLevel; books: ReadingCalendarDayBook[] }[];
+  days: (ReadingCalendarShadedDay & { books: ReadingCalendarDayBook[] })[];
 }
 
 /** The current year's Reading Calendar in the reader's timezone: each reading day, its shade and its books. */
@@ -157,7 +166,8 @@ export const buildCurrentYearReadingCalendar = ({
       level,
       books: Object.entries(pagesByBook).map(([bookId, bookPages]) => {
         const title = titles.get(Number(bookId));
-        // Only books passed in can credit pages, so a missing title is a bug, not a book to show untitled
+        // A deliberate invariant, not input validation: only books passed in can credit pages, so a missing
+        // title is a bug here. It surfaces from the router as an internal error rather than an untitled book.
         if (title === undefined) throw new Error(`Reading Calendar day ${date} credits unknown book ${bookId}`);
         return { id: Number(bookId), title, pages: bookPages };
       }),

@@ -1,16 +1,13 @@
-import { buildReadingCalendarDays } from "@/lib/reading";
+import { buildReadingCalendarDays, monthIndexOfDateKey } from "@/lib/reading";
 import type { ReadingCalendarBook, ReadingCalendarProgress } from "@/lib/reading";
 
 import { defineStat } from "./stat-module";
 import type { YearInReviewStats } from "./stats";
 
-export type PagesReadBook = ReadingCalendarBook;
-export type PagesReadProgress = ReadingCalendarProgress;
-
 export interface PagesReadInput {
   year: number;
-  books: PagesReadBook[];
-  progress: PagesReadProgress[];
+  books: ReadingCalendarBook[];
+  progress: ReadingCalendarProgress[];
   settings: { timezone: string };
 }
 
@@ -36,9 +33,7 @@ const calculatePagesByMonth = ({ year, books, progress, settings: { timezone } }
   const pagesByMonth: number[] = Array.from({ length: MONTHS_IN_YEAR }, () => 0);
 
   buildReadingCalendarDays({ year, timezone, books, progress }).forEach((day) => {
-    // A day's date key is YYYY-MM-DD, so its month is characters 5-6
-    const monthIndex = parseInt(day.date.slice(5, 7), 10) - 1;
-    pagesByMonth[monthIndex] += day.pages;
+    pagesByMonth[monthIndexOfDateKey(day.date)] += day.pages;
   });
 
   return pagesByMonth;

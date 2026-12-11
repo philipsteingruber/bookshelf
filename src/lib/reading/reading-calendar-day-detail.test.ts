@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { describeReadingCalendarDay } from "./reading-calendar-day-detail";
 
 describe("describeReadingCalendarDay", () => {
-  it("names the day with its weekday, day, month and year", () => {
+  it("writes the day out in full, weekday first", () => {
     const result = describeReadingCalendarDay({ date: "2026-02-04", day: null, isFuture: false });
 
     expect(result.date).toBe("Wednesday 4 February 2026");
