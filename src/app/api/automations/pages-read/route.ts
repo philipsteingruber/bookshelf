@@ -7,7 +7,7 @@ import { computePagesRead } from "@/lib/automations/pages-read";
 import prisma from "@/lib/prisma";
 
 /**
- * Read-only year-to-date pages-read-per-day series, with a 7-day rolling
+ * Read-only year-to-date pages-read-per-day series, with a 14-day rolling
  * average, for Nucleus's dashboard chart. The derivation (progress deltas ×
  * page count) lives in src/lib/automations/pages-read.ts.
  *
@@ -16,7 +16,7 @@ import prisma from "@/lib/prisma";
  * sync with nothing scheduled that could quietly stop running.
  */
 
-const WINDOW_DAYS = 7;
+const WINDOW_DAYS = 14;
 
 export async function GET(req: NextRequest): Promise<Response> {
   const auth = await resolveAutomationUser(req, "pages-read");
