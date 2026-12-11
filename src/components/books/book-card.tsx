@@ -4,9 +4,10 @@ import Image from "next/image";
 import Link from "next/link";
 
 import BookCoverFallback from "@/components/books/book-cover-fallback";
+import BookGenres from "@/components/books/book-genres";
 import PrivateBadge from "@/components/books/private-badge";
 import { useImageError } from "@/hooks/ui";
-import type { BookWithSeries, WithPrivacy } from "@/lib/types/book";
+import type { BookWithPrivacy } from "@/lib/types/book";
 import { formatSeriesIndex } from "@/lib/book";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -17,10 +18,17 @@ import { StarRating } from "../ui/star-rating";
 
 import ReadStatusButton from "./readstatus-button";
 
+/** How many Genres a card shows before folding the rest into a "+N" badge. */
+export const CARD_GENRE_LIMIT = 2;
+
+/** The Genre limit on a card too narrow for CARD_GENRE_LIMIT badges to show their names whole. */
+export const NARROW_CARD_GENRE_LIMIT = 1;
+
 interface BookCardProps {
-  book: WithPrivacy<BookWithSeries>;
+  book: BookWithPrivacy;
   showStatusButton: boolean;
   showRating?: boolean;
+  showGenres?: boolean;
   className?: string;
   wrapperClassName?: string;
   preload?: boolean;
@@ -31,6 +39,7 @@ const BookCard = ({
   book,
   showStatusButton,
   showRating = false,
+  showGenres = false,
   className,
   wrapperClassName,
   preload,
@@ -81,6 +90,18 @@ const BookCard = ({
                 ? `${book.series.name} #${formatSeriesIndex(book.seriesIndex)}`
                 : "\u00A0"}
             </p>
+            {showGenres && (
+              // Reserved even when empty, so cards in a grid row keep one height and late-synced Genres don't shift it.
+              // The row's own width picks the list: two badges need about 12rem before short names truncate.
+              <div data-testid="genre-row" className="@container h-[22px]">
+                <div data-testid="genre-list-narrow" className="@min-[12rem]:hidden">
+                  <BookGenres genres={book.genres} max={NARROW_CARD_GENRE_LIMIT} />
+                </div>
+                <div data-testid="genre-list-wide" className="hidden @min-[12rem]:block">
+                  <BookGenres genres={book.genres} max={CARD_GENRE_LIMIT} />
+                </div>
+              </div>
+            )}
             {showRating && (
               <div className="h-[20px]">
                 {book.rating !== null && <StarRating value={book.rating} onChange={() => {}} readOnly />}

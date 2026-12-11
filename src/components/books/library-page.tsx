@@ -178,7 +178,7 @@ const LibraryPage = (): React.ReactElement => {
       />
       <div className="grid w-full grid-cols-2 items-center gap-4 px-4 pt-4 sm:grid-cols-3 md:w-5/6 md:grid-cols-4 md:px-0 xl:grid-cols-5 2xl:grid-cols-6">
         {books.map((book) => (
-          <BookCard key={book.id} book={book} showStatusButton showRating />
+          <BookCard key={book.id} book={book} showStatusButton showRating showGenres />
         ))}
       </div>
       {books.length > 0 && (
@@ -269,7 +269,7 @@ const LibraryFilterPicker = ({
             value={inputSearch}
             onChange={onSearchChange}
             className="dark:bg-background border-0 focus-visible:ring-0"
-            placeholder="Search"
+            placeholder="Search by title, author, series, ISBN or genre"
             autoFocus
           />
         </div>
