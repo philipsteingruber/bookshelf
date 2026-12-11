@@ -4,9 +4,9 @@ import Image from "next/image";
 import Link from "next/link";
 
 import BookCoverFallback from "@/components/books/book-cover-fallback";
+import BookGenres from "@/components/books/book-genres";
 import PrivateBadge from "@/components/books/private-badge";
 import { useImageError } from "@/hooks/ui";
-import BookGenres from "@/components/books/book-details/book-genres";
 import type { BookWithPrivacy } from "@/lib/types/book";
 import { formatSeriesIndex } from "@/lib/book";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
