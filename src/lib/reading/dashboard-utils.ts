@@ -10,6 +10,8 @@ export const getDashboardMaxReadingBooksCount = (breakPoint: BreakPoint): number
       return 2;
     case "xl":
       return 3;
+    case "xl-wide":
+      return 3;
     case "2xl":
       return 3;
   }
@@ -24,6 +26,8 @@ export const getDashboardMaxReadNextBooksCount = (breakPoint: BreakPoint): numbe
       return 2;
     case "xl":
       return 3;
+    case "xl-wide":
+      return 4;
     case "2xl":
       return 5;
   }
@@ -38,6 +42,8 @@ export const getDashboardRecentlyReadBooksCount = (breakPoint: BreakPoint): numb
       return 2;
     case "xl":
       return 2;
+    case "xl-wide":
+      return 3;
     case "2xl":
       return 3;
   }
