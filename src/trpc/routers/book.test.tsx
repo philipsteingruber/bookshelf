@@ -658,6 +658,11 @@ describe("bookRouter", () => {
       skip: 0,
     };
 
+    // The where-clause condition a book matches when any linked Genre's name contains the search.
+    const genreMatch = (search: string): Prisma.BookWhereInput => ({
+      genres: { some: { name: { contains: search, mode: "insensitive" } } },
+    });
+
     beforeEach(() => vi.clearAllMocks());
 
     it("returns all books when no filters applied", async () => {
@@ -735,7 +740,7 @@ describe("bookRouter", () => {
             { author: { contains: "filter", mode: "insensitive" } },
             { series: { name: { contains: "filter", mode: "insensitive" } } },
             { isbn: { contains: "filter", mode: "insensitive" } },
-            { genres: { some: { name: { contains: "filter", mode: "insensitive" } } } },
+            genreMatch("filter"),
           ],
         },
         ...baseQuery,
@@ -873,7 +878,7 @@ describe("bookRouter", () => {
             { author: { contains: "book", mode: "insensitive" } },
             { series: { name: { contains: "book", mode: "insensitive" } } },
             { isbn: { contains: "book", mode: "insensitive" } },
-            { genres: { some: { name: { contains: "book", mode: "insensitive" } } } },
+            genreMatch("book"),
           ],
         },
         orderBy: { titleSort: "desc" },
@@ -977,104 +982,35 @@ describe("bookRouter", () => {
     });
 
     describe("Genre search", () => {
-      // The where-clause condition a book matches when any linked Genre's name contains the search.
-      const genreMatch = (search: string): Prisma.BookWhereInput => ({
-        genres: { some: { name: { contains: search, mode: "insensitive" } } },
-      });
+      // Prisma is mocked, so these tests pin the query the router sends rather than the rows it gets back.
+      // Returning a book once when several of its Genres match is guaranteed by Prisma's `some` relation filter.
 
-      const horrorBook = createFakeBook({
-        title: "The Shining",
-        author: "Stephen King",
-        genres: [{ name: "Horror", isPrivate: false }],
-      });
-
-      it("returns a book whose only match is a Genre name", async () => {
+      it("includes a case-insensitive Genre name condition in the search", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([horrorBook]);
-
-        const result = await caller.getBooks({ search: "Horror" });
-
-        expect(result.books).toEqual([withEffectivePrivacy(horrorBook)]);
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({
-              OR: expect.arrayContaining([
-                { genres: { some: { name: expect.objectContaining({ contains: "Horror" }) } } },
-              ]),
-            }),
-          }),
-        );
-      });
-
-      it("matches Genre names regardless of case", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([horrorBook]);
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
         await caller.getBooks({ search: "hORROR" });
 
         expect(mockDb.book.findMany).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: expect.objectContaining({
-              OR: expect.arrayContaining([
-                { genres: { some: { name: expect.objectContaining({ contains: "hORROR", mode: "insensitive" }) } } },
-              ]),
-            }),
+            where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("hORROR")]) }),
           }),
         );
       });
 
-      it("matches a partial Genre name", async () => {
+      it("counts the total with the same condition it fetches with", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([horrorBook]);
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
-        const result = await caller.getBooks({ search: "orr" });
+        await caller.getBooks({ search: "Horror" });
 
-        expect(result.books).toEqual([withEffectivePrivacy(horrorBook)]);
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("orr")]) }),
-          }),
-        );
+        const { where } = vi.mocked(mockDb.book.findMany).mock.calls[0][0] ?? {};
+        expect(mockDb.book.count).toHaveBeenCalledWith({ where });
       });
 
-      it("counts books that matched only by Genre in the total", async () => {
+      it("keeps the status filter alongside the Genre name condition", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([horrorBook]);
-        vi.mocked(mockDb.book.count).mockResolvedValue(1);
-
-        const result = await caller.getBooks({ search: "Horror" });
-
-        expect(result.totalCount).toBe(1);
-        expect(mockDb.book.count).toHaveBeenCalledWith({
-          where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("Horror")]) }),
-        });
-      });
-
-      it("returns a book once when several of its Genres match", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        const fantasyBook = createFakeBook({
-          genres: [
-            { name: "Fantasy", isPrivate: false },
-            { name: "Urban Fantasy", isPrivate: false },
-          ],
-        });
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([fantasyBook]);
-
-        const result = await caller.getBooks({ search: "fantasy" });
-
-        expect(result.books).toEqual([withEffectivePrivacy(fantasyBook)]);
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({
-              OR: expect.arrayContaining([{ genres: { some: expect.anything() } }]),
-            }),
-          }),
-        );
-      });
-
-      it("applies the status filter alongside a Genre match", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([horrorBook]);
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
         await caller.getBooks({ search: "Horror", status: "READING" });
 
@@ -1088,9 +1024,9 @@ describe("bookRouter", () => {
         );
       });
 
-      it("applies the unrated filter alongside a Genre match", async () => {
+      it("keeps the unrated filter alongside the Genre name condition", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([horrorBook]);
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
         await caller.getBooks({ search: "Horror", unrated: true });
 
@@ -1104,9 +1040,9 @@ describe("bookRouter", () => {
         );
       });
 
-      it("applies the sort order alongside a Genre match", async () => {
+      it("keeps the requested sort order when the search includes Genre names", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([horrorBook]);
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
         await caller.getBooks({ search: "Horror", sortBy: "createdAt", sortDirection: "desc" });
 
@@ -1118,19 +1054,15 @@ describe("bookRouter", () => {
         );
       });
 
-      it("matches a Private Genre like any other Genre", async () => {
+      it("puts no privacy condition on the Genres it searches", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        const privateGenreBook = createFakeBook({ genres: [{ name: "Erotica", isPrivate: true }] });
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([privateGenreBook]);
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
-        const result = await caller.getBooks({ search: "Erotica" });
+        await caller.getBooks({ search: "Erotica" });
 
-        expect(result.books).toEqual([withEffectivePrivacy(privateGenreBook)]);
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("Erotica")]) }),
-          }),
-        );
+        const { where } = vi.mocked(mockDb.book.findMany).mock.calls[0][0] ?? {};
+        const genreCondition = where?.OR?.find((condition) => "genres" in condition);
+        expect(genreCondition).toEqual(genreMatch("Erotica"));
       });
     });
   });
