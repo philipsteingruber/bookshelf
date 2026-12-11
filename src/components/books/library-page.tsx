@@ -27,13 +27,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import { useBooks } from "@/hooks/book";
-import type { SortableField } from "@/lib/book";
+import type { SortableField, SortDirection } from "@/lib/book";
 import { DEBOUNCE_INTERVAL, DEFAULT_FILTER, DEFAULT_SORTING, sortGroups } from "@/lib/constants";
 import { librarySearchParams } from "@/lib/schemas/url-state";
 import type { SortItem, SortOptions, StatusFilterOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const SORT_CONFIG: Record<SortOptions, { sortBy: SortableField; sortDirection: "asc" | "desc" }> = {
+const SORT_CONFIG: Record<SortOptions, { sortBy: SortableField; sortDirection: SortDirection }> = {
   RECENTLY_UPDATED: { sortBy: "updatedAt", sortDirection: "desc" },
   RECENTLY_ADDED: { sortBy: "createdAt", sortDirection: "desc" },
   RECENTLY_FINISHED: { sortBy: "finishedAt", sortDirection: "desc" },
@@ -76,7 +76,7 @@ const statusFilterOptions: StatusFilterOption[] = [
   },
 ];
 
-const parseSelectedSort = (value: string): { sortBy: SortableField; sortDirection: "asc" | "desc" } => {
+const parseSelectedSort = (value: string): { sortBy: SortableField; sortDirection: SortDirection } => {
   return (
     SORT_CONFIG[value as SortOptions] ?? {
       sortBy: "title" as SortableField,

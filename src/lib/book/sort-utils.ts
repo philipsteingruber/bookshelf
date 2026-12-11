@@ -1,16 +1,16 @@
 import type { BookOrderByWithRelationInput } from "@/generated/prisma/internal/prismaNamespace";
 
-import type { SortableField } from "@/lib/schemas/book-filters";
+import type { SortableField, SortDirection } from "@/lib/schemas/book-filters";
 
 // Offset pagination needs a total order: without a unique last key, rows that tie on the
 // sort value can come back in a different order per page, so a book repeats or goes missing.
 const TIE_BREAKER: BookOrderByWithRelationInput = { id: "asc" };
 
-export function toOrderBy(sortBy: SortableField, direction: "asc" | "desc"): BookOrderByWithRelationInput[] {
+export function toOrderBy(sortBy: SortableField, direction: SortDirection): BookOrderByWithRelationInput[] {
   return [...sortKeys(sortBy, direction), TIE_BREAKER];
 }
 
-function sortKeys(sortBy: SortableField, direction: "asc" | "desc"): BookOrderByWithRelationInput[] {
+function sortKeys(sortBy: SortableField, direction: SortDirection): BookOrderByWithRelationInput[] {
   switch (sortBy) {
     case "title":
       return [{ titleSort: direction }];
