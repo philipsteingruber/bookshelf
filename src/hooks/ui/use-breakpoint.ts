@@ -5,8 +5,8 @@ const breakpoints = {
   md: 768,
   lg: 1024,
   xl: 1280,
-  // Measured, not estimated: the narrowest viewport (scrollbar included) where the dashboard fits
-  // 4 Up next and 3 Recently finished cards beside an expanded sidebar.
+  // Measured, not estimated: with an expanded sidebar and a scrollbar, the dashboard first fits
+  // 4 Up next and 3 Recently finished cards at ~2287 px; rounded up for a small margin.
   "xl-wide": 2300,
   "2xl": 2560, //1440p and up
 };

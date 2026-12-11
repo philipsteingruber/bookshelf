@@ -7,8 +7,12 @@ describe("getBreakPointFromWidth", () => {
     expect(getBreakPointFromWidth(2400)).toBe("xl-wide");
   });
 
-  it("keeps xl for a viewport too narrow to fit three Recently finished cards", () => {
-    expect(getBreakPointFromWidth(2286)).toBe("xl");
+  it("keeps xl just below the xl-wide threshold", () => {
+    expect(getBreakPointFromWidth(2299)).toBe("xl");
+  });
+
+  it("starts xl-wide at its threshold", () => {
+    expect(getBreakPointFromWidth(2300)).toBe("xl-wide");
   });
 
   it("returns the widest tier for an unscaled high-resolution viewport", () => {
