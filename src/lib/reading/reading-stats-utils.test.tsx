@@ -807,7 +807,7 @@ describe("reading-stats-utils", () => {
 
       const result = calculateYearlyStats([dnfBook], READING_GOAL_DEFAULT_THRESHOLD);
 
-      expect(result).toEqual({ booksFinishedByYear: [], pagesFinishedByYear: [] });
+      expect(result).toEqual({ booksFinishedByYear: [] });
     });
 
     it("excludes a READING book that still has a finishedAt", () => {
@@ -815,7 +815,7 @@ describe("reading-stats-utils", () => {
 
       const result = calculateYearlyStats([readingBook], READING_GOAL_DEFAULT_THRESHOLD);
 
-      expect(result).toEqual({ booksFinishedByYear: [], pagesFinishedByYear: [] });
+      expect(result).toEqual({ booksFinishedByYear: [] });
     });
   });
   describe("calculateOverallStats", () => {

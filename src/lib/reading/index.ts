@@ -20,6 +20,7 @@ export { validateProgress } from "./progress-validation-utils";
 export {
   buildCurrentYearReadingCalendar,
   buildReadingCalendarDays,
+  calculatePagesReadByYear,
   withReadingCalendarLevels,
 } from "./reading-calendar";
 export { describeReadingCalendarDay } from "./reading-calendar-day-detail";
@@ -53,6 +54,7 @@ export {
   findLongestStreakRun,
   getQualifyingDays,
   getYearInTimezone,
+  getYearPositionInTimezone,
   isFinishedBook,
   toDateKey,
   transformProgressHistory,

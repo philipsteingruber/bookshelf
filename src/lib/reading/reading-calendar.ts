@@ -72,6 +72,42 @@ export const buildReadingCalendarDays = ({
   return [...daysByDate.values()];
 };
 
+export interface PagesReadByYearInput {
+  /** The current time; the current year is taken from it in the reader's timezone and always reported. */
+  now: Date;
+  timezone: string;
+  books: ReadingCalendarBook[];
+  /** All of the reader's progress on those books. */
+  progress: ReadingCalendarProgress[];
+}
+
+/**
+ * Pages Read for every year with reading in it, plus the current year, newest first. Each year is the sum
+ * of its Reading Calendar days, so it always equals that year's Reading Calendar total.
+ * Callers filter out Private Books before calling.
+ */
+export const calculatePagesReadByYear = ({
+  now,
+  timezone,
+  books,
+  progress,
+}: PagesReadByYearInput): { year: number; pages: number }[] => {
+  const finishDates = books.flatMap((book) =>
+    book.status === "READ" && book.finishedAt != null ? [book.finishedAt] : [],
+  );
+  const years = new Set([
+    getYearInTimezone(now, timezone),
+    ...[...progress.map((entry) => entry.createdAt), ...finishDates].map((date) => getYearInTimezone(date, timezone)),
+  ]);
+
+  return [...years]
+    .sort((a, b) => b - a)
+    .map((year) => ({
+      year,
+      pages: buildReadingCalendarDays({ year, timezone, books, progress }).reduce((sum, day) => sum + day.pages, 0),
+    }));
+};
+
 /** A day's shade: 0 for no reading, then 1 (least) to 4 (most) relative to the year's other reading days. */
 export type ReadingCalendarLevel = 0 | 1 | 2 | 3 | 4;
 

@@ -5,9 +5,11 @@ import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
 import {
   buildCurrentYearReadingCalendar,
+  calculatePagesReadByYear,
   calculateYearlyStats,
   computeReadingStats,
   getYearInTimezone,
+  getYearPositionInTimezone,
   READING_STATS_BOOK_SELECT,
 } from "@/lib/reading";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
@@ -111,20 +113,34 @@ export const userRouter = createTRPCRouter({
 
     const threshold = ctx.currentUser.defaultReadingThreshold;
 
+    const { timezone } = ctx.currentUser;
+
+    // Every book, not only finished ones: Pages Read counts books still being read and Abandoned Books
     const books = await ctx.db.book.findMany({
-      where: {
-        userId: ctx.currentUser.id,
-        finishedAt: { not: null },
+      where: { userId: ctx.currentUser.id },
+      include: {
+        ...PRIVACY_GENRES_INCLUDE,
+        // All progress, not only this year's: an earlier entry is the baseline for a day's pages
+        readingProgresses: { select: { bookId: true, progress: true, createdAt: true } },
       },
-      include: PRIVACY_GENRES_INCLUDE,
     });
+    // Private Books count toward no reading stat (ADR 0003)
     const nonPrivateBooks = books.filter((book) => !isBookPrivate(book));
 
-    const stats = calculateYearlyStats(nonPrivateBooks, threshold, ctx.currentUser.timezone);
+    const now = new Date();
+    const stats = calculateYearlyStats(nonPrivateBooks, threshold, timezone);
+    const pagesReadByYear = calculatePagesReadByYear({
+      now,
+      timezone,
+      books: nonPrivateBooks,
+      progress: nonPrivateBooks.flatMap((book) => book.readingProgresses),
+    });
 
     return {
       booksFinishedByYear: stats.booksFinishedByYear,
-      pagesFinishedByYear: stats.pagesFinishedByYear,
+      pagesReadByYear,
+      // The reader's year, so goal stats never take "this year" from the browser clock
+      currentYear: getYearPositionInTimezone(now, timezone),
     };
   }),
 

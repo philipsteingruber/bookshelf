@@ -1,9 +1,10 @@
-import { differenceInDays, startOfWeek, subDays } from "date-fns";
+import { differenceInDays, getDayOfYear, getDaysInYear, startOfWeek, subDays } from "date-fns";
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { calculatePagesFromProgress } from "@/lib/book";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
+import type { YearPosition } from "@/lib/types/goals";
 import type {
   DailyStats,
   OverallStats,
@@ -17,6 +18,15 @@ import type {
 
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
+
+/** Where `now` falls in its calendar year in the reader's timezone: the year, its day and its length. */
+export const getYearPositionInTimezone = (now: Date, timezone: string): YearPosition => {
+  const [year, month, day] = toDateKey(now, timezone).split("-").map(Number);
+  // Built from the reader's calendar date, so the machine's own timezone can't shift it
+  const localDate = new Date(year, month - 1, day);
+
+  return { year, dayOfYear: getDayOfYear(localDate), daysInYear: getDaysInYear(localDate) };
+};
 
 type FinishableBook = Pick<Book, "status" | "finishedAt" | "pageCount">;
 
@@ -292,25 +302,19 @@ export const calculateYearlyStats = (
 ): YearlyStats => {
   const finishedBooks = books.filter((book) => isFinishedBook(book, readingGoalThreshold));
 
-  if (finishedBooks.length === 0) return { booksFinishedByYear: [], pagesFinishedByYear: [] };
+  if (finishedBooks.length === 0) return { booksFinishedByYear: [] };
 
   const booksByYear = new Map<number, number>();
-  const pagesByYear = new Map<number, number>();
 
   finishedBooks.forEach((book) => {
     const year = getYearInTimezone(book.finishedAt, timezone);
     booksByYear.set(year, (booksByYear.get(year) ?? 0) + 1);
-    pagesByYear.set(year, (pagesByYear.get(year) ?? 0) + book.pageCount);
   });
 
   return {
     booksFinishedByYear: Array.from(booksByYear.entries(), ([year, count]) => ({
       year,
       count,
-    })).sort((a, b) => b.year - a.year),
-    pagesFinishedByYear: Array.from(pagesByYear.entries(), ([year, pages]) => ({
-      year,
-      pages,
     })).sort((a, b) => b.year - a.year),
   } satisfies YearlyStats;
 };
