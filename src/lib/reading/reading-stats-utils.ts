@@ -296,7 +296,7 @@ export const calculateWeeklyStats = (
 };
 
 export const calculateYearlyStats = (
-  books: Book[],
+  books: FinishableBook[],
   readingGoalThreshold: number,
   timezone: string = DEFAULT_TIMEZONE,
 ): YearlyStats => {
