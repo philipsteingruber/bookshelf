@@ -11,6 +11,7 @@ import LoadingState from "@/components/loading-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { useBreakPoint } from "@/hooks/ui";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
+import { serializeLibraryUrl } from "@/lib/schemas";
 import { trpc } from "@/trpc/client";
 
 type CSSVars = {
@@ -59,7 +60,7 @@ const Page = (): React.ReactElement => {
                 {coversToShow.map((series) => (
                   <Link
                     key={series.name}
-                    href={`/books?q=${series.name}&sort=SERIES_ORDER`}
+                    href={serializeLibraryUrl("/books", { q: series.name, sort: "SERIES_ORDER" })}
                     className="min-h-300px w-full"
                   >
                     <Card className="h-full w-full">

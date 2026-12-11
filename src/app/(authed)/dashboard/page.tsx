@@ -142,7 +142,7 @@ const Page = (): React.ReactElement => {
               text="Currently reading"
               count={readingBooksCount}
               visibleCount={readingBooksToShowCount}
-              href="/books?status=READING"
+              href={serializeLibraryUrl("/books", { status: "READING" })}
             />
             <div className="flex h-full flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
               {readingBooksToShow.map((book) =>
@@ -166,7 +166,7 @@ const Page = (): React.ReactElement => {
                 text="Up next"
                 count={readNextBooksCount}
                 visibleCount={readNextBooksToShowCount}
-                href="/books?status=READ_NEXT"
+                href={serializeLibraryUrl("/books", { status: "READ_NEXT" })}
               />
               <div className="flex flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
                 {readNextBooksToShow.map((book) => (
