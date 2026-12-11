@@ -17,13 +17,17 @@ export const SORTABLE_FIELDS = [
 
 export type SortableField = (typeof SORTABLE_FIELDS)[number];
 
+export const SORT_DIRECTIONS = ["asc", "desc"] as const;
+
+export type SortDirection = (typeof SORT_DIRECTIONS)[number];
+
 export const bookFiltersSchema = z
   .object({
     status: z.enum(Object.values(ReadStatus)).optional(),
     rating: z.number().min(1).max(5).optional(),
     search: z.string().optional(), // Search in title, author, series, ISBN and Genre
     sortBy: z.enum(SORTABLE_FIELDS).optional(),
-    sortDirection: z.enum(["asc", "desc"]).optional(),
+    sortDirection: z.enum(SORT_DIRECTIONS).optional(),
     limit: z.number().min(1).max(VALIDATION_LIMITS.BOOKS_QUERY_MAX).optional(),
     page: z.number().int().min(1).optional(),
     unrated: z.boolean().optional(),

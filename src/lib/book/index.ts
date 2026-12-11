@@ -25,5 +25,5 @@ export {
   withEffectivePrivacy,
 } from "./privacy";
 export type { EffectivePrivacy, PrivacyGenre, PrivacyInput } from "./privacy";
-export type { SortableField } from "@/lib/schemas/book-filters";
+export type { SortableField, SortDirection } from "@/lib/schemas/book-filters";
 export { SORTABLE_FIELDS } from "@/lib/schemas/book-filters";
