@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type z from "zod";
 
 import type { ReadStatus } from "@/generated/prisma/enums";
+import { notPrivateBookWhere } from "@/lib/book";
+import type { ReadingCalendarProgress } from "@/lib/reading";
 import type { bookCSVSchema } from "@/lib/schemas/import";
 import {
   createFakeBook,
@@ -378,6 +380,107 @@ describe("userRouter", () => {
       const result = await caller.getUserStats();
 
       expect(result.streakThreshold).toBe(25);
+    });
+  });
+
+  describe("getReadingCalendar", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A 100-page book (one page per percentage point) with its progress entries loaded alongside it. */
+    const bookWithProgress = (
+      id: number,
+      entries: { createdAt: string; progress: number }[],
+      overrides: Parameters<typeof createFakeBook>[0] = {},
+    ): ReturnType<typeof createFakeBook> & { readingProgresses: ReadingCalendarProgress[] } => ({
+      ...createFakeBook({ id, title: `Book ${id}`, pageCount: 100, ...overrides }),
+      readingProgresses: entries.map(({ createdAt, progress }) => ({
+        bookId: id,
+        progress,
+        createdAt: new Date(createdAt),
+      })),
+    });
+
+    it("returns the current year's reading days with their shade level and the books read on them", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
+      const mockUser = createFakeUser({ timezone: "UTC" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [
+          { createdAt: "2025-12-20T12:00:00Z", progress: 10 },
+          { createdAt: "2026-02-01T12:00:00Z", progress: 40 },
+        ]),
+      ]);
+
+      const result = await caller.getReadingCalendar();
+
+      expect(result).toEqual({
+        year: 2026,
+        today: "2026-03-10",
+        days: [{ date: "2026-02-01", pages: 30, level: 4, books: [{ id: 1, title: "Book 1", pages: 30 }] }],
+      });
+    });
+
+    it("leaves books marked private out of the Reading Calendar", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
+      const mockUser = createFakeUser({ timezone: "UTC" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+        bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
+      ]);
+
+      const result = await caller.getReadingCalendar();
+
+      expect(result.days).toEqual([
+        { date: "2026-02-01", pages: 20, level: 4, books: [{ id: 1, title: "Book 1", pages: 20 }] },
+      ]);
+    });
+
+    it("leaves books private through a Private Genre out of the Reading Calendar", async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-03-10T12:00:00Z"));
+      const mockUser = createFakeUser({ timezone: "UTC" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }], {
+          privacyMode: "AUTOMATIC",
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ]);
+
+      const result = await caller.getReadingCalendar();
+
+      expect(result.days).toEqual([]);
+    });
+
+    it("asks the database for non-private books only", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      await caller.getReadingCalendar();
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId: mockUser.id, AND: [notPrivateBookWhere] } }),
+      );
+    });
+
+    it("takes the current year from the reader's stored timezone", async () => {
+      // 01:00 UTC on 1 January 2026 is still 31 December 2025 in New York
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date("2026-01-01T01:00:00Z"));
+      const mockUser = createFakeUser({ timezone: "America/New_York" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: "2025-12-31T23:00:00Z", progress: 15 }]),
+      ]);
+
+      const result = await caller.getReadingCalendar();
+
+      expect(result).toMatchObject({ year: 2025, today: "2025-12-31", days: [{ date: "2025-12-31", pages: 15 }] });
     });
   });
 
