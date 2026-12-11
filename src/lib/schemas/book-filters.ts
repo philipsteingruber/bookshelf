@@ -21,7 +21,7 @@ export const bookFiltersSchema = z
   .object({
     status: z.enum(Object.values(ReadStatus)).optional(),
     rating: z.number().min(1).max(5).optional(),
-    search: z.string().optional(), // Search in title/author
+    search: z.string().optional(), // Search in title, author, series, ISBN and Genre
     sortBy: z.enum(SORTABLE_FIELDS).optional(),
     sortDirection: z.enum(["asc", "desc"]).optional(),
     limit: z.number().min(1).max(VALIDATION_LIMITS.BOOKS_QUERY_MAX).optional(),

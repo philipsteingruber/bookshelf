@@ -269,7 +269,7 @@ const LibraryFilterPicker = ({
             value={inputSearch}
             onChange={onSearchChange}
             className="dark:bg-background border-0 focus-visible:ring-0"
-            placeholder="Search"
+            placeholder="Search by title, author, series, ISBN or genre"
             autoFocus
           />
         </div>
