@@ -31,7 +31,7 @@ describe("ReviewBanner", () => {
     vi.useRealTimers();
   });
 
-  it("skips the eligible-years query outside December and January", () => {
+  it("skips the eligible-years query outside the review season", () => {
     vi.useFakeTimers({ now: new Date("2026-11-15T12:00:00Z"), toFake: ["Date"] });
 
     render(<ReviewBanner />);

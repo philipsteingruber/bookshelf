@@ -7,6 +7,7 @@ import type { TRPCError } from "@trpc/server";
 
 import { EditBookForm } from "@/components/books/edit-form/edit-form";
 import ErrorState from "@/components/error-state";
+import PageHeader from "@/components/layout/page-header";
 import LoadingState from "@/components/loading-state";
 import { useBook } from "@/hooks/book";
 
@@ -32,9 +33,12 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
   }
 
   return (
-    <div className="flex flex-col items-center justify-center">
-      <EditBookForm book={book} />
-    </div>
+    <>
+      <PageHeader title="Edit book" description={`Update any details of "${book.title}" that you want to change.`} />
+      <div className="flex flex-col items-center justify-center">
+        <EditBookForm book={book} />
+      </div>
+    </>
   );
 };
 

@@ -19,7 +19,7 @@ export const ReadingProgressDetailModal = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Reading Progress Detail</DialogTitle>
+          <DialogTitle>Reading progress detail</DialogTitle>
           <DialogDescription>{formatFullTimestamp(entry.createdAt)}</DialogDescription>
         </DialogHeader>
 
@@ -33,7 +33,7 @@ export const ReadingProgressDetailModal = ({
           {/* Session progress */}
           {entry.progressSinceLast > 0 && (
             <div>
-              <p className="text-muted-foreground text-sm font-medium">Progress This Session</p>
+              <p className="text-muted-foreground text-sm font-medium">Progress this session</p>
               <p className="text-foreground text-lg font-semibold">+{entry.progressSinceLast}%</p>
             </div>
           )}

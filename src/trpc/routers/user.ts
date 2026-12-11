@@ -1,9 +1,15 @@
 import z from "zod";
 
-import { isBookPrivate, PRIVACY_GENRES_INCLUDE, PRIVACY_SELECT } from "@/lib/book";
+import { isBookPrivate, notPrivateBookWhere, PRIVACY_GENRES_INCLUDE, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
-import { calculateYearlyStats, computeReadingStats, getYearInTimezone, READING_STATS_BOOK_SELECT } from "@/lib/reading";
+import {
+  buildCurrentYearReadingCalendar,
+  calculateYearlyStats,
+  computeReadingStats,
+  getYearInTimezone,
+  READING_STATS_BOOK_SELECT,
+} from "@/lib/reading";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 
@@ -147,6 +153,34 @@ export const userRouter = createTRPCRouter({
       streakThreshold: minimumPagesForStreak,
       timezone,
     };
+  }),
+
+  getReadingCalendar: authedProcedure.query(async ({ ctx }) => {
+    ctx.logger.debug("Getting the current year's Reading Calendar");
+
+    // All progress, not only this year's: an earlier entry is the baseline for a day's pages
+    const books = await ctx.db.book.findMany({
+      // Only narrows the rows fetched: isBookPrivate below is the source of truth
+      where: { userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        pageCount: true,
+        finishedAt: true,
+        ...PRIVACY_SELECT,
+        readingProgresses: { select: { bookId: true, progress: true, createdAt: true } },
+      },
+    });
+    // Private Books count toward no reading stat (ADR 0003)
+    const countedBooks = books.filter((book) => !isBookPrivate(book));
+
+    return buildCurrentYearReadingCalendar({
+      now: new Date(),
+      timezone: ctx.currentUser.timezone,
+      books: countedBooks,
+      progress: countedBooks.flatMap((book) => book.readingProgresses),
+    });
   }),
 
   setStreakThreshold: authedProcedure

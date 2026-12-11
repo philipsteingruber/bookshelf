@@ -9,6 +9,7 @@ import BusiestMonthSlide from "./busiest-month-slide";
 import HighestRatedSlide from "./highest-rated-slide";
 import IntroSlide from "./intro-slide";
 import LongestStreakSlide from "./longest-streak-slide";
+import ReadingCalendarSlide from "./reading-calendar-slide";
 import SeriesSlide from "./series-slide";
 import SummaryCardSlide from "./summary-card-slide";
 import TopAuthorsSlide from "./top-authors-slide";
@@ -80,6 +81,13 @@ export const storySlides: StorySlide[] = [
     key: "longest-streak",
     render: ({ stats, isInProgress }) =>
       stats.longestStreak ? <LongestStreakSlide stat={stats.longestStreak} isInProgress={isInProgress} /> : null,
+  },
+  {
+    key: "reading-calendar",
+    render: ({ stats, year, isInProgress }) =>
+      stats.readingCalendar ? (
+        <ReadingCalendarSlide stat={stats.readingCalendar} year={year} isInProgress={isInProgress} />
+      ) : null,
   },
   {
     // Always shown, even at zero; keep it last before the Summary Card.

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { PagesReadBook, PagesReadInput, PagesReadProgress } from "./pages-read";
+import type { ReadingCalendarBook, ReadingCalendarProgress } from "@/lib/reading";
+
+import type { PagesReadInput } from "./pages-read";
 import { buildPagesReadStats } from "./pages-read";
 import { makeFinishedBooks, makeReviewBook, makeReviewInput, makeReviewProgress } from "./test-fixtures";
 import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
-const makeBook = (overrides: Partial<PagesReadBook> = {}): PagesReadBook => ({
+const makeBook = (overrides: Partial<ReadingCalendarBook> = {}): ReadingCalendarBook => ({
   id: 1,
   status: "READING",
   pageCount: 400,
@@ -13,7 +15,7 @@ const makeBook = (overrides: Partial<PagesReadBook> = {}): PagesReadBook => ({
   ...overrides,
 });
 
-const makeProgress = (createdAt: string, progress: number, bookId = 1): PagesReadProgress => ({
+const makeProgress = (createdAt: string, progress: number, bookId = 1): ReadingCalendarProgress => ({
   bookId,
   progress,
   createdAt: new Date(createdAt),

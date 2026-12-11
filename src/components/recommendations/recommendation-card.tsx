@@ -27,55 +27,69 @@ type StyleConfig = {
   divider: string;
 };
 
-type BadgeConfig = {
-  label: string;
-  variant: "safe" | "stretch" | "risky";
+type Status = "success" | "warning" | "destructive";
+
+// The one place a pick type is tied to a status token; the card and its badge both read their colours from it.
+const PICK_TYPES: Record<
+  Exclude<NonNullable<RecommendationBook["type"]>, "standard">,
+  { label: string; status: Status }
+> = {
+  safe: { label: "Safe pick", status: "success" },
+  stretch: { label: "Stretch pick", status: "warning" },
+  risky: { label: "Risky pick", status: "destructive" },
 };
 
-const BADGE_CONFIGS: Partial<Record<NonNullable<RecommendationBook["type"]>, BadgeConfig>> = {
-  safe: { label: "Safe pick", variant: "safe" },
-  stretch: { label: "Stretch pick", variant: "stretch" },
-  risky: { label: "Risky pick", variant: "risky" },
-};
-
-const TYPE_STYLES: Record<NonNullable<RecommendationBook["type"]>, StyleConfig> = {
-  safe: {
-    card: "bg-green-50 dark:bg-green-950/30",
-    border: "border-green-300 dark:border-green-800",
-    divider: "border-green-200 dark:border-green-800",
+// Full class strings, not interpolated, so Tailwind can find them.
+const STATUS_STYLES: Record<Status, StyleConfig & { badge: string }> = {
+  success: {
+    card: "bg-success/10",
+    border: "border-success/40",
+    divider: "border-success/25",
+    badge: "border-success/40 bg-success/15 text-success",
   },
-  standard: {
-    card: "bg-white dark:bg-neutral-900",
-    border: "border-gray-200 dark:border-neutral-700",
-    divider: "border-neutral-100 dark:border-neutral-700",
+  warning: {
+    card: "bg-warning/10",
+    border: "border-warning/40",
+    divider: "border-warning/25",
+    badge: "border-warning/40 bg-warning/15 text-warning",
   },
-  stretch: {
-    card: "bg-amber-50 dark:bg-amber-950/30",
-    border: "border-amber-300 dark:border-amber-700",
-    divider: "border-amber-200 dark:border-amber-700",
-  },
-  risky: {
-    card: "bg-red-50 dark:bg-red-950/30",
-    border: "border-red-300 dark:border-red-800",
-    divider: "border-red-200 dark:border-red-800",
+  destructive: {
+    card: "bg-destructive/10",
+    border: "border-destructive/40",
+    divider: "border-destructive/25",
+    badge: "border-destructive/40 bg-destructive/15 text-destructive",
   },
 };
 
+const STANDARD_STYLE: StyleConfig = {
+  card: "bg-card",
+  border: "border-border",
+  divider: "border-border",
+};
+
+const getPickStyle = (type: RecommendationBook["type"]): StyleConfig => {
+  if (!type) return CONVERSATIONAL_STYLE;
+  if (type === "standard") return STANDARD_STYLE;
+  return STATUS_STYLES[PICK_TYPES[type].status];
+};
+
+/* eslint-disable no-restricted-syntax -- The blue conversational style is kept until it is restyled onto Theme tokens. */
 const CONVERSATIONAL_STYLE: StyleConfig = {
   card: "bg-blue-50 dark:bg-blue-950/30",
   border: "border-blue-300 dark:border-blue-800",
   divider: "border-blue-200 dark:border-blue-800",
 };
+/* eslint-enable no-restricted-syntax */
 
 interface RecommendationCardProps {
   recommendation: RecommendationBook;
 }
 
 export const RecommendationCard = ({ recommendation }: RecommendationCardProps): React.ReactElement => {
-  const styles = recommendation.type ? TYPE_STYLES[recommendation.type] : CONVERSATIONAL_STYLE;
+  const styles = getPickStyle(recommendation.type);
   const { imageError, handleImageError } = useImageError(recommendation.coverUrl);
   const showFallback = !recommendation.coverUrl || imageError;
-  const badgeConfig = recommendation.type ? (BADGE_CONFIGS[recommendation.type] ?? null) : null;
+  const pick = recommendation.type && recommendation.type !== "standard" ? PICK_TYPES[recommendation.type] : null;
   const goodreadsUrl = `https://www.goodreads.com/search?utf8=%E2%9C%93&q=${encodeURIComponent(recommendation.title)}+${encodeURIComponent(recommendation.author)}&search_type=books&search%5Bfield%5D=on`;
 
   return (
@@ -96,14 +110,14 @@ export const RecommendationCard = ({ recommendation }: RecommendationCardProps):
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
         <Badge
-          variant={badgeConfig?.variant ?? "outline"}
+          variant="outline"
           className={cn(
             "self-start rounded px-1.5 py-0.5 text-[0.65rem] font-semibold tracking-wide uppercase",
-            !badgeConfig && "invisible",
+            pick ? STATUS_STYLES[pick.status].badge : "invisible",
           )}
-          {...(!badgeConfig && { "aria-hidden": true, "data-testid": "badge-placeholder" })}
+          {...(!pick && { "aria-hidden": true, "data-testid": "badge-placeholder" })}
         >
-          {badgeConfig?.label ?? "placeholder"}
+          {pick?.label ?? "placeholder"}
         </Badge>
         {recommendation.inLibrary && (
           <Badge
@@ -117,34 +131,24 @@ export const RecommendationCard = ({ recommendation }: RecommendationCardProps):
           href={goodreadsUrl}
           target="_blank"
           rel="noopener noreferrer"
+          // eslint-disable-next-line no-restricted-syntax -- Blue link matches the conversational style above until both are restyled.
           className="text-sm leading-tight font-semibold text-blue-700 underline hover:text-blue-900 dark:text-blue-400"
         >
           {recommendation.title}
         </Link>
-        <span className="text-xs text-neutral-500">{recommendation.author}</span>
-        <span className="text-xs text-neutral-400">
+        <span className="text-muted-foreground text-xs">{recommendation.author}</span>
+        <span className="text-muted-foreground text-xs">
           {recommendation.pageCount !== null ? `${recommendation.pageCount} pages` : "—"}
         </span>
-        <div
-          className={cn(
-            "mt-auto border-t pt-2 text-xs leading-relaxed text-neutral-600 dark:text-neutral-400",
-            styles.divider,
-          )}
-        >
+        <div className={cn("text-muted-foreground mt-auto border-t pt-2 text-xs leading-relaxed", styles.divider)}>
           <ReactMarkdown
             components={{
               p: ({ children }) => <p className="mb-1 last:mb-0">{children}</p>,
-              strong: ({ children }) => (
-                <strong className="font-semibold text-neutral-700 dark:text-neutral-300">{children}</strong>
-              ),
+              strong: ({ children }) => <strong className="text-foreground font-semibold">{children}</strong>,
               ul: ({ children }) => <ul className="my-1 ml-3 list-disc space-y-0.5">{children}</ul>,
               li: ({ children }) => <li>{children}</li>,
-              h2: ({ children }) => (
-                <p className="mt-1 font-semibold text-neutral-700 dark:text-neutral-300">{children}</p>
-              ),
-              h3: ({ children }) => (
-                <p className="mt-1 font-semibold text-neutral-700 dark:text-neutral-300">{children}</p>
-              ),
+              h2: ({ children }) => <p className="text-foreground mt-1 font-semibold">{children}</p>,
+              h3: ({ children }) => <p className="text-foreground mt-1 font-semibold">{children}</p>,
             }}
           >
             {recommendation.reason}

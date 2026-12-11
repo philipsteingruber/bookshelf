@@ -10,7 +10,7 @@ import { useTimezone } from "@/hooks/ui";
 import { getSeasonalReviewYear } from "@/lib/year-in-review/banner";
 import { trpc } from "@/trpc/client";
 
-/** Seasonal dashboard banner pointing to the relevant Year in Review (December and January only). */
+/** Seasonal dashboard banner pointing to the relevant Year in Review (1 December to 15 January only). */
 const ReviewBanner = (): React.ReactElement | null => {
   const timezone = useTimezone();
   const year = getSeasonalReviewYear({ now: new Date(), timezone });

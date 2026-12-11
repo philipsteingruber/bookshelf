@@ -15,7 +15,26 @@ describe("getSeasonalReviewYear", () => {
     expect(year).toBe(2026);
   });
 
-  it("returns no year outside December and January", () => {
+  it("points to the previous year on the last day of the January season", () => {
+    const year = getSeasonalReviewYear({ now: new Date("2027-01-15T23:00:00Z"), timezone: "UTC" });
+
+    expect(year).toBe(2026);
+  });
+
+  it("returns no year once the January season has ended", () => {
+    const year = getSeasonalReviewYear({ now: new Date("2027-01-16T00:00:00Z"), timezone: "UTC" });
+
+    expect(year).toBeNull();
+  });
+
+  it("returns no year once the January season has ended in the reader's timezone but not in UTC", () => {
+    // Already 16 January in Tokyo while it is still 15 January in UTC.
+    const year = getSeasonalReviewYear({ now: new Date("2027-01-15T20:00:00Z"), timezone: "Asia/Tokyo" });
+
+    expect(year).toBeNull();
+  });
+
+  it("returns no year between the January and December seasons", () => {
     const year = getSeasonalReviewYear({ now: new Date("2026-11-15T12:00:00Z"), timezone: "UTC" });
 
     expect(year).toBeNull();

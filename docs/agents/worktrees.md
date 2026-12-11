@@ -25,6 +25,11 @@ A worktree has no `.env`, and it stays that way. Leave `.env*` files unread.
 
 Without `DATABASE_URL`, Prisma refuses `db push`, `migrate`, `db pull` and `studio` with "The datasource.url property is required". That error means the guardrail worked, not that setup is broken.
 
+## Dev server and cleanup
+
+- **Restart the dev server after a branch switch or merge** in the checkout it serves. Hydration errors and 500s on the first compile after a switch come from the stale `.next` cache, not from the code; `pnpm dev` clears it on start.
+- **Removing a worktree on Windows:** `git worktree remove <path>` unregisters it but can leave the folder behind. Follow it with `rm -rf <path>`, then `git worktree prune`.
+
 ## Lockfile
 
 Keep `pnpm-lock.yaml` diffs to the dependency you are adding. `pnpm install --frozen-lockfile` never rewrites it.

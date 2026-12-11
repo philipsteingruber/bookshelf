@@ -50,7 +50,7 @@ const GoodreadsImportPanel = ({
       onImportSuccess(data);
       setInputUrl("");
       setIsImportPanelOpen(false);
-      toast.success("Successfully imported from GoodReads!");
+      toast.success("Successfully imported from Goodreads!");
     },
     onError: (error) => {
       handleTRPCError(error);
@@ -82,7 +82,7 @@ const GoodreadsImportPanel = ({
         <CollapsibleTrigger asChild>
           <div className="flex cursor-pointer items-center justify-between gap-x-4">
             <span className={isImportPanelOpen ? "text-muted-foreground transition-colors" : ""}>
-              Want to get started with data from GoodReads?
+              Want to get started with data from Goodreads?
             </span>
             <Button>
               <ChevronDown className={isImportPanelOpen ? "rotate-180 transition-transform" : "transition-transform"} />
@@ -93,7 +93,7 @@ const GoodreadsImportPanel = ({
       <CollapsibleContent className="my-2 w-full rounded-md border p-2">
         <div className="flex flex-col items-center justify-center gap-y-2 sm:flex-row sm:items-start sm:gap-x-4">
           <div className="flex flex-col items-center gap-y-2">
-            <Label htmlFor="importUrl">GoodReads URL</Label>
+            <Label htmlFor="importUrl">Goodreads URL</Label>
             <Input
               id="importUrl"
               ref={importUrlRef}
@@ -113,7 +113,7 @@ const GoodreadsImportPanel = ({
                 }
               }}
             />
-            {urlError && <span className="text-xs text-red-500">{urlError}</span>}
+            {urlError && <span className="text-destructive text-xs">{urlError}</span>}
           </div>
           <Button
             className="mt-[22px]"

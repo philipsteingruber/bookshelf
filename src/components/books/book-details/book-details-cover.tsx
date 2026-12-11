@@ -23,7 +23,7 @@ const BookDetailsCover = ({ book, className }: BookDetailsCoverProps): React.Rea
       prefetch={false}
       className={cn("h-[450px] w-[300px] lg:h-[500px] lg:w-[333px] xl:h-[600px] xl:w-[400px]", className)}
     >
-      <div className="relative h-full w-full overflow-hidden rounded-md bg-linear-to-br from-gray-100 to-gray-200">
+      <div className="from-muted to-secondary relative h-full w-full overflow-hidden rounded-md bg-linear-to-br">
         {imageError ? (
           <BookCoverFallback size="lg" title={book.title} />
         ) : (

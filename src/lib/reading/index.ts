@@ -18,6 +18,26 @@ export {
 } from "./dashboard-utils";
 export { validateProgress } from "./progress-validation-utils";
 export {
+  buildCurrentYearReadingCalendar,
+  buildReadingCalendarDays,
+  withReadingCalendarLevels,
+} from "./reading-calendar";
+export { describeReadingCalendarDay } from "./reading-calendar-day-detail";
+export type { ReadingCalendarDayDetail, ReadingCalendarDayDetailInput } from "./reading-calendar-day-detail";
+export { buildReadingCalendarWeeks, monthIndexOfDateKey, moveReadingCalendarFocus } from "./reading-calendar-layout";
+export type { ReadingCalendarWeeks } from "./reading-calendar-layout";
+export type {
+  CurrentYearReadingCalendar,
+  CurrentYearReadingCalendarInput,
+  ReadingCalendarBook,
+  ReadingCalendarDayBook,
+  ReadingCalendarDay,
+  ReadingCalendarInput,
+  ReadingCalendarLevel,
+  ReadingCalendarProgress,
+  ReadingCalendarShadedDay,
+} from "./reading-calendar";
+export {
   buildGoalHistory,
   calculateReadingGoalStats,
   checkGoalCelebration,
@@ -34,6 +54,7 @@ export {
   getQualifyingDays,
   getYearInTimezone,
   isFinishedBook,
+  toDateKey,
   transformProgressHistory,
 } from "./reading-stats-utils";
 export type { FinishedBook, StreakRun } from "./reading-stats-utils";

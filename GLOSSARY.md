@@ -28,6 +28,10 @@ _Avoid_: Unfinished book, dropped book
 The pages the reader progressed through within a given year, across every non-**Private** book with progress in that year, finished or not. When a book marked read has unlogged pages left, they count as read on the day it was finished, whether or not it meets the **Reading Threshold**.
 _Avoid_: Pages finished
 
+**Reading Calendar**:
+One calendar year of days, in the reader's timezone, each shaded by how many **Pages Read** fell on it, relative to the reader's other reading days that year. A day is dated by when its progress was recorded, so reading picked up by a sync lands on the day of the sync. Shown for the current year on the reading history and for each year as a slide in its **Story**.
+_Avoid_: Heatmap, activity calendar, contribution graph
+
 **Reading Threshold**:
 The minimum page count a book needs to count toward the reader's yearly goal and toward a **Year in Review**'s book-based stats. Books below it still contribute to **Pages Read**.
 _Avoid_: Minimum length, page limit
@@ -69,3 +73,13 @@ _Avoid_: Daily streak, reading chain
 **Streak Minimum**:
 The number of pages the reader must read in a day for that day to extend a **Reading Streak**; the reader chooses it.
 _Avoid_: Streak threshold, daily goal
+
+## Look and feel
+
+**Theme**:
+A named visual style for the whole app (its palette, typefaces and shape), chosen by the reader per device. Every Theme exists in each **Appearance**.
+_Avoid_: Style, skin, variant
+
+**Appearance**:
+Whether the app is shown light or dark, or follows the device's setting. Independent of the **Theme**.
+_Avoid_: Theme, color mode, dark mode (as the setting's name)

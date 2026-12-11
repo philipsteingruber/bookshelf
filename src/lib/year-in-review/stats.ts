@@ -6,6 +6,7 @@ import { type BooksFinishedStat, booksFinishedStat } from "./books-finished";
 import { type HighestRatedStat, highestRatedStat } from "./highest-rated";
 import { type LongestStreakStat, longestStreakStat } from "./longest-streak";
 import { type BusiestMonthStat, type PagesReadStat, pagesReadStat } from "./pages-read";
+import { type ReadingCalendarStat, readingCalendarStat } from "./reading-calendar";
 import { type SeriesStat, seriesStat } from "./series";
 import { baseBookSelect, type StatBook, type StatInput } from "./stat-module";
 import { type TopAuthorsStat, topAuthorsStat } from "./top-authors";
@@ -32,6 +33,8 @@ export interface YearInReviewStats {
   highestRated?: HighestRatedStat;
   /** Absent when the year has no qualifying reading day. */
   longestStreak?: LongestStreakStat;
+  /** Absent when the year has no reading day. */
+  readingCalendar?: ReadingCalendarStat;
   /** Always present: zero is celebrated rather than skipped. */
   abandoned: AbandonedStat;
 }
@@ -59,6 +62,7 @@ export const statModules = [
   seriesStat,
   highestRatedStat,
   longestStreakStat,
+  readingCalendarStat,
   abandonedStat,
 ] as const;
 

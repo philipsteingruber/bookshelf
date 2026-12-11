@@ -61,7 +61,7 @@ const ReadingGoalCard = ({
     <Card className={cn("h-40 w-full", className)}>
       <CardContent className="flex w-full justify-between">
         <div className="mt-2 flex w-full -translate-y-3 flex-col items-center gap-y-1">
-          <span className="text-xs font-semibold xl:hidden">READING GOAL</span>
+          <span className="text-xs font-semibold xl:hidden">Reading goal</span>
           <p className="hidden items-center gap-x-1 text-center text-sm font-semibold xl:flex xl:whitespace-nowrap">
             <span>{`${currentCount} of ${goal} books`}</span>
             <Dialog open={isThresholdDialogOpen} onOpenChange={handleDialogOpenChange}>
@@ -73,10 +73,9 @@ const ReadingGoalCard = ({
               </DialogTrigger>
               <DialogContent className="flex flex-col items-center">
                 <DialogHeader>
-                  <DialogTitle className="text-center whitespace-nowrap">New Pagecount Threshold</DialogTitle>
+                  <DialogTitle className="text-center whitespace-nowrap">New Reading Threshold</DialogTitle>
                   <DialogDescription className="text-center">
-                    Choose new Pagecount Threshold (only books longer than this threshold count towards your reading
-                    goal)
+                    Choose a new Reading Threshold (only books longer than this count towards your reading goal)
                   </DialogDescription>
                 </DialogHeader>
                 <div className="flex w-1/2 gap-x-2">
@@ -91,7 +90,7 @@ const ReadingGoalCard = ({
                     onClick={() =>
                       setThreshold(newThresholdValue)
                         .then(() => {
-                          toast.success("Pagecount threshold updated successfully");
+                          toast.success("Reading Threshold updated");
                           handleDialogOpenChange(false);
                         })
                         .catch((err) => handleTRPCError(err))
@@ -110,9 +109,9 @@ const ReadingGoalCard = ({
             <div className="flex items-center gap-x-2">
               <span className="text-sm">{`${progressPercentage}% complete`}</span>
               {isOnTrack ? (
-                <TrendingUp className="size-8 text-green-500" />
+                <TrendingUp className="text-success size-8" />
               ) : (
-                <AlertCircle className="size-8 text-amber-500" />
+                <AlertCircle className="text-warning size-8" />
               )}
             </div>
             <Tooltip>

@@ -5,6 +5,26 @@ import simpleImportSort from "eslint-plugin-simple-import-sort";
 import unusedImports from "eslint-plugin-unused-imports";
 import { defineConfig, globalIgnores } from "eslint/config";
 
+// UI standard (docs/agents/conventions.md): use ShadCN Alert, not a plain element with role="alert".
+const NO_PLAIN_ALERT = {
+  selector:
+    "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role']:matches([value.value='alert'], [value.expression.value='alert'])",
+  message: 'Use the ShadCN Alert component (@/components/ui/alert) instead of a plain element with role="alert".',
+};
+
+// Colors go through theme tokens (docs/adr/0005-four-themes.md): every class string must look right in
+// four Themes, each light and dark. Matches Tailwind palette utilities such as text-red-500 or
+// dark:from-slate-200 in any string literal.
+const PALETTE_CLASS =
+  "(^|[\\s:])(bg|text|border|from|via|to|ring|outline|fill|stroke|decoration|divide|placeholder|shadow|accent|caret)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\\d";
+const NO_PALETTE_COLORS = [`Literal[value=/${PALETTE_CLASS}/]`, `TemplateElement[value.raw=/${PALETTE_CLASS}/]`].map(
+  (selector) => ({
+    selector,
+    message:
+      "Use a theme token (bg-muted, text-primary, text-success, ...) instead of a Tailwind palette color, so it follows the Theme. Year in Review and the Summary Card are exempt.",
+  }),
+);
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -75,16 +95,15 @@ const eslintConfig = defineConfig([
           ],
         },
       ],
-      // UI standard (docs/agents/conventions.md): use ShadCN Alert, not a plain element with role="alert".
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role']:matches([value.value='alert'], [value.expression.value='alert'])",
-          message:
-            'Use the ShadCN Alert component (@/components/ui/alert) instead of a plain element with role="alert".',
-        },
-      ],
+      "no-restricted-syntax": ["error", NO_PLAIN_ALERT],
+    },
+  },
+  {
+    // A later block replaces no-restricted-syntax rather than merging, so it repeats NO_PLAIN_ALERT.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/**/year-in-review/**", "src/components/ui/**", "src/**/*.test.tsx"],
+    rules: {
+      "no-restricted-syntax": ["error", NO_PLAIN_ALERT, ...NO_PALETTE_COLORS],
     },
   },
   {

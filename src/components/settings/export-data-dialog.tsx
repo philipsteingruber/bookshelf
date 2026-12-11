@@ -86,14 +86,14 @@ const ExportDataDialog = (): React.ReactElement => {
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
-        <Button variant={"outline"} className="gap-2">
+        <Button variant={"outline"} className="gap-2" aria-label="Export data">
           <DownloadIcon className="size-4" />
-          Export Data
+          <span className="hidden 2xl:inline">Export data</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Export Your Data</DialogTitle>
+          <DialogTitle>Export your data</DialogTitle>
           <DialogDescription>
             Download your reading data as a backup or for use in other applications.
           </DialogDescription>
@@ -103,35 +103,35 @@ const ExportDataDialog = (): React.ReactElement => {
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="json" id="json" />
               <Label htmlFor="json" className="font-normal">
-                <div className="w-[180px] font-medium md:w-[200px]">Complete Export (JSON)</div>
+                <div className="w-[180px] font-medium md:w-[200px]">Complete export (JSON)</div>
                 <div className="text-muted-foreground text-sm">All data in structured format</div>
               </Label>
             </div>
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="csv-books" id="csv-books" />
               <Label htmlFor="csv-books" className="font-normal">
-                <div className="w-[180px] font-medium md:w-[200px]">Books Only (CSV)</div>
+                <div className="w-[180px] font-medium md:w-[200px]">Books only (CSV)</div>
                 <div className="text-muted-foreground text-sm">Book list without reading history</div>
               </Label>
             </div>
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="csv-progress" id="csv-progress" />
               <Label htmlFor="csv-progress" className="font-normal">
-                <div className="w-[180px] font-medium md:w-[200px]">Reading Progress (CSV)</div>
+                <div className="w-[180px] font-medium md:w-[200px]">Reading progress (CSV)</div>
                 <div className="text-muted-foreground text-sm">All progress entries with timestamps</div>
               </Label>
             </div>
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="csv-goals" id="csv-goals" />
               <Label htmlFor="csv-goals" className="font-normal">
-                <div className="w-[180px] font-medium md:w-[200px]">Reading Goals (CSV)</div>
+                <div className="w-[180px] font-medium md:w-[200px]">Reading goals (CSV)</div>
                 <div className="text-muted-foreground text-sm">Yearly reading goals</div>
               </Label>
             </div>
             <div className="flex items-center space-x-2">
               <RadioGroupItem value="csv-all" id="csv-all" />
               <Label htmlFor="csv-all" className="font-normal">
-                <div className="w-[180px] font-medium md:w-[200px]">All Data (Multiple CSVs)</div>
+                <div className="w-[180px] font-medium md:w-[200px]">All data (multiple CSVs)</div>
                 <div className="text-muted-foreground text-sm">Downloads 3 separate CSV files</div>
               </Label>
             </div>

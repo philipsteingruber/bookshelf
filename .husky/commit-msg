@@ -1,0 +1,9 @@
+#!/bin/bash
+
+# A merge resolved with -m or --no-edit keeps git's "# Conflicts:" note in the message.
+# Commit with --cleanup=strip (or edit the message) so it is removed.
+if grep -qE '^# Conflicts:' "$1"; then
+  echo "The commit message still contains git's \"# Conflicts:\" note."
+  echo "Remove it, or commit with --cleanup=strip."
+  exit 1
+fi
