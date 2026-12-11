@@ -1,19 +1,13 @@
-import { formatInTimeZone } from "date-fns-tz";
-
-import type { Book, ReadingProgress } from "@/generated/prisma/client";
-import { calculatePagesFromProgress } from "@/lib/book";
-import { getYearInTimezone } from "@/lib/reading";
+import { buildReadingCalendarDays, monthIndexOfDateKey } from "@/lib/reading";
+import type { ReadingCalendarBook, ReadingCalendarProgress } from "@/lib/reading";
 
 import { defineStat } from "./stat-module";
 import type { YearInReviewStats } from "./stats";
 
-export type PagesReadBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
-export type PagesReadProgress = Pick<ReadingProgress, "bookId" | "progress" | "createdAt">;
-
 export interface PagesReadInput {
   year: number;
-  books: PagesReadBook[];
-  progress: PagesReadProgress[];
+  books: ReadingCalendarBook[];
+  progress: ReadingCalendarProgress[];
   settings: { timezone: string };
 }
 
@@ -32,37 +26,15 @@ export interface BusiestMonthStat {
 export type PagesReadStats = Pick<YearInReviewStats, "pagesRead" | "busiestMonth">;
 
 /**
- * Pages read in each calendar month of the year (index 0 = January), in the reader's timezone.
- * Each progress entry credits the pages between it and the book's previous entry, wherever that entry
- * was logged, so a book read across two years credits each year with its own share.
+ * Pages read in each calendar month of the year (index 0 = January), in the reader's timezone: each month
+ * is the sum of its Reading Calendar days, so the two can't disagree.
  */
 const calculatePagesByMonth = ({ year, books, progress, settings: { timezone } }: PagesReadInput): number[] => {
-  const pageCounts = new Map(books.map((book) => [book.id, book.pageCount]));
-  const previousProgressByBook = new Map<number, number>();
   const pagesByMonth: number[] = Array.from({ length: MONTHS_IN_YEAR }, () => 0);
 
-  // Finishing a book reads it to 100%: pages left after its last logged progress count on the finish date
-  const finishEntries: PagesReadProgress[] = books.flatMap((book) =>
-    book.status === "READ" && book.finishedAt != null
-      ? [{ bookId: book.id, progress: 100, createdAt: book.finishedAt }]
-      : [],
-  );
-
-  [...progress, ...finishEntries]
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-    .forEach((entry) => {
-      const previous = previousProgressByBook.get(entry.bookId) ?? 0;
-      previousProgressByBook.set(entry.bookId, entry.progress);
-
-      if (getYearInTimezone(entry.createdAt, timezone) !== year) return;
-      const pageCount = pageCounts.get(entry.bookId) ?? null;
-      const monthIndex = parseInt(formatInTimeZone(entry.createdAt, timezone, "M"), 10) - 1;
-      // A drop (a correction or a reset) credits nothing; reading on from the lower point credits again
-      pagesByMonth[monthIndex] += Math.max(
-        0,
-        calculatePagesFromProgress(entry.progress, pageCount) - calculatePagesFromProgress(previous, pageCount),
-      );
-    });
+  buildReadingCalendarDays({ year, timezone, books, progress }).forEach((day) => {
+    pagesByMonth[monthIndexOfDateKey(day.date)] += day.pages;
+  });
 
   return pagesByMonth;
 };
