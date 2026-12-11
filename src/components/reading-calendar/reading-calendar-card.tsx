@@ -2,6 +2,9 @@
 
 import React from "react";
 
+import { AlertCircleIcon } from "lucide-react";
+
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/trpc/client";
@@ -26,9 +29,11 @@ const ReadingCalendarCard = (): React.ReactElement => {
         {isPending ? (
           <Skeleton className="h-36 w-full" />
         ) : isError ? (
-          <p className="text-destructive text-sm">
-            The Reading Calendar couldn&apos;t be loaded. Try refreshing the page.
-          </p>
+          <Alert variant="destructive">
+            <AlertCircleIcon />
+            <AlertTitle>The Reading Calendar couldn&apos;t be loaded</AlertTitle>
+            <AlertDescription>Try refreshing the page.</AlertDescription>
+          </Alert>
         ) : (
           <ReadingCalendarGrid year={data.year} days={data.days} today={data.today} />
         )}
