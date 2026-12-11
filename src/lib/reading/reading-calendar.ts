@@ -73,3 +73,34 @@ export const buildReadingCalendarDays = ({
 
   return [...daysByDate.values()];
 };
+
+/** A day's shade: 0 for no reading, then 1 (least) to 4 (most) relative to the year's other reading days. */
+export type ReadingCalendarLevel = 0 | 1 | 2 | 3 | 4;
+
+/** The value at fraction `q` of sorted `values`, interpolating linearly between neighbours. */
+const quantile = (sorted: number[], q: number): number => {
+  const position = (sorted.length - 1) * q;
+  const lower = Math.floor(position);
+  const upper = Math.ceil(position);
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (position - lower);
+};
+
+/**
+ * Adds each day's shade level. The cut points are the quartiles of the reading days' pages, so the shading
+ * is relative to the reader's own year. A day at or above a cut point takes the higher level, so the busiest
+ * day is always the darkest, even when it is the year's only reading day. Days without reading get level 0.
+ */
+export const withReadingCalendarLevels = <T extends { pages: number }>(
+  days: T[],
+): (T & { level: ReadingCalendarLevel })[] => {
+  const sorted = days
+    .map((day) => day.pages)
+    .filter((pages) => pages > 0)
+    .sort((a, b) => a - b);
+  const cuts = sorted.length === 0 ? [] : [0.25, 0.5, 0.75].map((q) => quantile(sorted, q));
+
+  return days.map((day) => {
+    const level = day.pages > 0 ? 1 + cuts.filter((cut) => day.pages >= cut).length : 0;
+    return { ...day, level: level as ReadingCalendarLevel };
+  });
+};

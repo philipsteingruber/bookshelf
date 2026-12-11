@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReadingCalendarBook, ReadingCalendarInput, ReadingCalendarProgress } from "./reading-calendar";
-import { buildReadingCalendarDays } from "./reading-calendar";
+import { buildReadingCalendarDays, withReadingCalendarLevels } from "./reading-calendar";
 
 const makeBook = (overrides: Partial<ReadingCalendarBook> = {}): ReadingCalendarBook => ({
   id: 1,
@@ -122,5 +122,33 @@ describe("buildReadingCalendarDays", () => {
     const result = buildReadingCalendarDays(makeInput({ books, progress }));
 
     expect(result.map((day) => day.date)).toEqual(["2025-02-01", "2025-05-01"]);
+  });
+});
+
+describe("withReadingCalendarLevels", () => {
+  const day = (date: string, pages: number): { date: string; pages: number } => ({ date, pages });
+
+  it("shades each reading day by the quartile of the year's reading days it falls in", () => {
+    const days = [10, 20, 30, 40, 50, 60, 70, 80].map((pages, index) => day(`2025-01-0${index + 1}`, pages));
+
+    const result = withReadingCalendarLevels(days);
+
+    expect(result.map((entry) => entry.level)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+
+  it("shades a year's only reading day at the darkest level", () => {
+    const result = withReadingCalendarLevels([day("2025-06-01", 12)]);
+
+    expect(result).toEqual([{ date: "2025-06-01", pages: 12, level: 4 }]);
+  });
+
+  it("returns no days for a year without reading", () => {
+    expect(withReadingCalendarLevels([])).toEqual([]);
+  });
+
+  it("gives a day without reading level 0", () => {
+    const result = withReadingCalendarLevels([day("2025-06-01", 0), day("2025-06-02", 30)]);
+
+    expect(result[0].level).toBe(0);
   });
 });
