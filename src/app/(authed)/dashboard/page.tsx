@@ -27,6 +27,7 @@ import {
   getDashboardMaxReadNextBooksCount,
   getDashboardRecentlyReadBooksCount,
 } from "@/lib/reading";
+import { serializeLibraryUrl } from "@/lib/schemas";
 
 const Page = (): React.ReactElement => {
   const { showPrivateBooks, setShowPrivateBooks } = useShowPrivateBooks();
@@ -180,7 +181,7 @@ const Page = (): React.ReactElement => {
                 text="Recently finished"
                 count={recentlyReadBooks.length}
                 visibleCount={recentlyReadBooksToShowCount}
-                href="/books?status=READ"
+                href={serializeLibraryUrl("/books", { status: "READ", sort: "RECENTLY_FINISHED" })}
               />
               <div className="flex h-full w-full flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
                 {recentlyReadBooksToShow.map((book) => {
