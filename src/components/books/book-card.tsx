@@ -6,7 +6,8 @@ import Link from "next/link";
 import BookCoverFallback from "@/components/books/book-cover-fallback";
 import PrivateBadge from "@/components/books/private-badge";
 import { useImageError } from "@/hooks/ui";
-import type { BookWithSeries, WithPrivacy } from "@/lib/types/book";
+import BookGenres from "@/components/books/book-details/book-genres";
+import type { BookWithPrivacy } from "@/lib/types/book";
 import { formatSeriesIndex } from "@/lib/book";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -18,9 +19,10 @@ import { StarRating } from "../ui/star-rating";
 import ReadStatusButton from "./readstatus-button";
 
 interface BookCardProps {
-  book: WithPrivacy<BookWithSeries>;
+  book: BookWithPrivacy;
   showStatusButton: boolean;
   showRating?: boolean;
+  showGenres?: boolean;
   className?: string;
   wrapperClassName?: string;
   preload?: boolean;
@@ -31,6 +33,7 @@ const BookCard = ({
   book,
   showStatusButton,
   showRating = false,
+  showGenres = false,
   className,
   wrapperClassName,
   preload,
@@ -81,6 +84,12 @@ const BookCard = ({
                 ? `${book.series.name} #${formatSeriesIndex(book.seriesIndex)}`
                 : "\u00A0"}
             </p>
+            {showGenres && (
+              // Reserved even when empty, so cards in a grid row keep one height and late-synced Genres don't shift it.
+              <div data-testid="genre-row" className="h-[22px]">
+                <BookGenres genres={book.genres} max={2} className="flex-nowrap overflow-hidden" />
+              </div>
+            )}
             {showRating && (
               <div className="h-[20px]">
                 {book.rating !== null && <StarRating value={book.rating} onChange={() => {}} readOnly />}
