@@ -38,6 +38,7 @@ export interface ProgressCSVRow {
   bookTitle: string; // Key for smart matching!
   bookAuthor: string; // Key for smart matching!
   progress: string;
+  kind?: string;
   comments: string;
   createdAt: string;
 }
