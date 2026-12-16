@@ -237,8 +237,6 @@ export const readingProgressRouter = createTRPCRouter({
                   progress: before.progress,
                   status: before.status,
                   ...(before.startedAt && { startedAt: before.startedAt }),
-                  // dnfAt mirrors the latest Abandonment while the column exists (retired in #116)
-                  dnfAt: before.abandonedAt,
                 },
               });
               return;

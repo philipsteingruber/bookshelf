@@ -870,7 +870,7 @@ describe("readingProgressRouter", () => {
         updateBook: Mock;
       } => {
         const { mockDb, caller } = createMockCaller(readingProgressRouter);
-        const restartedBook = createFakeBook({ status: "READING", progress: 0, startedAt: restartedAt, dnfAt: null });
+        const restartedBook = createFakeBook({ status: "READING", progress: 0, startedAt: restartedAt });
         const bookHistory = history.map((entry) => ({ ...entry, bookId: restartedBook.id }));
 
         vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
@@ -929,14 +929,6 @@ describe("readingProgressRouter", () => {
         await caller.deleteReadingProgressInstance(restart.id);
 
         expect(createEntry).not.toHaveBeenCalled();
-      });
-
-      it("dates the book's abandonment from the Abandonment before the Restart", async () => {
-        const { caller, updateBook } = setUp([firstProgress, laterProgress, abandonment, restart]);
-
-        await caller.deleteReadingProgressInstance(restart.id);
-
-        expect(updateBook.mock.calls[0][0].data.dnfAt).toEqual(abandonedAt);
       });
 
       it("restores the book's start date to the start of the attempt the Restart ended", async () => {

@@ -6,17 +6,16 @@ export type RestartUndoEntry = Pick<ReadingProgress, "id" | "kind" | "progress" 
 /** The book as it was before a Restart: what undoing the Restart puts back. */
 export interface StateBeforeRestart {
   progress: number;
+  /** DNF again when the Restart followed an Abandonment, which keeps dating the abandonment. */
   status: "READING" | "DNF";
-  /** The date of the Abandonment the book returns to DNF from, or null when it stays Reading. */
-  abandonedAt: Date | null;
   /** When the attempt the Restart ended began, or null when the history doesn't say. */
   startedAt: Date | null;
 }
 
 /**
  * The book as it was before `restart`, read from its history (ADR 0006). The entry before the Restart decides:
- * the book takes back its progress, and returns to DNF with that abandonment's date when it is an Abandonment,
- * so undoing records no new abandonment. Otherwise it stays Reading.
+ * the book takes back its progress, and returns to DNF when it is an Abandonment, which stays the entry that
+ * dates the abandonment, so undoing records no new one. Otherwise it stays Reading.
  *
  * The Restart overwrote `startedAt`, so the start of the attempt it ended is rebuilt: the previous Restart, which
  * set `startedAt` to its own date, or else the book's earliest entry. The original start date of a first attempt
@@ -32,12 +31,10 @@ export const stateBeforeRestart = (restart: RestartUndoEntry, history: RestartUn
   const previous = earlier.at(-1);
   const previousRestart = earlier.findLast((entry) => entry.kind === "RESTART");
   const attemptStart = previousRestart ?? earlier[0];
-  const isAbandoned = previous?.kind === "ABANDONMENT";
 
   return {
     progress: previous?.progress ?? 0,
-    status: isAbandoned ? "DNF" : "READING",
-    abandonedAt: isAbandoned ? previous.createdAt : null,
+    status: previous?.kind === "ABANDONMENT" ? "DNF" : "READING",
     startedAt: attemptStart?.createdAt ?? null,
   };
 };

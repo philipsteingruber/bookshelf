@@ -25,20 +25,10 @@ describe("stateBeforeRestart", () => {
     expect(stateBeforeRestart(restart, [firstProgress, abandonment, restart]).status).toBe("DNF");
   });
 
-  it("dates the restored abandonment from the Abandonment entry before the Restart", () => {
-    expect(stateBeforeRestart(restart, [firstProgress, abandonment, restart]).abandonedAt).toEqual(
-      abandonment.createdAt,
-    );
-  });
-
   it("keeps the book Reading when the entry before the Restart is logged progress", () => {
     const resumedProgress = entry("resumed", "2025-04-01T12:00:00Z", 50);
 
     expect(stateBeforeRestart(restart, [abandonment, resumedProgress, restart]).status).toBe("READING");
-  });
-
-  it("restores no abandonment date when the book stays Reading", () => {
-    expect(stateBeforeRestart(restart, [firstProgress, restart]).abandonedAt).toBeNull();
   });
 
   it("restores zero progress when nothing precedes the Restart", () => {
