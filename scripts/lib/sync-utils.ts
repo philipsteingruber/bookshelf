@@ -28,7 +28,8 @@ export function deriveStatus(
 export function shouldUpdateStatus(
   current: ReadStatus,
   derived: ReadStatus,
-  dnfAt: Date | null,
+  // The date of the book's latest Abandonment entry (ADR 0006), null if it was never abandoned.
+  abandonedAt: Date | null,
   resetAt: Date | null,
   sourceUpdatedAt: Date | null,
   sourceProgress: number | null = null,
@@ -64,7 +65,7 @@ export function shouldUpdateStatus(
   // along than Bookshelf. With no source percentage (CWA's "Read" checkbox
   // alone), the timestamp is the only signal there is, so it still decides.
   if (current === "DNF" && (derived === "READING" || derived === "READ")) {
-    const timestampNewer = dnfAt !== null && sourceUpdatedAt !== null && sourceUpdatedAt > dnfAt;
+    const timestampNewer = abandonedAt !== null && sourceUpdatedAt !== null && sourceUpdatedAt > abandonedAt;
     if (sourceProgress === null || currentProgress === null) {
       return timestampNewer;
     }
@@ -110,14 +111,15 @@ export function normalizeProgressPercent(value: number): number {
 export function shouldLogProgress(
   sourceProgress: number | null,
   currentProgress: number,
-  dnfAt: Date | null = null,
+  abandonedAt: Date | null = null,
   resetAt: Date | null = null,
   sourceUpdatedAt: Date | null = null,
   restartedAt: Date | null = null,
 ): boolean {
   if (sourceProgress === null || sourceProgress <= currentProgress) return false;
   // Each of these markers records a moment the user deliberately overrode
-  // what the sync sources say: DNF'd a book, reset it to TO_READ (which
+  // what the sync sources say: abandoned a book (its latest Abandonment
+  // entry, which outlives the DNF status per ADR 0006), reset it to TO_READ (which
   // WIPES progress to 0, reopening the bare `sourceProgress >
   // currentProgress` comparison above), or Restarted it (which brings
   // progress back to 0 the same way, ADR 0006). None touches Calibre/CWA or ABS,
@@ -127,7 +129,7 @@ export function shouldLogProgress(
   // The newest marker wins: the source's own signal has to postdate every
   // override, not just the most recently added one. If any marker is set and
   // the source timestamp is unknown, don't risk it.
-  const overriddenAt = mostRecent(dnfAt, resetAt, restartedAt);
+  const overriddenAt = mostRecent(abandonedAt, resetAt, restartedAt);
   if (overriddenAt !== null) {
     return sourceUpdatedAt !== null && sourceUpdatedAt > overriddenAt;
   }

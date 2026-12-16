@@ -45,13 +45,14 @@ export const latestRestartAt = (entries: Pick<ReadingProgress, "kind" | "created
     null,
   );
 
-/** Prisma relation query for a book's latest Restart entry; read the result with `latestRestartAt`. */
-export const LATEST_RESTART_QUERY = {
-  where: { kind: "RESTART" },
-  orderBy: { createdAt: "desc" },
-  take: 1,
+/**
+ * Prisma relation query for a book's history markers (Abandonments and Restarts), as the syncs' override gates
+ * need them; read the result with `latestAbandonmentDate` and `latestRestartAt`.
+ */
+export const HISTORY_MARKER_DATES_QUERY = {
+  where: { kind: { in: ["ABANDONMENT", "RESTART"] } },
   select: { kind: true, createdAt: true },
-} as const;
+} satisfies { where: ReadingProgressWhereInput; select: { kind: true; createdAt: true } };
 
 /** Prisma filter for the entries page credit is measured along: the database side of `isCreditBaseline`. */
 export const CREDIT_BASELINE_WHERE = {

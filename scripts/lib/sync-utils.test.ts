@@ -108,7 +108,7 @@ describe("shouldUpdateStatus", () => {
     expect(shouldUpdateStatus("DNF", "READ", DNF_AT, null, BEFORE_DNF)).toBe(false);
   });
 
-  it("does not clear DNF when dnfAt is unknown", () => {
+  it("does not clear DNF when the book has no Abandonment entry", () => {
     expect(shouldUpdateStatus("DNF", "READ", null, null, AFTER_DNF)).toBe(false);
   });
 
@@ -219,17 +219,17 @@ describe("shouldLogProgress", () => {
     expect(shouldLogProgress(1.02, 0, null, new Date("2026-08-30"), null)).toBe(false);
   });
 
-  it("does not replay a source signal predating a DNF onto wiped progress", () => {
-    const dnfAt = new Date("2026-08-30");
+  it("does not replay a source signal predating the latest abandonment onto wiped progress", () => {
+    const abandonedAt = new Date("2026-08-30");
     const staleSignal = new Date("2026-08-22");
-    expect(shouldLogProgress(40, 0, dnfAt, null, staleSignal)).toBe(false);
+    expect(shouldLogProgress(40, 0, abandonedAt, null, staleSignal)).toBe(false);
   });
 
   it("gates against the newest marker when several are set", () => {
-    const dnfAt = new Date("2026-08-01");
+    const abandonedAt = new Date("2026-08-01");
     const resetAt = new Date("2026-08-30"); // newest — this is the one that must apply
-    const between = new Date("2026-08-15"); // newer than the DNF, older than the reset
-    expect(shouldLogProgress(20, 0, dnfAt, resetAt, between)).toBe(false);
+    const between = new Date("2026-08-15"); // newer than the abandonment, older than the reset
+    expect(shouldLogProgress(20, 0, abandonedAt, resetAt, between)).toBe(false);
   });
 
   it("does not replay a source signal predating a Restart onto the restarted progress", () => {

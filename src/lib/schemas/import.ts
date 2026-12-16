@@ -56,7 +56,8 @@ export const importJSONSchema = z.object({
       userId: z.cuid(),
       startedAt: z.coerce.date().nullable(),
       finishedAt: z.coerce.date().nullable(),
-      // Optional: exports made before dnfAt was exported don't have it.
+      // Legacy, read-only: exports made while dnfAt existed carry it, and a DNF book's dnfAt imports as an
+      // Abandonment entry (ADR 0006). Newer exports and those that predate dnfAt don't have it.
       dnfAt: z.coerce.date().nullable().optional(),
       resetAt: z.coerce.date().nullable().optional(),
       createdAt: z.coerce.date(),
@@ -132,7 +133,8 @@ export const bookCSVSchema = z.object({
 
   startedAt: emptyToNullDate,
   finishedAt: emptyToNullDate,
-  // Optional: CSV exports made before dnfAt was exported have no such column.
+  // Legacy, read-only: only CSV exports made while dnfAt existed have this column; a DNF book's dnfAt imports
+  // as an Abandonment entry (ADR 0006).
   dnfAt: emptyToNullDate.optional(),
   resetAt: emptyToNullDate.optional(),
 

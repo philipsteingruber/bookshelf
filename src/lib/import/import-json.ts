@@ -7,7 +7,7 @@ import {
   syncBookGenres,
   upsertSeries,
 } from "@/lib/book";
-import { findConflictingBook, importedDnfAt, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
+import { findConflictingBook, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
 import type { ExportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
 
@@ -71,7 +71,6 @@ export const importFromJSON = async (
           summary: book.summary,
           startedAt: book.startedAt,
           finishedAt: importedFinishedAt(book.status, book.finishedAt),
-          dnfAt: importedDnfAt(book.status, book.dnfAt),
           resetAt: book.resetAt ?? null,
           createdAt: book.createdAt,
           updatedAt: book.updatedAt,

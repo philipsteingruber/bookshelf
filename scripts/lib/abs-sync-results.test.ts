@@ -28,7 +28,7 @@ function makeBookshelf(overrides: Partial<BookshelfBookForAbs> = {}): BookshelfB
     progress: 0,
     startedAt: null,
     finishedAt: null,
-    dnfAt: null,
+    abandonedAt: null,
     resetAt: null,
     restartedAt: null,
     isbn: null,
@@ -178,19 +178,9 @@ describe("computeAbsResults — DNF resume gating", () => {
       progressPercent: 40,
       progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates[0]!.newStatus).toBe("READING");
-  });
-
-  it("clears dnfAt when it resumes a DNF book", () => {
-    const abs = makeAbs({
-      progressPercent: 40,
-      progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
-    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
-    expect(statusUpdates[0]!.clearDnfAt).toBe(true);
   });
 
   it("does not clear DNF when ABS's progress timestamp predates the DNF decision", () => {
@@ -198,17 +188,17 @@ describe("computeAbsResults — DNF resume gating", () => {
       progressPercent: 40,
       progressUpdatedAt: new Date("2026-05-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates).toHaveLength(0);
   });
 
-  it("does not clear DNF when dnfAt is unknown", () => {
+  it("does not clear DNF when the book has no Abandonment entry", () => {
     const abs = makeAbs({
       progressPercent: 40,
       progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: null });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: null });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates).toHaveLength(0);
   });
@@ -220,7 +210,7 @@ describe("computeAbsResults — DNF resume gating", () => {
       progressPercent: 62,
       progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", progress: 62, dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 62, abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates).toHaveLength(0);
   });

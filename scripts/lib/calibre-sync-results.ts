@@ -15,9 +15,10 @@ export interface BookshelfBook {
   progress: number;
   startedAt: Date | null;
   finishedAt: Date | null;
-  dnfAt: Date | null;
+  // The date of the book's latest Abandonment entry (ADR 0006), null if it was never abandoned.
+  abandonedAt: Date | null;
   resetAt: Date | null;
-  // Date of the book's latest Restart entry (ADR 0006): an override like dnfAt and resetAt.
+  // Date of the book's latest Restart entry (ADR 0006): an override like abandonedAt and resetAt.
   restartedAt: Date | null;
   series: { id: string; name: string } | null;
   seriesIndex: number | null;
@@ -35,8 +36,6 @@ export interface BookUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
-  // True when the sync moves a book out of DNF (DNF-resume): dnfAt only exists while DNF (ADR 0001).
-  clearDnfAt: boolean;
   // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run (ADR 0006).
   recordAbandonment: boolean;
 }
@@ -164,7 +163,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
     const newStatus = shouldUpdateStatus(
       bookshelfBook.status,
       derived,
-      bookshelfBook.dnfAt,
+      bookshelfBook.abandonedAt,
       bookshelfBook.resetAt,
       calibreBook.progressUpdatedAt,
       calibreBook.readPercent,
@@ -180,8 +179,6 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     const newFinishedAt = bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? new Date() : null;
 
-    const clearDnfAt = bookshelfBook.status === "DNF" && newStatus !== null && newStatus !== "DNF";
-
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({
         calibreBook,
@@ -189,7 +186,6 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newStatus,
         newStartedAt,
         newFinishedAt,
-        clearDnfAt,
         recordAbandonment: isAbandonment(bookshelfBook.status, newStatus),
       });
     }
@@ -198,7 +194,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       shouldLogProgress(
         calibreBook.readPercent,
         bookshelfBook.progress,
-        bookshelfBook.dnfAt,
+        bookshelfBook.abandonedAt,
         bookshelfBook.resetAt,
         calibreBook.progressUpdatedAt,
         bookshelfBook.restartedAt,

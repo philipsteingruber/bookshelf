@@ -1,3 +1,4 @@
+import type { ReadingProgress } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingProgressUncheckedCreateInput } from "@/generated/prisma/models/ReadingProgress";
 
@@ -16,6 +17,17 @@ export interface AbandonedBook {
  */
 export const isAbandonment = (currentStatus: ReadStatus, newStatus: ReadStatus | null): boolean =>
   newStatus === "DNF" && currentStatus !== "DNF";
+
+/**
+ * When the book was last abandoned: the date of its latest Abandonment entry, or null if it was never abandoned
+ * (ADR 0006). This is the abandonment the syncs treat as an override moment.
+ */
+export const latestAbandonmentDate = (entries: Pick<ReadingProgress, "kind" | "createdAt">[]): Date | null =>
+  entries.reduce<Date | null>(
+    (latest, entry) =>
+      entry.kind === "ABANDONMENT" && (latest === null || entry.createdAt > latest) ? entry.createdAt : latest,
+    null,
+  );
 
 /**
  * The Abandonment entry recorded when a book is abandoned: a permanent, dated event in its reading history
