@@ -48,7 +48,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // active, and is the point progressBefore measures from.
   const recentCutoff = getRecentCutoff(recentWindow, user.timezone);
 
-  const [allProgress, booksRaw] = await Promise.all([
+  const [allProgress, booksRaw, restarts] = await Promise.all([
     // All of the user's progress, Private Books included: the automation
     // APIs ignore privacy (ADR 0003), so the streak counts private reading
     // that the in-app stats leave out.
@@ -103,7 +103,16 @@ export async function GET(req: NextRequest): Promise<Response> {
         },
       },
     }),
+    // Each book's latest Restart bounds which rows can anchor progressBefore,
+    // like resetAt. A separate query because the book query's
+    // readingProgresses relation is already filtered to reading rows.
+    prisma.readingProgress.groupBy({
+      by: ["bookId"],
+      where: { userId: user.id, kind: "RESTART" },
+      _max: { createdAt: true },
+    }),
   ]);
+  const restartedAtByBook = new Map(restarts.map(({ bookId, _max }) => [bookId, _max.createdAt]));
 
   // progressBefore is null unless the book was touched since the cutoff —
   // a book whose last log is weeks old still has older rows, but showing a
@@ -120,7 +129,12 @@ export async function GET(req: NextRequest): Promise<Response> {
       isbn,
       progressBefore: await getProgressBefore(
         prisma,
-        { id, resetAt, latestProgressAt: readingProgresses[0]?.createdAt },
+        {
+          id,
+          resetAt,
+          restartedAt: restartedAtByBook.get(id) ?? null,
+          latestProgressAt: readingProgresses[0]?.createdAt,
+        },
         recentCutoff,
       ),
     })),

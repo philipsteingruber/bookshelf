@@ -30,6 +30,7 @@ export function createMockDb(): PrismaClient {
       groupBy: vi.fn(),
     },
     readingProgress: {
+      groupBy: vi.fn(),
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       findMany: vi.fn(),
