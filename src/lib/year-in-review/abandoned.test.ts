@@ -55,6 +55,21 @@ describe("buildAbandonedStat", () => {
     expect(buildCount(2025, progress)).toBe(1);
   });
 
+  it("still counts a book abandoned in the year after it was restarted in a later year", () => {
+    const progress = [
+      makeAbandonment(),
+      makeAbandonment({ kind: "RESTART", createdAt: new Date("2026-02-01T12:00:00Z") }),
+    ];
+
+    expect(buildCount(2025, progress)).toBe(1);
+  });
+
+  it("does not count a Restart entry as an abandonment", () => {
+    const progress = [makeAbandonment({ kind: "RESTART" })];
+
+    expect(buildCount(2025, progress)).toBe(0);
+  });
+
   it("counts a book abandoned in two years in each of them", () => {
     const progress = [
       makeAbandonment({ createdAt: new Date("2024-06-15T12:00:00Z") }),

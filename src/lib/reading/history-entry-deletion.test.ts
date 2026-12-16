@@ -34,4 +34,12 @@ describe("historyEntryDeletionRefusal", () => {
   it("allows deleting the latest Abandonment once the book is no longer DNF", () => {
     expect(refusalFor(latestAbandonment, "READING")).toBeNull();
   });
+
+  it("refuses deleting a Restart", () => {
+    const restart = entry("restart", "2025-04-01T12:00:00Z", "RESTART");
+
+    expect(historyEntryDeletionRefusal(restart, { bookStatus: "READING", history: [...history, restart] })).toMatch(
+      /Restart/,
+    );
+  });
 });

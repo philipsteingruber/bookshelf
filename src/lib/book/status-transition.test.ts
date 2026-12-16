@@ -2,7 +2,17 @@ import { describe, expect, it } from "vitest";
 
 import type { ReadStatus } from "@/generated/prisma/enums";
 
-import { isStatusTransitionAllowed } from "./status-transition";
+import { isRestartable, isStatusTransitionAllowed } from "./status-transition";
+
+describe("isRestartable", () => {
+  it.each(["DNF", "READING"] as const)("allows restarting a %s book", (status) => {
+    expect(isRestartable(status)).toBe(true);
+  });
+
+  it.each(["READ", "TO_READ", "READ_NEXT"] as const)("refuses restarting a %s book", (status) => {
+    expect(isRestartable(status)).toBe(false);
+  });
+});
 
 describe("isStatusTransitionAllowed", () => {
   it("rejects moving a READ book to DNF", () => {

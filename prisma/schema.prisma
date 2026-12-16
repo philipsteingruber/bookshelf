@@ -206,10 +206,11 @@ model Book {
 
 // What a reading-progress entry records (ADR 0006). Every entry carries a progress value, so per-entry page
 // credit needs no special case: an ABANDONMENT entry carries the book's progress when it was abandoned
-// (no gain, no pages). A Restart kind joins this enum later.
+// (no gain, no pages), and a RESTART entry carries 0 (a drop, so no pages; reading on from it credits again).
 enum ReadingProgressKind {
     PROGRESS
     ABANDONMENT
+    RESTART
 }
 
 model ReadingProgress {

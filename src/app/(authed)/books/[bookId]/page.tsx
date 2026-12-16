@@ -15,6 +15,7 @@ import { ReadingProgressEstimateCard } from "@/components/books/book-details/rea
 import ReadingProgressHistoryGraph from "@/components/books/book-details/reading-progress-history-graph";
 import ReadingProgressHistory from "@/components/books/book-details/reading-progress-history-table";
 import ReadingStatusDialog from "@/components/books/book-details/reading-status-dialog";
+import RestartBookDialog from "@/components/books/book-details/restart-book-dialog";
 import UpdateReadingProgressCard from "@/components/books/book-details/update-reading-progress-card";
 import PrivateBadge from "@/components/books/private-badge";
 import ErrorState from "@/components/error-state";
@@ -109,6 +110,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
             <div className="flex flex-col gap-y-4">
               <BookDetailsCover book={book} />
               <ReadingStatusDialog book={book} />
+              <RestartBookDialog book={book} />
               <BookPrivacyControl book={book} />
             </div>
             <div className="flex w-full flex-col gap-y-2 lg:w-3/4">

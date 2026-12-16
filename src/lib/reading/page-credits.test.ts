@@ -32,4 +32,24 @@ describe("creditPagesRead", () => {
 
     expect(credits.map((credit) => credit.pages)).toEqual([30, 10]);
   });
+
+  it("credits nothing for a Restart entry", () => {
+    const progress = [entry("2025-03-01T12:00:00Z", 60), entry("2025-04-01T12:00:00Z", 0, "RESTART")];
+
+    const credits = creditPagesRead({ books: [book], progress });
+
+    expect(credits.map((credit) => credit.pages)).toEqual([60]);
+  });
+
+  it("credits pages read again after a Restart from zero", () => {
+    const progress = [
+      entry("2025-03-01T12:00:00Z", 60),
+      entry("2025-04-01T12:00:00Z", 0, "RESTART"),
+      entry("2025-04-02T12:00:00Z", 20),
+    ];
+
+    const credits = creditPagesRead({ books: [book], progress });
+
+    expect(credits.map((credit) => credit.pages)).toEqual([60, 20]);
+  });
 });
