@@ -153,12 +153,11 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     matchedIds.add(bookshelfBook.id);
 
-    const derived = deriveStatus(
-      calibreBook.readStatus,
-      calibreBook.readPercent,
-      calibreBook.dnf,
-      calibreBook.isReadNext,
-    );
+    // Bookshelf owns DNF once a book has an Abandonment entry (ADR 0006): Calibre's flag is ignored from then
+    // on, so it can neither abandon the book again nor record another Abandonment. Abandoning it again happens in
+    // Bookshelf.
+    const calibreDnf = calibreBook.dnf && bookshelfBook.abandonedAt === null;
+    const derived = deriveStatus(calibreBook.readStatus, calibreBook.readPercent, calibreDnf, calibreBook.isReadNext);
 
     const newStatus = shouldUpdateStatus(
       bookshelfBook.status,
