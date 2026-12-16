@@ -296,6 +296,25 @@ describe("bookRouter", () => {
       });
     });
 
+    it("looks for an existing 0% baseline among logged progress only, never among Abandonment entries", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      const fakeBook = createFakeBook({ status: "DNF", progress: 0 });
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
+
+      const findFirst = vi.fn().mockResolvedValue(null);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+        callback({
+          readingProgress: { findFirst, create: vi.fn() },
+          book: { update: vi.fn().mockResolvedValue({ ...fakeBook, status: "READING" }) },
+        } as unknown as typeof mockDb),
+      );
+
+      await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READING" });
+
+      expect(findFirst).toHaveBeenCalledWith({ where: { bookId: fakeBook.id, progress: 0, kind: "PROGRESS" } });
+    });
+
     it("does not create duplicate 0% ReadingProgress entry if one already exists", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -1251,6 +1270,23 @@ describe("bookRouter", () => {
               take: 1,
               orderBy: { createdAt: "desc" },
             }),
+          }),
+        }),
+      );
+    });
+
+    it("sorts reading books by their latest logged progress, never by an Abandonment entry", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks();
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ status: "READING" }),
+          include: expect.objectContaining({
+            readingProgresses: expect.objectContaining({ where: { kind: "PROGRESS" } }),
           }),
         }),
       );

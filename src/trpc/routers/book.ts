@@ -24,6 +24,7 @@ import {
 import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 
@@ -278,7 +279,7 @@ export const bookRouter = createTRPCRouter({
           ctx.logger.debug({ bookId, deletedCount: deleted.count }, "Deleted reading progress entries");
         } else if (newStatus === "READING") {
           const existing = await tx.readingProgress.findFirst({
-            where: { bookId, progress: 0 },
+            where: { bookId, progress: 0, ...READING_ROW_WHERE },
           });
           if (!existing) {
             await tx.readingProgress.create({
@@ -615,7 +616,12 @@ export const bookRouter = createTRPCRouter({
             take: 10,
             include: {
               ...BOOK_WITH_PRIVACY_INCLUDE,
-              readingProgresses: { take: 1, orderBy: { createdAt: "desc" }, select: { createdAt: true } },
+              readingProgresses: {
+                where: READING_ROW_WHERE,
+                take: 1,
+                orderBy: { createdAt: "desc" },
+                select: { createdAt: true },
+              },
             },
           }),
           // The counts never include Private Books, whatever the lists show.
