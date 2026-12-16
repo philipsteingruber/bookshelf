@@ -7,7 +7,7 @@ import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { bookUpdateForDeletion, historyDeletionEffect } from "@/lib/reading/history-deletion-effect";
 import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
-import { CREDIT_BASELINE_WHERE } from "@/lib/reading/progress-kind";
+import { CREDIT_BASELINE_WHERE, isReadingRow } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -270,6 +270,16 @@ export const readingProgressRouter = createTRPCRouter({
       );
 
       const readingProgress = await requireOwnedReadingProgress(ctx, input.progressId);
+
+      // A marker (an Abandonment or a Restart) records an event, not reading: its progress isn't the reader's to
+      // edit (ADR 0006). Delete it instead, where its own rules allow.
+      if (!isReadingRow(readingProgress)) {
+        ctx.logger.warn(
+          { progressId: input.progressId, kind: readingProgress.kind },
+          "Refused to edit a reading history marker",
+        );
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Only logged progress can be edited." });
+      }
 
       ctx.logger.debug(
         {

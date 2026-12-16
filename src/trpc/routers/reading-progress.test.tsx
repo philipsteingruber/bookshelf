@@ -1035,6 +1035,32 @@ describe("readingProgressRouter", () => {
   describe("updateReadingProgressInstance", () => {
     beforeEach(() => vi.clearAllMocks());
 
+    it.each(["ABANDONMENT", "RESTART"] as const)("refuses to edit a %s marker", async (kind) => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+      const fakeBook = createFakeBook({ progress: 50 });
+      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
+        createFakeReadingProgressWithBook({ progress: 50, kind, bookId: fakeBook.id, book: fakeBook }),
+      );
+      vi.mocked(mockDb.readingProgress.findFirst).mockResolvedValue(null);
+
+      await expect(
+        caller.updateReadingProgressInstance({ progressId: "marker", newProgress: 60 }),
+      ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("leaves a marker unchanged when refusing to edit it", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+      const fakeBook = createFakeBook({ progress: 50 });
+      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
+        createFakeReadingProgressWithBook({ progress: 50, kind: "ABANDONMENT", bookId: fakeBook.id, book: fakeBook }),
+      );
+      vi.mocked(mockDb.readingProgress.findFirst).mockResolvedValue(null);
+
+      await caller.updateReadingProgressInstance({ progressId: "marker", newProgress: 60 }).catch(() => undefined);
+
+      expect(mockDb.$transaction).not.toHaveBeenCalled();
+    });
+
     it("updates progress entry successfully", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
