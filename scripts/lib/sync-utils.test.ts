@@ -1,13 +1,30 @@
 import { describe, expect, it } from "vitest";
 
+import type { ReadStatus } from "@/generated/prisma/enums";
+
 import {
   deriveAbsStatus,
   deriveStatus,
   normalizeProgressPercent,
+  NO_OVERRIDES,
   shouldLogProgress,
   shouldUpdateStatus,
+  type SourceSignal,
   statusPriority,
+  type SyncOverrides,
 } from "./sync-utils";
+
+/** The reader's overrides, none set unless given. */
+const overrides = (set: Partial<SyncOverrides> = {}): SyncOverrides => ({ ...NO_OVERRIDES, ...set });
+
+/** A source signal: its progress percentage (unknown unless given) and when it last changed. */
+const signal = (updatedAt: Date | null, progress: number | null = null): SourceSignal => ({ progress, updatedAt });
+
+/** A Bookshelf book as the status gate sees it: its status, and its progress (unknown unless given). */
+const book = (status: ReadStatus, progress: number | null = null): { status: ReadStatus; progress: number | null } => ({
+  status,
+  progress,
+});
 
 describe("statusPriority", () => {
   it("DNF and READ have equal priority", () => {
@@ -56,7 +73,7 @@ describe("deriveStatus", () => {
 });
 
 describe("shouldUpdateStatus", () => {
-  const NO_TIMESTAMPS: [Date | null, Date | null, Date | null] = [null, null, null];
+  const NO_SIGNAL = signal(null);
   const DNF_AT = new Date("2026-06-01");
   const BEFORE_DNF = new Date("2026-05-01");
   const AFTER_DNF = new Date("2026-07-01");
@@ -65,202 +82,226 @@ describe("shouldUpdateStatus", () => {
   const AFTER_RESET = new Date("2026-07-01");
 
   it("updates TO_READ to READING", () => {
-    expect(shouldUpdateStatus("TO_READ", "READING", ...NO_TIMESTAMPS)).toBe(true);
+    expect(shouldUpdateStatus(book("TO_READ"), "READING", NO_SIGNAL, overrides())).toBe(true);
   });
 
   it("updates TO_READ to READ", () => {
-    expect(shouldUpdateStatus("TO_READ", "READ", ...NO_TIMESTAMPS)).toBe(true);
+    expect(shouldUpdateStatus(book("TO_READ"), "READ", NO_SIGNAL, overrides())).toBe(true);
   });
 
   it("updates READING to READ", () => {
-    expect(shouldUpdateStatus("READING", "READ", ...NO_TIMESTAMPS)).toBe(true);
+    expect(shouldUpdateStatus(book("READING"), "READ", NO_SIGNAL, overrides())).toBe(true);
   });
 
   it("updates READ_NEXT to READING", () => {
-    expect(shouldUpdateStatus("READ_NEXT", "READING", ...NO_TIMESTAMPS)).toBe(true);
+    expect(shouldUpdateStatus(book("READ_NEXT"), "READING", NO_SIGNAL, overrides())).toBe(true);
   });
 
   it("does not downgrade READ to READING", () => {
-    expect(shouldUpdateStatus("READ", "READING", ...NO_TIMESTAMPS)).toBe(false);
+    expect(shouldUpdateStatus(book("READ"), "READING", NO_SIGNAL, overrides())).toBe(false);
   });
 
   it("does not change READ to DNF (equal priority)", () => {
-    expect(shouldUpdateStatus("READ", "DNF", ...NO_TIMESTAMPS)).toBe(false);
+    expect(shouldUpdateStatus(book("READ"), "DNF", NO_SIGNAL, overrides())).toBe(false);
   });
 
   it("clears DNF to READING when the source reports more progress after the DNF decision", () => {
-    expect(shouldUpdateStatus("DNF", "READING", DNF_AT, null, AFTER_DNF, 65, 62)).toBe(true);
+    expect(
+      shouldUpdateStatus(book("DNF", 62), "READING", signal(AFTER_DNF, 65), overrides({ abandonedAt: DNF_AT })),
+    ).toBe(true);
   });
 
   it("clears DNF to READ when the source reports more progress after the DNF decision", () => {
-    expect(shouldUpdateStatus("DNF", "READ", DNF_AT, null, AFTER_DNF, 100, 62)).toBe(true);
+    expect(
+      shouldUpdateStatus(book("DNF", 62), "READ", signal(AFTER_DNF, 100), overrides({ abandonedAt: DNF_AT })),
+    ).toBe(true);
   });
 
   it("does not clear DNF when a newer source timestamp carries the same progress", () => {
-    expect(shouldUpdateStatus("DNF", "READING", DNF_AT, null, AFTER_DNF, 62, 62)).toBe(false);
+    expect(
+      shouldUpdateStatus(book("DNF", 62), "READING", signal(AFTER_DNF, 62), overrides({ abandonedAt: DNF_AT })),
+    ).toBe(false);
   });
 
   it("clears DNF on a newer timestamp alone when the source reports no percentage", () => {
-    expect(shouldUpdateStatus("DNF", "READ", DNF_AT, null, AFTER_DNF, null, 62)).toBe(true);
+    expect(shouldUpdateStatus(book("DNF", 62), "READ", signal(AFTER_DNF), overrides({ abandonedAt: DNF_AT }))).toBe(
+      true,
+    );
   });
 
   it("does not clear DNF when the source's progress signal predates the DNF decision", () => {
-    expect(shouldUpdateStatus("DNF", "READ", DNF_AT, null, BEFORE_DNF)).toBe(false);
+    expect(shouldUpdateStatus(book("DNF"), "READ", signal(BEFORE_DNF), overrides({ abandonedAt: DNF_AT }))).toBe(false);
   });
 
   it("does not clear DNF when the book has no Abandonment entry", () => {
-    expect(shouldUpdateStatus("DNF", "READ", null, null, AFTER_DNF)).toBe(false);
+    expect(shouldUpdateStatus(book("DNF"), "READ", signal(AFTER_DNF), overrides())).toBe(false);
   });
 
   it("does not clear DNF when the source has no progress timestamp", () => {
-    expect(shouldUpdateStatus("DNF", "READ", DNF_AT, null, null)).toBe(false);
+    expect(shouldUpdateStatus(book("DNF"), "READ", NO_SIGNAL, overrides({ abandonedAt: DNF_AT }))).toBe(false);
   });
 
   it("promotes a reset TO_READ book to READING when the source's progress signal is newer than the reset", () => {
-    expect(shouldUpdateStatus("TO_READ", "READING", null, RESET_AT, AFTER_RESET)).toBe(true);
+    expect(shouldUpdateStatus(book("TO_READ"), "READING", signal(AFTER_RESET), overrides({ resetAt: RESET_AT }))).toBe(
+      true,
+    );
   });
 
   it("promotes a reset TO_READ book to READ when the source's progress signal is newer than the reset", () => {
-    expect(shouldUpdateStatus("TO_READ", "READ", null, RESET_AT, AFTER_RESET)).toBe(true);
+    expect(shouldUpdateStatus(book("TO_READ"), "READ", signal(AFTER_RESET), overrides({ resetAt: RESET_AT }))).toBe(
+      true,
+    );
   });
 
   it("does not promote a reset TO_READ book when the source's progress signal predates the reset", () => {
-    expect(shouldUpdateStatus("TO_READ", "READING", null, RESET_AT, BEFORE_RESET)).toBe(false);
+    expect(shouldUpdateStatus(book("TO_READ"), "READING", signal(BEFORE_RESET), overrides({ resetAt: RESET_AT }))).toBe(
+      false,
+    );
   });
 
   it("does not promote a reset TO_READ book when the source has no progress timestamp", () => {
-    expect(shouldUpdateStatus("TO_READ", "READING", null, RESET_AT, null)).toBe(false);
+    expect(shouldUpdateStatus(book("TO_READ"), "READING", NO_SIGNAL, overrides({ resetAt: RESET_AT }))).toBe(false);
   });
 
   it("promotes an unreset TO_READ book to READING regardless of source timestamp", () => {
-    expect(shouldUpdateStatus("TO_READ", "READING", null, null, BEFORE_RESET)).toBe(true);
+    expect(shouldUpdateStatus(book("TO_READ"), "READING", signal(BEFORE_RESET), overrides())).toBe(true);
   });
 
   describe("after a Restart", () => {
     const RESTART_AT = new Date("2026-08-01");
     const BEFORE_RESTART = new Date("2026-07-15");
     const AFTER_RESTART = new Date("2026-08-15");
+    const restarted = overrides({ restartedAt: RESTART_AT });
 
     it("does not finish a restarted book from a source signal predating the Restart", () => {
-      expect(shouldUpdateStatus("READING", "READ", null, null, BEFORE_RESTART, 100, 0, RESTART_AT)).toBe(false);
+      expect(shouldUpdateStatus(book("READING", 0), "READ", signal(BEFORE_RESTART, 100), restarted)).toBe(false);
     });
 
     it("does not abandon a restarted book again from a source signal predating the Restart", () => {
-      expect(shouldUpdateStatus("READING", "DNF", null, null, BEFORE_RESTART, 60, 0, RESTART_AT)).toBe(false);
+      expect(shouldUpdateStatus(book("READING", 0), "DNF", signal(BEFORE_RESTART, 60), restarted)).toBe(false);
     });
 
     it("finishes a restarted book from a source signal newer than the Restart", () => {
-      expect(shouldUpdateStatus("READING", "READ", null, null, AFTER_RESTART, 100, 0, RESTART_AT)).toBe(true);
+      expect(shouldUpdateStatus(book("READING", 0), "READ", signal(AFTER_RESTART, 100), restarted)).toBe(true);
     });
 
     it("does not update a restarted book when the source has no progress timestamp", () => {
-      expect(shouldUpdateStatus("READING", "READ", null, null, null, null, 0, RESTART_AT)).toBe(false);
+      expect(shouldUpdateStatus(book("READING", 0), "READ", NO_SIGNAL, restarted)).toBe(false);
     });
 
     it("does not clear a DNF newer than the Restart from a source signal between the two", () => {
       const dnfAt = new Date("2026-09-01");
-      expect(shouldUpdateStatus("DNF", "READING", dnfAt, null, AFTER_RESTART, 20, 10, RESTART_AT)).toBe(false);
+      expect(
+        shouldUpdateStatus(
+          book("DNF", 10),
+          "READING",
+          signal(AFTER_RESTART, 20),
+          overrides({ abandonedAt: dnfAt, restartedAt: RESTART_AT }),
+        ),
+      ).toBe(false);
     });
   });
 
   it("does not change READ_NEXT to TO_READ", () => {
-    expect(shouldUpdateStatus("READ_NEXT", "TO_READ", ...NO_TIMESTAMPS)).toBe(false);
+    expect(shouldUpdateStatus(book("READ_NEXT"), "TO_READ", NO_SIGNAL, overrides())).toBe(false);
   });
 
   it("does not update when status is unchanged", () => {
-    expect(shouldUpdateStatus("READING", "READING", ...NO_TIMESTAMPS)).toBe(false);
-    expect(shouldUpdateStatus("TO_READ", "TO_READ", ...NO_TIMESTAMPS)).toBe(false);
+    expect(shouldUpdateStatus(book("READING"), "READING", NO_SIGNAL, overrides())).toBe(false);
+    expect(shouldUpdateStatus(book("TO_READ"), "TO_READ", NO_SIGNAL, overrides())).toBe(false);
   });
 });
 
 describe("shouldLogProgress", () => {
+  /** A source reporting `progress` with no known timestamp. */
+  const reporting = (progress: number | null): SourceSignal => signal(null, progress);
+
   it("returns true when calibre progress is higher than bookshelf", () => {
-    expect(shouldLogProgress(60, 50)).toBe(true);
+    expect(shouldLogProgress(reporting(60), 50)).toBe(true);
   });
 
   it("returns true when bookshelf is at 0 and calibre has progress", () => {
-    expect(shouldLogProgress(10, 0)).toBe(true);
+    expect(shouldLogProgress(reporting(10), 0)).toBe(true);
   });
 
   it("returns false when progress is equal", () => {
-    expect(shouldLogProgress(50, 50)).toBe(false);
+    expect(shouldLogProgress(reporting(50), 50)).toBe(false);
   });
 
   it("returns false when calibre progress is lower", () => {
-    expect(shouldLogProgress(40, 50)).toBe(false);
+    expect(shouldLogProgress(reporting(40), 50)).toBe(false);
   });
 
   it("returns false when koboreadpct is null", () => {
-    expect(shouldLogProgress(null, 0)).toBe(false);
+    expect(shouldLogProgress(reporting(null), 0)).toBe(false);
   });
 
   it("returns false when koboreadpct is 0", () => {
-    expect(shouldLogProgress(0, 0)).toBe(false);
+    expect(shouldLogProgress(reporting(0), 0)).toBe(false);
   });
 
-  it("is unaffected by the override markers when all of them are null", () => {
-    expect(shouldLogProgress(60, 50, null, null, null)).toBe(true);
-    expect(shouldLogProgress(60, 50)).toBe(true); // existing 2-arg call sites keep working
+  it("is unaffected by the override markers when none of them is set", () => {
+    expect(shouldLogProgress(reporting(60), 50, overrides())).toBe(true);
   });
 
   it("does not reinflate wiped progress from a source signal predating the reset", () => {
     const resetAt = new Date("2026-08-30");
     const staleSignal = new Date("2026-08-22"); // CWA untouched since before the reset
-    expect(shouldLogProgress(1.02, 0, null, resetAt, staleSignal)).toBe(false);
+    expect(shouldLogProgress(signal(staleSignal, 1.02), 0, overrides({ resetAt }))).toBe(false);
   });
 
   it("logs progress from a source signal newer than the reset", () => {
     const resetAt = new Date("2026-08-30");
     const freshSignal = new Date("2026-09-02"); // book genuinely picked back up
-    expect(shouldLogProgress(4, 0, null, resetAt, freshSignal)).toBe(true);
+    expect(shouldLogProgress(signal(freshSignal, 4), 0, overrides({ resetAt }))).toBe(true);
   });
 
   it("does not log when resetAt is set but the source timestamp is unknown", () => {
-    expect(shouldLogProgress(1.02, 0, null, new Date("2026-08-30"), null)).toBe(false);
+    expect(shouldLogProgress(reporting(1.02), 0, overrides({ resetAt: new Date("2026-08-30") }))).toBe(false);
   });
 
   it("does not replay a source signal predating the latest abandonment onto wiped progress", () => {
     const abandonedAt = new Date("2026-08-30");
     const staleSignal = new Date("2026-08-22");
-    expect(shouldLogProgress(40, 0, abandonedAt, null, staleSignal)).toBe(false);
+    expect(shouldLogProgress(signal(staleSignal, 40), 0, overrides({ abandonedAt }))).toBe(false);
   });
 
   it("gates against the newest marker when several are set", () => {
     const abandonedAt = new Date("2026-08-01");
     const resetAt = new Date("2026-08-30"); // newest — this is the one that must apply
     const between = new Date("2026-08-15"); // newer than the abandonment, older than the reset
-    expect(shouldLogProgress(20, 0, abandonedAt, resetAt, between)).toBe(false);
+    expect(shouldLogProgress(signal(between, 20), 0, overrides({ abandonedAt, resetAt }))).toBe(false);
   });
 
   it("does not replay a source signal predating a Restart onto the restarted progress", () => {
     const restartedAt = new Date("2026-08-30");
     const staleSignal = new Date("2026-08-22"); // the device still holds the pre-Restart position
-    expect(shouldLogProgress(60, 0, null, null, staleSignal, restartedAt)).toBe(false);
+    expect(shouldLogProgress(signal(staleSignal, 60), 0, overrides({ restartedAt }))).toBe(false);
   });
 
   it("logs progress from a source signal newer than the Restart", () => {
     const restartedAt = new Date("2026-08-30");
     const freshSignal = new Date("2026-09-02");
-    expect(shouldLogProgress(4, 0, null, null, freshSignal, restartedAt)).toBe(true);
+    expect(shouldLogProgress(signal(freshSignal, 4), 0, overrides({ restartedAt }))).toBe(true);
   });
 
   it("does not log when a Restart is set but the source timestamp is unknown", () => {
-    expect(shouldLogProgress(4, 0, null, null, null, new Date("2026-08-30"))).toBe(false);
+    expect(shouldLogProgress(reporting(4), 0, overrides({ restartedAt: new Date("2026-08-30") }))).toBe(false);
   });
 
   it("gates against the Restart when it is the newest of the DNF, reset and Restart markers", () => {
-    const dnfAt = new Date("2026-08-01");
+    const abandonedAt = new Date("2026-08-01");
     const resetAt = new Date("2026-08-10");
     const restartedAt = new Date("2026-08-30");
     const between = new Date("2026-08-15"); // newer than the DNF and the reset, older than the Restart
-    expect(shouldLogProgress(20, 0, dnfAt, resetAt, between, restartedAt)).toBe(false);
+    expect(shouldLogProgress(signal(between, 20), 0, overrides({ abandonedAt, resetAt, restartedAt }))).toBe(false);
   });
 
   it("gates against the DNF when it is newer than the Restart", () => {
     const restartedAt = new Date("2026-08-01");
-    const dnfAt = new Date("2026-08-30");
+    const abandonedAt = new Date("2026-08-30");
     const between = new Date("2026-08-15");
-    expect(shouldLogProgress(20, 0, dnfAt, null, between, restartedAt)).toBe(false);
+    expect(shouldLogProgress(signal(between, 20), 0, overrides({ abandonedAt, restartedAt }))).toBe(false);
   });
 });
 
@@ -297,6 +338,6 @@ describe("normalizeProgressPercent", () => {
   });
 
   it("produces a value that no longer reads as progress against its own stored copy", () => {
-    expect(shouldLogProgress(normalizeProgressPercent(0.116 * 100), 11.6)).toBe(false);
+    expect(shouldLogProgress(signal(null, normalizeProgressPercent(0.116 * 100)), 11.6)).toBe(false);
   });
 });

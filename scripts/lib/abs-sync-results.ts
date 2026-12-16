@@ -85,18 +85,8 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
 
     const derived = deriveAbsStatus(absBook.progressPercent, absBook.isFinished);
 
-    const newStatus = shouldUpdateStatus(
-      bookshelfBook.status,
-      derived,
-      bookshelfBook.abandonedAt,
-      bookshelfBook.resetAt,
-      absBook.progressUpdatedAt,
-      absBook.progressPercent,
-      bookshelfBook.progress,
-      bookshelfBook.restartedAt,
-    )
-      ? derived
-      : null;
+    const source = { progress: absBook.progressPercent, updatedAt: absBook.progressUpdatedAt };
+    const newStatus = shouldUpdateStatus(bookshelfBook, derived, source, bookshelfBook) ? derived : null;
     const effectiveStatus = newStatus ?? bookshelfBook.status;
 
     const newStartedAt = bookshelfBook.startedAt === null && absBook.startedAt !== null ? absBook.startedAt : null;
@@ -108,16 +98,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
       results.statusUpdates.push({ absBook, bookshelfBook, newStatus, newStartedAt, newFinishedAt });
     }
 
-    if (
-      shouldLogProgress(
-        absBook.progressPercent,
-        bookshelfBook.progress,
-        bookshelfBook.abandonedAt,
-        bookshelfBook.resetAt,
-        absBook.progressUpdatedAt,
-        bookshelfBook.restartedAt,
-      )
-    ) {
+    if (shouldLogProgress(source, bookshelfBook.progress, bookshelfBook)) {
       results.progressUpdates.push({
         absBook,
         bookshelfBook,

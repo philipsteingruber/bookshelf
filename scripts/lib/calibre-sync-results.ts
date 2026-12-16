@@ -162,18 +162,8 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
     const calibreDnf = calibreBook.dnf && bookshelfBook.abandonedAt === null;
     const derived = deriveStatus(calibreBook.readStatus, calibreBook.readPercent, calibreDnf, calibreBook.isReadNext);
 
-    const newStatus = shouldUpdateStatus(
-      bookshelfBook.status,
-      derived,
-      bookshelfBook.abandonedAt,
-      bookshelfBook.resetAt,
-      calibreBook.progressUpdatedAt,
-      calibreBook.readPercent,
-      bookshelfBook.progress,
-      bookshelfBook.restartedAt,
-    )
-      ? derived
-      : null;
+    const source = { progress: calibreBook.readPercent, updatedAt: calibreBook.progressUpdatedAt };
+    const newStatus = shouldUpdateStatus(bookshelfBook, derived, source, bookshelfBook) ? derived : null;
     const effectiveStatus = newStatus ?? bookshelfBook.status;
 
     const newStartedAt =
@@ -181,16 +171,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     const newFinishedAt = bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? new Date() : null;
 
-    const loggedProgress = shouldLogProgress(
-      calibreBook.readPercent,
-      bookshelfBook.progress,
-      bookshelfBook.abandonedAt,
-      bookshelfBook.resetAt,
-      calibreBook.progressUpdatedAt,
-      bookshelfBook.restartedAt,
-    )
-      ? calibreBook.readPercent
-      : null;
+    const loggedProgress = shouldLogProgress(source, bookshelfBook.progress, bookshelfBook) ? source.progress : null;
 
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({
