@@ -88,6 +88,18 @@ describe("backfillAbandonments", () => {
     expect(writes.map(({ id }) => id)).toEqual([1, 2]);
   });
 
+  it("returns the number of failed writes so the script can exit non-zero", async () => {
+    const outcome = await backfillAbandonments({
+      books: [book(1), book(2)],
+      apply: true,
+      log: () => undefined,
+      logError: () => undefined,
+      recordAbandonment: failFirstWrite,
+    });
+
+    expect(outcome).toEqual({ failed: 1 });
+  });
+
   it("reports a failed write with its error", async () => {
     const { errors } = await run(true, [book(1), book(2)], failFirstWrite);
 

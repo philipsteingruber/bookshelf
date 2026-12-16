@@ -36,7 +36,7 @@ async function main(): Promise<void> {
 
   const userIds = new Map(books.map((book) => [book.id, book.userId]));
 
-  await backfillAbandonments({
+  const { failed } = await backfillAbandonments({
     books: books.flatMap(({ id, title, progress, dnfAt, readingProgresses }) =>
       dnfAt
         ? [{ id, title, progress, dnfAt, abandonmentDates: readingProgresses.map((entry) => entry.createdAt) }]
@@ -62,6 +62,9 @@ async function main(): Promise<void> {
       });
     },
   });
+
+  // exitCode rather than exit(), so the finally below still disconnects Prisma
+  if (failed > 0) process.exitCode = 1;
 }
 
 main()

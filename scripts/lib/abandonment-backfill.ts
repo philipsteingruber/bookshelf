@@ -26,15 +26,16 @@ const hasAbandonmentAtDnfAt = (book: AbandonmentCandidate): boolean =>
  * abandonment stays in its year once abandonments are read from history. A book that already has an
  * Abandonment entry at its `dnfAt` (marked DNF after the change) is skipped, so a re-run writes nothing new.
  * Lists the books and writes nothing in a dry run. Prints a `MAINTENANCE_RESULT` line for the maintenance runner.
+ * Resolves to the number of failed writes, so the script can exit non-zero when any failed.
  */
-export async function backfillAbandonments(options: BackfillAbandonmentsOptions): Promise<void> {
+export async function backfillAbandonments(options: BackfillAbandonmentsOptions): Promise<{ failed: number }> {
   const { books, apply, log, logError, recordAbandonment } = options;
   const toRecord = books.filter((book) => !hasAbandonmentAtDnfAt(book));
 
   if (toRecord.length === 0) {
     log("Every DNF book with an abandonment date already has its Abandonment entry.");
     log("MAINTENANCE_RESULT: changes=0");
-    return;
+    return { failed: 0 };
   }
 
   log(`\n=== Abandonment Backfill — ${apply ? "APPLYING" : "DRY RUN"} ===\n`);
@@ -46,7 +47,7 @@ export async function backfillAbandonments(options: BackfillAbandonmentsOptions)
   if (!apply) {
     log("\nRun with --apply to write changes.");
     log(`MAINTENANCE_RESULT: changes=${toRecord.length}`);
-    return;
+    return { failed: 0 };
   }
 
   let succeeded = 0;
@@ -67,4 +68,5 @@ export async function backfillAbandonments(options: BackfillAbandonmentsOptions)
   }
 
   log(`\nDone. ${succeeded} recorded, ${failed} failed.`);
+  return { failed };
 }
