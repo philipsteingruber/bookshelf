@@ -89,7 +89,7 @@ describe("buildYearInReview", () => {
     makeReviewProgress({
       kind: "ABANDONMENT",
       createdAt: new Date("2025-03-10T12:00:00Z"),
-      book: { id, pageCount: 300, title: `Book ${id}`, finishedAt: null },
+      book: { id, status: "DNF", pageCount: 300, title: `Book ${id}`, finishedAt: null },
     });
 
   it("reports the year's Abandoned Book count", () => {

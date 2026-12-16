@@ -268,6 +268,7 @@ describe("buildYearInReview", () => {
     it("does not count a Private Book as an Abandoned Book", () => {
       const book = {
         id: 99,
+        status: "DNF" as const,
         pageCount: 300,
         title: "A Private Book",
         finishedAt: null,
