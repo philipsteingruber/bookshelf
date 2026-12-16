@@ -17,6 +17,8 @@ export interface BookshelfBook {
   finishedAt: Date | null;
   dnfAt: Date | null;
   resetAt: Date | null;
+  // Date of the book's latest Restart entry (ADR 0006): an override like dnfAt and resetAt.
+  restartedAt: Date | null;
   series: { id: string; name: string } | null;
   seriesIndex: number | null;
   isbn: string | null;
@@ -167,6 +169,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       calibreBook.progressUpdatedAt,
       calibreBook.readPercent,
       bookshelfBook.progress,
+      bookshelfBook.restartedAt,
     )
       ? derived
       : null;
@@ -198,6 +201,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         bookshelfBook.dnfAt,
         bookshelfBook.resetAt,
         calibreBook.progressUpdatedAt,
+        bookshelfBook.restartedAt,
       )
     ) {
       results.progressUpdates.push({

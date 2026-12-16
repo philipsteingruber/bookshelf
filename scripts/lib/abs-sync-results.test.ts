@@ -30,6 +30,7 @@ function makeBookshelf(overrides: Partial<BookshelfBookForAbs> = {}): BookshelfB
     finishedAt: null,
     dnfAt: null,
     resetAt: null,
+    restartedAt: null,
     isbn: null,
     ...overrides,
   };
@@ -259,6 +260,37 @@ describe("computeAbsResults — reset-below resume gating", () => {
     const bookshelf = makeBookshelf({ status: "TO_READ", resetAt: null });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates[0]!.newStatus).toBe("READING");
+  });
+});
+
+// A Restart brings Bookshelf's progress back to 0, but ABS keeps the old
+// position until the book is played again (ADR 0006).
+describe("computeAbsResults — Restart boundary", () => {
+  const restartedAt = new Date("2026-08-30T00:00:00Z");
+
+  it("does not log progress on a restarted book from an ABS position predating the Restart", () => {
+    const abs = makeAbs({ progressPercent: 60, progressUpdatedAt: new Date("2026-08-20T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
+  });
+
+  it("logs progress on a restarted book once ABS's position is newer than the Restart", () => {
+    const abs = makeAbs({ progressPercent: 4, progressUpdatedAt: new Date("2026-09-02T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates[0]!.newProgress).toBe(4);
+  });
+
+  it("does not finish a restarted book from an ABS finish predating the Restart", () => {
+    const abs = makeAbs({
+      progressPercent: 100,
+      isFinished: true,
+      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(statusUpdates.filter((update) => update.newStatus !== null)).toHaveLength(0);
   });
 });
 

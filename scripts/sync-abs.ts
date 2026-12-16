@@ -13,6 +13,7 @@ import {
   type AbsSyncResults,
 } from "./lib/abs-sync-results";
 import prisma from "@/lib/prisma";
+import { LATEST_RESTART_QUERY, latestRestartAt } from "@/lib/reading/progress-kind";
 
 // ─── Output ───────────────────────────────────────────────────────────────────
 
@@ -185,11 +186,16 @@ async function main(): Promise<void> {
       dnfAt: true,
       resetAt: true,
       isbn: true,
+      // The latest Restart gates stale source signals, like dnfAt and resetAt (ADR 0006).
+      readingProgresses: LATEST_RESTART_QUERY,
     },
   });
   console.log(`Loaded ${bookshelfBooks.length} books from bookshelf`);
 
-  const results = computeAbsResults(absBooks, bookshelfBooks);
+  const results = computeAbsResults(
+    absBooks,
+    bookshelfBooks.map(({ readingProgresses, ...b }) => ({ ...b, restartedAt: latestRestartAt(readingProgresses) })),
+  );
   printResults(results, apply);
 
   let exitCode = 0;

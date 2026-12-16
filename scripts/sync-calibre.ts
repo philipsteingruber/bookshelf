@@ -18,6 +18,7 @@ import {
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
 import { abandonmentEntry } from "@/lib/reading/abandonment";
+import { LATEST_RESTART_QUERY, latestRestartAt } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -534,13 +535,19 @@ async function main(): Promise<void> {
         summary: true,
         rating: true,
         genres: { select: { name: true } },
+        // The latest Restart gates stale source signals, like dnfAt and resetAt (ADR 0006).
+        readingProgresses: LATEST_RESTART_QUERY,
       },
     });
     console.log(`Loaded ${bookshelfBooks.length} books from bookshelf`);
 
     const results = computeResults(
       calibreBooks,
-      bookshelfBooks.map((b) => ({ ...b, genres: b.genres.map((g) => g.name) })),
+      bookshelfBooks.map(({ readingProgresses, genres, ...b }) => ({
+        ...b,
+        genres: genres.map((g) => g.name),
+        restartedAt: latestRestartAt(readingProgresses),
+      })),
     );
     const pageCountMap = await computePageCounts(results.toCreate);
     printResults(results, apply, pageCountMap);

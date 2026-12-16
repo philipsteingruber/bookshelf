@@ -14,6 +14,8 @@ export interface BookshelfBookForAbs {
   finishedAt: Date | null;
   dnfAt: Date | null;
   resetAt: Date | null;
+  // Date of the book's latest Restart entry (ADR 0006): an override like dnfAt and resetAt.
+  restartedAt: Date | null;
   isbn: string | null;
 }
 
@@ -92,6 +94,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
       absBook.progressUpdatedAt,
       absBook.progressPercent,
       bookshelfBook.progress,
+      bookshelfBook.restartedAt,
     )
       ? derived
       : null;
@@ -115,6 +118,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
         bookshelfBook.dnfAt,
         bookshelfBook.resetAt,
         absBook.progressUpdatedAt,
+        bookshelfBook.restartedAt,
       )
     ) {
       results.progressUpdates.push({
