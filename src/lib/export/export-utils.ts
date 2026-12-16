@@ -68,7 +68,7 @@ export const exportBooksToCSV = (books: BookForExport[]): string => {
 };
 
 export function exportReadingProgressToCSV(progress: ReadingProgressForExport[]): string {
-  const headers = ["id", "bookId", "bookTitle", "bookAuthor", "progress", "comments", "createdAt"];
+  const headers = ["id", "bookId", "bookTitle", "bookAuthor", "progress", "kind", "comments", "createdAt"];
 
   const rows = progress.map((entry) => [
     entry.id,
@@ -76,6 +76,7 @@ export function exportReadingProgressToCSV(progress: ReadingProgressForExport[])
     escapeCSV(entry.book.title),
     escapeCSV(entry.book.author),
     entry.progress,
+    entry.kind,
     escapeCSV(entry.comments ?? ""),
     entry.createdAt.toISOString(),
   ]);

@@ -7,7 +7,7 @@ import {
   syncBookGenres,
   upsertSeries,
 } from "@/lib/book";
-import { findConflictingBook, importedDnfAt, importedFinishedAt } from "@/lib/import/import-utils";
+import { findConflictingBook, importedDnfAt, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
 import type { ExportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
 
@@ -18,6 +18,7 @@ export const importFromJSON = async (
   results: ImportResults,
 ): Promise<void> => {
   const bookIdMap = new Map<number, number>();
+  const createdBooks: { exportedBook: ExportData["books"][number]; newBookId: number }[] = [];
 
   // Genres go first so the books below link to them with their private flags already restored.
   for (const genre of data.genres) {
@@ -83,6 +84,7 @@ export const importFromJSON = async (
       }
 
       bookIdMap.set(book.id, newBook.id);
+      createdBooks.push({ exportedBook: book, newBookId: newBook.id });
       results.created.books++;
     } catch (error) {
       results.errors.push(`Failed to import book "${book.title}": ${(error as Error).message}`);
@@ -113,6 +115,23 @@ export const importFromJSON = async (
       results.created.progress++;
     } catch (error) {
       results.errors.push(`Failed to import progress: ${(error as Error).message}`);
+    }
+  }
+
+  for (const { exportedBook, newBookId } of createdBooks) {
+    const abandonment = missingAbandonment(
+      exportedBook,
+      data.readingProgress.filter((entry) => entry.bookId === exportedBook.id),
+    );
+    if (!abandonment) continue;
+
+    try {
+      await tx.readingProgress.create({
+        data: { userId: ctx.currentUser.id, bookId: newBookId, ...abandonment },
+      });
+      results.created.progress++;
+    } catch (error) {
+      results.errors.push(`Failed to record the abandonment of "${exportedBook.title}": ${(error as Error).message}`);
     }
   }
 

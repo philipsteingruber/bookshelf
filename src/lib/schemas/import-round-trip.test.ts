@@ -125,9 +125,29 @@ describe("CSV round trip", () => {
       bookTitle: "Gideon the Ninth, Part One",
       bookAuthor: "Tamsyn Muir",
       progress: 11.6,
+      kind: "PROGRESS",
       comments: "Skeletons, again",
       createdAt: new Date("2025-01-05T20:00:00.000Z"),
     });
+  });
+
+  it("restores an Abandonment entry's kind", () => {
+    const entry: ReadingProgressForExport = { ...exportedProgress(), kind: "ABANDONMENT" };
+
+    const [parsed] = progressCSVSchema.array().parse(parseCSVFile(exportReadingProgressToCSV([entry])));
+
+    expect(parsed?.kind).toBe("ABANDONMENT");
+  });
+
+  it("imports an older export's entries without a kind column as plain progress", () => {
+    const olderExport = [
+      "id,bookId,bookTitle,bookAuthor,progress,comments,createdAt",
+      "clprog00000000000000001,7,Gideon,Tamsyn Muir,11.6,,2025-01-05T20:00:00.000Z",
+    ].join("\n");
+
+    const [parsed] = progressCSVSchema.array().parse(parseCSVFile(olderExport));
+
+    expect(parsed?.kind).toBe("PROGRESS");
   });
 
   it("preserves every exported reading-goal field", () => {
@@ -199,6 +219,19 @@ describe("JSON round trip", () => {
       updatedAt: new Date("2025-01-05T20:00:00.000Z"),
       book: { id: 7, title: "Gideon the Ninth, Part One", author: "Tamsyn Muir" },
     });
+  });
+
+  it("restores an Abandonment entry's kind", () => {
+    const json = exportToJSON({
+      user: null,
+      books: [exportedBook()],
+      readingProgress: [{ ...exportedProgress(), kind: "ABANDONMENT" }],
+      readingGoals: [],
+      genres: [],
+      exportDate: "2025-02-04T00:00:00.000Z",
+    });
+
+    expect(importJSONSchema.parse(JSON.parse(json)).readingProgress[0]?.kind).toBe("ABANDONMENT");
   });
 
   it("preserves every exported reading-goal field", () => {
