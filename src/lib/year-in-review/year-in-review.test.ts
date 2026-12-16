@@ -92,10 +92,7 @@ describe("buildYearInReview", () => {
   });
 
   it("never counts an Abandoned Book with a finish date as a Finished Book", () => {
-    const books = [
-      ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS),
-      makeReviewBook({ id: 99, status: "DNF", dnfAt: new Date("2025-03-10T12:00:00Z") }),
-    ];
+    const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook({ id: 99, status: "DNF" })];
 
     const result = buildYearInReview(makeReviewInput({ books }));
 
@@ -267,12 +264,16 @@ describe("buildYearInReview", () => {
     });
 
     it("does not count a Private Book as an Abandoned Book", () => {
-      const books = [
-        ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS),
-        makeReviewBook({ id: 99, status: "DNF", dnfAt: new Date("2025-03-10T12:00:00Z"), privacyMode: "PRIVATE" }),
-      ];
+      const book = {
+        id: 99,
+        pageCount: 300,
+        title: "A Private Book",
+        finishedAt: null,
+        privacyMode: "PRIVATE" as const,
+      };
+      const progress = [makeReviewProgress({ book, kind: "ABANDONMENT", createdAt: new Date("2025-03-10T12:00:00Z") })];
 
-      const result = buildYearInReview(makeReviewInput({ books }));
+      const result = buildYearInReview(makeReviewInput({ books: makeFinishedBooks(MINIMUM_FINISHED_BOOKS), progress }));
 
       expect(result).toMatchObject({ review: { stats: { abandoned: { count: 0 } } } });
     });
