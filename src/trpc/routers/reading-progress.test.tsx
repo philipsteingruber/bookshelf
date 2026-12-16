@@ -876,7 +876,11 @@ describe("readingProgressRouter", () => {
         const bookHistory = history.map((entry) => ({ ...entry, bookId: restartedBook.id }));
 
         vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
-          createFakeReadingProgressWithBook({ ...restart, bookId: restartedBook.id, book: restartedBook }),
+          createFakeReadingProgressWithBook({
+            ...(history.findLast((entry) => entry.kind === "RESTART") ?? restart),
+            bookId: restartedBook.id,
+            book: restartedBook,
+          }),
         );
         vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(bookHistory);
 
@@ -923,6 +927,15 @@ describe("readingProgressRouter", () => {
         await caller.deleteReadingProgressInstance(restart.id);
 
         expect(updateBook.mock.calls[0][0].data.status).toBe("DNF");
+      });
+
+      it("makes the book Reading again when it was restarted from Reading after being resumed from DNF", async () => {
+        const restartFromReading = { ...restart, restartedFrom: "READING" as const };
+        const { caller, updateBook } = setUp([firstProgress, abandonment, restartFromReading]);
+
+        await caller.deleteReadingProgressInstance(restart.id);
+
+        expect(updateBook.mock.calls[0][0].data.status).toBe("READING");
       });
 
       it("records no new Abandonment when the book returns to DNF", async () => {

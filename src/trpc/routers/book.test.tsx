@@ -649,6 +649,18 @@ describe("bookRouter", () => {
       ]);
     });
 
+    it.each(["DNF", "READING"] as const)(
+      "records on the Restart entry that the book was restarted from %s",
+      async (status) => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const { create } = mockRestartTransaction(mockDb, createFakeBook({ status, progress: 60 }));
+
+        await caller.restartBook({ bookId: 1 });
+
+        expect(create.mock.calls[0][0].data.restartedFrom).toBe(status);
+      },
+    );
+
     it("dates the book's start to the Restart", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
       const { update, create } = mockRestartTransaction(

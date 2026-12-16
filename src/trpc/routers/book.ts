@@ -329,9 +329,17 @@ export const bookRouter = createTRPCRouter({
     try {
       updatedBook = await ctx.db.$transaction(async (tx) => {
         // A dated event in the book's history (ADR 0006). It carries 0, so it credits no pages and progress
-        // logged after it is credited from zero again. Every earlier entry is kept.
+        // logged after it is credited from zero again. Every earlier entry is kept. It records the status the book
+        // was restarted from, which undoing the Restart puts back.
         await tx.readingProgress.create({
-          data: { bookId, userId: ctx.currentUser.id, progress: 0, kind: "RESTART", createdAt: restartedAt },
+          data: {
+            bookId,
+            userId: ctx.currentUser.id,
+            progress: 0,
+            kind: "RESTART",
+            restartedFrom: book.status,
+            createdAt: restartedAt,
+          },
         });
 
         // A restarted DNF book keeps its abandonment in the history as an Abandonment entry.

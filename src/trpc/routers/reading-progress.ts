@@ -190,7 +190,7 @@ export const readingProgressRouter = createTRPCRouter({
 
       const bookHistory = await ctx.db.readingProgress.findMany({
         where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
-        select: { id: true, kind: true, progress: true, createdAt: true },
+        select: { id: true, kind: true, progress: true, restartedFrom: true, createdAt: true },
       });
       const refusal = historyEntryDeletionRefusal(readingProgressToDelete, {
         bookStatus: readingProgressToDelete.book.status,
@@ -224,7 +224,7 @@ export const readingProgressRouter = createTRPCRouter({
               return;
             case "RESTART": {
               // The deletion rules only allow the book's latest entry, so undoing puts the book back as it was
-              // before the Restart, DNF again with its original abandonment when that came right before it.
+              // before the Restart, in the status it was restarted from.
               const before = stateBeforeRestart(readingProgressToDelete, bookHistory);
               await tx.book.update({
                 where: { id: readingProgressToDelete.bookId },
