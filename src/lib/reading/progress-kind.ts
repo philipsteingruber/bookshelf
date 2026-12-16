@@ -54,6 +54,14 @@ export const HISTORY_MARKER_DATES_QUERY = {
   select: { kind: true, createdAt: true },
 } satisfies { where: ReadingProgressWhereInput; select: { kind: true; createdAt: true } };
 
+/**
+ * Prisma filter for the entries a reset to To Read or Read Next erases: logged progress and Restarts. Abandonments
+ * stay, so a reset never takes an abandonment out of the year it happened in (ADR 0006).
+ */
+export const RESET_ERASED_WHERE = {
+  kind: { in: ["PROGRESS", "RESTART"] },
+} satisfies ReadingProgressWhereInput;
+
 /** Prisma filter for the entries page credit is measured along: the database side of `isCreditBaseline`. */
 export const CREDIT_BASELINE_WHERE = {
   kind: { in: ["PROGRESS", "RESTART"] },

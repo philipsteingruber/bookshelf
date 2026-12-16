@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 
 import prisma from "@/lib/prisma";
 import { abandonmentEntry } from "@/lib/reading/abandonment";
+import { RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 
 import { removeFromConcordanceAllowlist } from "./lib/concordance-allowlist";
 
@@ -166,12 +167,13 @@ const markAbandonedBooks = async (): Promise<void> => {
     if (resetTargets.length > 0) {
       const resetIds = resetTargets.map((candidate) => candidate.id);
       // Mirrors updateReadingStatus's TO_READ branch in src/trpc/routers/book.ts
-      // exactly: wipe all logged progress and clear the READING-specific
-      // timestamps, so a barely-started book goes back to looking untouched
-      // rather than sitting as a negative DNF signal for the recommendation
-      // engine (see docs/kb/bookshelf.md's "Known accepted tradeoff").
+      // exactly: wipe all logged progress and Restarts (Abandonments stay in
+      // their years, ADR 0006) and clear the READING-specific timestamps, so a
+      // barely-started book goes back to looking untouched rather than sitting
+      // as a negative DNF signal for the recommendation engine (see
+      // docs/kb/bookshelf.md's "Known accepted tradeoff").
       await prisma.$transaction([
-        prisma.readingProgress.deleteMany({ where: { bookId: { in: resetIds } } }),
+        prisma.readingProgress.deleteMany({ where: { bookId: { in: resetIds }, ...RESET_ERASED_WHERE } }),
         prisma.book.updateMany({
           where: { id: { in: resetIds } },
           data: { status: "TO_READ", progress: 0, startedAt: null, finishedAt: null, resetAt: new Date() },

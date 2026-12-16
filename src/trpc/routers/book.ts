@@ -26,7 +26,7 @@ import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
-import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 
@@ -268,8 +268,9 @@ export const bookRouter = createTRPCRouter({
       transactionTimer.start();
       const updatedBook = await ctx.db.$transaction(async (tx) => {
         if (newStatus === "TO_READ" || newStatus === "READ_NEXT") {
+          // The book's Abandonments stay in their years (ADR 0006); the rest of its reading is erased.
           const deleted = await tx.readingProgress.deleteMany({
-            where: { bookId },
+            where: { bookId, ...RESET_ERASED_WHERE },
           });
           ctx.logger.debug({ bookId, deletedCount: deleted.count }, "Deleted reading progress entries");
         } else if (newStatus === "READING") {
