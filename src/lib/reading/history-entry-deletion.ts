@@ -27,6 +27,8 @@ const DELETION_RULES: Record<ReadingProgressKind, DeletionRule> = {
     bookStatus === "DNF" && isLatestOfKind(entry, history)
       ? "This book is DNF because of this abandonment. Move it off DNF before deleting it."
       : null,
+  // Undoing a Restart has to put the book back as it was before it, which isn't supported yet (#113).
+  RESTART: () => "A Restart can't be undone yet.",
 };
 
 /** Why a reading-history entry can't be deleted, or null when it can. */

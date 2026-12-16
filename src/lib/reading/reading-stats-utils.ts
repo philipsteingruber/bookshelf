@@ -18,14 +18,45 @@ import type {
   YearlyStats,
 } from "@/lib/types/reading";
 
-import { readingRows } from "./progress-kind";
+import { creditBaselineRows, readingRows } from "./progress-kind";
 
 /**
- * The entries the dashboard stats count: reading rows (never history markers, which are no reading activity and no
- * baseline) on books with a page count.
+ * The entries the dashboard's page stats are measured along: reading rows and Restarts (a Restart is the baseline
+ * the reading after it is credited from, but never reading activity itself) on books with a page count. An
+ * Abandonment is neither.
  */
+const countedBaselineRows = (progress: ReadingProgressWithBook[]): ReadingProgressWithBook[] =>
+  creditBaselineRows(progress).filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+
+/** The entries the dashboard stats count as reading activity: reading rows on books with a page count. */
 const countedReadingRows = (progress: ReadingProgressWithBook[]): ReadingProgressWithBook[] =>
-  readingRows(progress).filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+  readingRows(countedBaselineRows(progress));
+
+/**
+ * How far a book's progress rose over a period: the period's highest progress above `baseline` (the book's progress
+ * before the period). A Restart in the period ends that rise and the reading after it rises again from zero, so
+ * pages read again after a Restart count. `periodEntries` are the book's baseline entries in the period, oldest first.
+ */
+const progressGainOverPeriod = (baseline: number, periodEntries: ReadingProgressWithBook[]): number => {
+  let gain = 0;
+  let start = baseline;
+  let highest = baseline;
+
+  periodEntries.forEach((entry) => {
+    if (entry.kind === "RESTART") {
+      gain += Math.max(0, highest - start);
+      start = 0;
+      highest = 0;
+    } else {
+      highest = Math.max(highest, entry.progress);
+    }
+  });
+
+  return gain + Math.max(0, highest - start);
+};
+
+const byCreatedAt = (a: ReadingProgressWithBook, b: ReadingProgressWithBook): number =>
+  a.createdAt.getTime() - b.createdAt.getTime();
 
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
@@ -121,21 +152,23 @@ const groupByWeek = (
 };
 
 /**
- * Calculates total pages read for each day across all books.
+ * Calculates total pages read for each day with reading on it, across all books.
  * For each day, sums up pages read from all books by comparing max progress
- * that day against the baseline (last progress before that day).
+ * that day against the baseline (last progress before that day, a Restart's 0 included).
  */
 const calculatePagesPerDay = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
 ): Map<string, number> => {
-  const validProgress = countedReadingRows(progress);
-  const progressByDay = groupByDay(validProgress, timezone);
+  const baselineProgress = countedBaselineRows(progress);
+  // Only reading makes a day: a day with nothing but a Restart is no reading day
+  const progressByDay = groupByDay(readingRows(baselineProgress), timezone);
+  const baselineProgressByDay = groupByDay(baselineProgress, timezone);
   const pagesPerDay = new Map<string, number>();
 
   // Group all entries by book to find baselines
   const allEntriesByBook = new Map<number, ReadingProgressWithBook[]>();
-  validProgress.forEach((entry) => {
+  baselineProgress.forEach((entry) => {
     const bookEntries = allEntriesByBook.get(entry.bookId) || [];
     allEntriesByBook.set(entry.bookId, [...bookEntries, entry]);
   });
@@ -145,13 +178,16 @@ const calculatePagesPerDay = (
 
   for (const dateKey of sortedDates) {
     const dayEntries = progressByDay.get(dateKey) || [];
+    const readBookIds = new Set(dayEntries.map((entry) => entry.bookId));
 
-    // Group day's entries by book
+    // Group the day's entries, Restarts included, by each book read on it
     const dayByBook = new Map<number, ReadingProgressWithBook[]>();
-    dayEntries.forEach((entry) => {
-      const bookEntries = dayByBook.get(entry.bookId) || [];
-      dayByBook.set(entry.bookId, [...bookEntries, entry]);
-    });
+    (baselineProgressByDay.get(dateKey) || [])
+      .filter((entry) => readBookIds.has(entry.bookId))
+      .forEach((entry) => {
+        const bookEntries = dayByBook.get(entry.bookId) || [];
+        dayByBook.set(entry.bookId, [...bookEntries, entry]);
+      });
 
     let totalPagesForDay = 0;
 
@@ -169,13 +205,9 @@ const calculatePagesPerDay = (
 
       const baseline = entriesBeforeDay.length > 0 ? entriesBeforeDay[0].progress : 0;
 
-      // Find this day's max progress
-      const dayMaxProgress = Math.max(...entries.map((e) => e.progress));
-      // A reset drops progress below the old baseline. Without this clamp,
-      // the first row logged after it produces a large negative
-      // progressGain, which fails the streak-qualifying threshold for that
-      // day.
-      const progressGain = Math.max(0, dayMaxProgress - baseline);
+      // A drop (a correction, or a Restart earlier that day) is clamped to no gain rather than a negative one,
+      // which would fail the streak-qualifying threshold for that day.
+      const progressGain = progressGainOverPeriod(baseline, entries.toSorted(byCreatedAt));
 
       totalPagesForDay += calculatePagesFromProgress(progressGain, entries[0].book.pageCount);
     });
@@ -207,7 +239,7 @@ export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezon
   }
 
   const progressByDay = groupByDay(validProgress, timezone);
-  const pagesPerDay = calculatePagesPerDay(validProgress, timezone);
+  const pagesPerDay = calculatePagesPerDay(progress, timezone);
 
   const today = getTodayKey(timezone, now);
   const yesterday = getYesterdayKey(timezone, now);
@@ -235,7 +267,8 @@ export const calculateWeeklyStats = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
 ): WeeklyStats => {
-  const validProgress = countedReadingRows(progress);
+  // Restarts included: a week's pages are measured from the Restart's 0, though a Restart alone credits nothing
+  const validProgress = countedBaselineRows(progress);
 
   if (validProgress.length === 0) {
     return {
@@ -287,9 +320,7 @@ export const calculateWeeklyStats = (
 
       const baseline = entriesBeforeWeek.length > 0 ? entriesBeforeWeek[0].progress : 0;
 
-      // Find this week's max progress
-      const weekMaxProgress = Math.max(...entries.map((e) => e.progress));
-      const progressGain = Math.max(0, weekMaxProgress - baseline);
+      const progressGain = progressGainOverPeriod(baseline, entries.toSorted(byCreatedAt));
 
       weekPages += calculatePagesFromProgress(progressGain, entries[0].book.pageCount);
     });
@@ -352,8 +383,10 @@ export const calculateOverallStats = (
   const weeksActive = progressByWeek.size;
 
   // The same per-entry rule as the Reading Calendar, so the lifetime total equals the sum of every year's Pages Read
-  const books = [...new Map(validProgress.map((entry) => [entry.bookId, entry.book])).values()];
-  const totalPagesRead = calculateTotalPagesRead({ books, progress: validProgress });
+  // Restarts included: pages read again after one count again
+  const baselineProgress = countedBaselineRows(progress);
+  const books = [...new Map(baselineProgress.map((entry) => [entry.bookId, entry.book])).values()];
+  const totalPagesRead = calculateTotalPagesRead({ books, progress: baselineProgress });
 
   const averagePagesPerWeek = weeksActive > 0 ? Math.round(totalPagesRead / weeksActive) : 0;
 

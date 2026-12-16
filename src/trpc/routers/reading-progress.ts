@@ -6,7 +6,7 @@ import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
-import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { CREDIT_BASELINE_WHERE, READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -226,15 +226,24 @@ export const readingProgressRouter = createTRPCRouter({
             case "ABANDONMENT":
               // A marker records no reading: the book's progress and status stay as they are.
               return;
+            case "RESTART":
+              // Refused by the deletion rules above until undoing a Restart is supported (#113).
+              return;
             case "PROGRESS":
               break;
           }
 
+          // A Restart brings progress back to 0, so the book's progress comes from the attempt after it only
+          const latestRestart = await tx.readingProgress.findFirst({
+            where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id, kind: "RESTART" },
+            orderBy: { createdAt: "desc" },
+          });
           const latestReadingProgress = await tx.readingProgress.findFirst({
             where: {
               bookId: readingProgressToDelete.bookId,
               userId: ctx.currentUser.id,
               ...READING_ROW_WHERE,
+              ...(latestRestart && { createdAt: { gt: latestRestart.createdAt } }),
             },
             orderBy: { progress: "desc" },
           });
@@ -242,8 +251,10 @@ export const readingProgressRouter = createTRPCRouter({
           const updateData: { progress: number; status?: "TO_READ" } = {
             progress: latestReadingProgress?.progress ?? 0,
           };
+          // A restarted book stays Reading at the Restart's 0
           if (
             !latestReadingProgress &&
+            !latestRestart &&
             readingProgressToDelete.book.status !== "DNF" &&
             readingProgressToDelete.book.status !== "READ"
           ) {
@@ -311,11 +322,13 @@ export const readingProgressRouter = createTRPCRouter({
       );
 
       fetchConstraintsTimer.start();
+      // A Restart is a neighbour too: progress after it is measured from its 0, and an entry before it isn't the
+      // book's current progress. An Abandonment is neither.
       const previousReadingProgressInstance = await ctx.db.readingProgress.findFirst({
         where: {
           bookId: readingProgress.bookId,
           createdAt: { lt: readingProgress.createdAt },
-          ...READING_ROW_WHERE,
+          ...CREDIT_BASELINE_WHERE,
         },
         orderBy: { createdAt: "desc" },
       });
@@ -323,7 +336,7 @@ export const readingProgressRouter = createTRPCRouter({
         where: {
           bookId: readingProgress.bookId,
           createdAt: { gt: readingProgress.createdAt },
-          ...READING_ROW_WHERE,
+          ...CREDIT_BASELINE_WHERE,
         },
         orderBy: { createdAt: "asc" },
       });
@@ -344,7 +357,12 @@ export const readingProgressRouter = createTRPCRouter({
         );
         throw new TRPCError({ code: "BAD_REQUEST" });
       }
-      if (nextReadingProgressInstance && input.newProgress >= nextReadingProgressInstance.progress) {
+      // A Restart after the entry drops to 0 whatever the entry says, so it sets no upper bound
+      if (
+        nextReadingProgressInstance &&
+        nextReadingProgressInstance.kind !== "RESTART" &&
+        input.newProgress >= nextReadingProgressInstance.progress
+      ) {
         ctx.logger.warn(
           {
             progressId: input.progressId,

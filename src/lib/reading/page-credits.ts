@@ -1,7 +1,7 @@
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { calculatePagesFromProgress } from "@/lib/book";
 
-import { readingRows } from "./progress-kind";
+import { creditBaselineRows } from "./progress-kind";
 
 export type PageCreditBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
 export type PageCreditProgress = Pick<ReadingProgress, "bookId" | "progress" | "kind" | "createdAt">;
@@ -24,8 +24,9 @@ export interface PageCredit {
  * book's previous entry; a drop (a correction or a Restart) credits nothing, and reading on from the lower point
  * credits again. A READ book's unlogged pages count on its finish date. This is the one place the rule lives:
  * the Reading Calendar, the Year in Review and the dashboard's lifetime total all go through it, so they can
- * never disagree. History markers (an Abandonment) are skipped: they credit nothing and aren't a baseline, so
- * a stale marker can't hide or invent pages. Callers filter out Private Books before calling.
+ * never disagree. A Restart entry carries 0: it credits nothing and is the baseline the reading after it is
+ * credited from. An Abandonment is skipped: it credits nothing and isn't a baseline, so a stale one can't hide or
+ * invent pages. Callers filter out Private Books before calling.
  */
 export const creditPagesRead = ({ books, progress }: PageCreditInput): PageCredit[] => {
   const pageCounts = new Map(books.map((book) => [book.id, book.pageCount]));
@@ -38,7 +39,7 @@ export const creditPagesRead = ({ books, progress }: PageCreditInput): PageCredi
       : [],
   );
 
-  return [...readingRows(progress), ...finishEntries]
+  return [...creditBaselineRows(progress), ...finishEntries]
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .flatMap((entry) => {
       const previous = previousProgressByBook.get(entry.bookId) ?? 0;
