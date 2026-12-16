@@ -12,6 +12,7 @@ export const READING_STATS_BOOK_SELECT = {
   id: true,
   title: true,
   finishedAt: true,
+  status: true,
 } as const satisfies Prisma.BookSelect;
 
 export interface ReadingStatsSettings {
