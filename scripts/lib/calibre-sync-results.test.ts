@@ -537,6 +537,20 @@ describe("computeResults — abandonments", () => {
     expect(bookUpdates[0]!.newStatus).toBe("DNF");
   });
 
+  it("carries the progress logged in the same run on the Abandonment of a book Calibre marks DNF", () => {
+    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 55 });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.abandonmentProgress).toBe(55);
+  });
+
+  it("carries the book's own progress on the Abandonment when the run logs no higher progress", () => {
+    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 30 });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.abandonmentProgress).toBe(40);
+  });
+
   it("records no abandonment when the sync resumes a DNF book", () => {
     const calibre = makeCalibре({
       readStatus: 2,

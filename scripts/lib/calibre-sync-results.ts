@@ -38,6 +38,9 @@ export interface BookUpdate {
   newFinishedAt: Date | null;
   // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run (ADR 0006).
   recordAbandonment: boolean;
+  // The progress that Abandonment carries: the progress this run logs for the book, if any, which is applied
+  // before the Abandonment is recorded (as in `newBookHistory`), or else the book's own progress.
+  abandonmentProgress: number;
 }
 
 /**
@@ -178,6 +181,17 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     const newFinishedAt = bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? new Date() : null;
 
+    const loggedProgress = shouldLogProgress(
+      calibreBook.readPercent,
+      bookshelfBook.progress,
+      bookshelfBook.abandonedAt,
+      bookshelfBook.resetAt,
+      calibreBook.progressUpdatedAt,
+      bookshelfBook.restartedAt,
+    )
+      ? calibreBook.readPercent
+      : null;
+
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({
         calibreBook,
@@ -186,23 +200,15 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newStartedAt,
         newFinishedAt,
         recordAbandonment: isAbandonment(bookshelfBook.status, newStatus),
+        abandonmentProgress: loggedProgress ?? bookshelfBook.progress,
       });
     }
 
-    if (
-      shouldLogProgress(
-        calibreBook.readPercent,
-        bookshelfBook.progress,
-        bookshelfBook.abandonedAt,
-        bookshelfBook.resetAt,
-        calibreBook.progressUpdatedAt,
-        bookshelfBook.restartedAt,
-      )
-    ) {
+    if (loggedProgress !== null) {
       results.progressUpdates.push({
         calibreBook,
         bookshelfBook,
-        newProgress: calibreBook.readPercent!,
+        newProgress: loggedProgress,
       });
     } else if (calibreBook.readPercent !== null && calibreBook.readPercent > 0 && bookshelfBook.progress < 100) {
       results.progressSkips.push({ calibreBook, bookshelfBook });
