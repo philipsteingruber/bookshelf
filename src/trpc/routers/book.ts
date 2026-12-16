@@ -334,10 +334,10 @@ export const bookRouter = createTRPCRouter({
           data: { bookId, userId: ctx.currentUser.id, progress: 0, kind: "RESTART", createdAt: restartedAt },
         });
 
-        // dnfAt only exists while a book is DNF; its abandonment stays in the history as an Abandonment entry.
+        // A restarted DNF book keeps its abandonment in the history as an Abandonment entry.
         return tx.book.update({
           where: { id: bookId },
-          data: { status: "READING", progress: 0, startedAt: restartedAt, finishedAt: null, dnfAt: null },
+          data: { status: "READING", progress: 0, startedAt: restartedAt, finishedAt: null },
         });
       });
       transactionTimer.end({ success: true });
