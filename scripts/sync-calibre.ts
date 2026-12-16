@@ -17,7 +17,7 @@ import {
   upsertSeries,
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
-import { abandonmentEntry } from "@/lib/reading/abandonment";
+import { abandonmentEntry, latestAbandonmentDate } from "@/lib/reading/abandonment";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -269,7 +269,6 @@ async function applyCreates(
             progress: initialProgress,
             startedAt: b.datestarted,
             finishedAt: derived === "READ" ? new Date() : null,
-            dnfAt: derived === "DNF" ? syncedAt : null,
             rating: b.rating !== null ? b.rating / 2 : null,
             userId,
           },
@@ -307,14 +306,12 @@ async function applyCreates(
 
 async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, syncedAt: Date): Promise<string[]> {
   const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, clearDnfAt, recordAbandonment } of bookUpdates) {
+  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, recordAbandonment } of bookUpdates) {
     try {
-      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date; dnfAt?: Date | null } = {};
+      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
       if (newStatus !== null) data.status = newStatus;
       if (newStartedAt !== null) data.startedAt = newStartedAt;
       if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
-      if (newStatus === "DNF") data.dnfAt = syncedAt;
-      if (clearDnfAt) data.dnfAt = null;
 
       // Leaving DNF never deletes the book's Abandonment entries (ADR 0006); only marking it DNF adds one.
       await prisma.$transaction(async (tx) => {
@@ -524,8 +521,8 @@ async function main(): Promise<void> {
         progress: true,
         startedAt: true,
         finishedAt: true,
-        dnfAt: true,
         resetAt: true,
+        readingProgresses: { where: { kind: "ABANDONMENT" }, select: { kind: true, createdAt: true } },
         series: { select: { id: true, name: true } },
         seriesIndex: true,
         isbn: true,
@@ -540,7 +537,11 @@ async function main(): Promise<void> {
 
     const results = computeResults(
       calibreBooks,
-      bookshelfBooks.map((b) => ({ ...b, genres: b.genres.map((g) => g.name) })),
+      bookshelfBooks.map(({ readingProgresses, ...b }) => ({
+        ...b,
+        abandonedAt: latestAbandonmentDate(readingProgresses),
+        genres: b.genres.map((g) => g.name),
+      })),
     );
     const pageCountMap = await computePageCounts(results.toCreate);
     printResults(results, apply, pageCountMap);

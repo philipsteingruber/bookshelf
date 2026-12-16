@@ -63,7 +63,3 @@ export const missingAbandonment = (
   );
   return alreadyRecorded ? null : { progress: book.progress, kind: "ABANDONMENT", createdAt: dnfAt };
 };
-
-/** dnfAt only exists while a book is DNF (ADR 0001); any other imported date is dropped. */
-export const importedDnfAt = (status: ReadStatus, dnfAt: Date | null | undefined): Date | null =>
-  status === "DNF" ? (dnfAt ?? null) : null;

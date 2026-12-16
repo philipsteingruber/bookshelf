@@ -18,7 +18,8 @@ export interface BackfillAbandonmentsOptions {
   recordAbandonment: (book: AbandonmentCandidate) => Promise<boolean>;
 }
 
-const hasAbandonmentAtDnfAt = (book: AbandonmentCandidate): boolean =>
+/** Whether one of the book's Abandonment entries is dated exactly to its `dnfAt`. */
+export const hasAbandonmentAtDnfAt = (book: Pick<AbandonmentCandidate, "dnfAt" | "abandonmentDates">): boolean =>
   book.abandonmentDates.some((date) => date.getTime() === book.dnfAt.getTime());
 
 /**

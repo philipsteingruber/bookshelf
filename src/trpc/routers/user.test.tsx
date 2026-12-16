@@ -930,13 +930,19 @@ describe("userRouter", () => {
       });
     });
 
-    async function importExportedBook(book: ReturnType<typeof createFakeBook>): Promise<MockDb> {
+    // Exports made before dnfAt was retired (ADR 0006) carry it on each book; `legacyDnfAt` writes it back in.
+    function withLegacyDnfAt(exported: { books: Record<string, unknown>[] }, legacyDnfAt?: Date): void {
+      if (legacyDnfAt) exported.books.forEach((book) => (book.dnfAt = legacyDnfAt.toISOString()));
+    }
+
+    async function importExportedBook(book: ReturnType<typeof createFakeBook>, legacyDnfAt?: Date): Promise<MockDb> {
       const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
       mockImportTransaction(mockDb);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([{ ...book, userId: mockUser.id }]);
 
       const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      withLegacyDnfAt(exported, legacyDnfAt);
       await caller.importData({ format: "json", data: { json: exported } });
       return mockDb;
     }
@@ -949,29 +955,16 @@ describe("userRouter", () => {
       });
     });
 
-    it("keeps dnfAt on a DNF book imported from CSV", async () => {
+    it("writes no dnfAt to a DNF book imported from a CSV export that has the column", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       mockImportTransaction(mockDb);
 
       await caller.importData({ format: "csv", data: { books: [csvBookRow("DNF")] } });
 
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "DNF", dnfAt }),
-      });
+      expect(vi.mocked(mockDb.book.create).mock.calls[0]![0].data).not.toHaveProperty("dnfAt");
     });
 
-    it("drops dnfAt from a non-DNF book imported from CSV", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
-      mockImportTransaction(mockDb);
-
-      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
-
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "READING", dnfAt: null }),
-      });
-    });
-
-    it("imports a CSV book from an export that predates the dnfAt column", async () => {
+    it("imports a CSV book from an export without a dnfAt column", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       mockImportTransaction(mockDb);
       const { dnfAt: _dnfAt, ...rowWithoutDnfAt } = csvBookRow("DNF");
@@ -979,7 +972,7 @@ describe("userRouter", () => {
       await caller.importData({ format: "csv", data: { books: [rowWithoutDnfAt] } });
 
       expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "DNF", dnfAt: null }),
+        data: expect.objectContaining({ status: "DNF" }),
       });
     });
 
@@ -987,7 +980,7 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
       mockImportTransaction(mockDb);
-      const book = createFakeBook({ id: 1, status: "DNF", dnfAt, userId: mockUser.id });
+      const book = createFakeBook({ id: 1, status: "DNF", userId: mockUser.id });
       vi.mocked(mockDb.book.findMany).mockResolvedValue([book]);
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
         {
@@ -1005,6 +998,7 @@ describe("userRouter", () => {
       ]);
 
       const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      withLegacyDnfAt(exported, dnfAt);
       if (stripKind) {
         exported.readingProgress.forEach((entry: { kind?: string }) => delete entry.kind);
       }
@@ -1029,7 +1023,7 @@ describe("userRouter", () => {
     });
 
     it("records an Abandonment at dnfAt for a DNF book from a JSON export that predates entry kinds", async () => {
-      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", progress: 40, dnfAt }));
+      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", progress: 40 }), dnfAt);
 
       expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ progress: 40, kind: "ABANDONMENT", createdAt: dnfAt }),
@@ -1106,20 +1100,10 @@ describe("userRouter", () => {
       expect(mockDb.readingProgress.create).toHaveBeenCalledTimes(1);
     });
 
-    it("keeps dnfAt on a DNF book imported from JSON", async () => {
-      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", dnfAt }));
+    it("writes no dnfAt to a DNF book imported from a JSON export that carries one", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ status: "DNF" }), dnfAt);
 
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "DNF", dnfAt }),
-      });
-    });
-
-    it("drops dnfAt from a non-DNF book imported from JSON", async () => {
-      const mockDb = await importExportedBook(createFakeBook({ status: "READ", finishedAt, dnfAt }));
-
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "READ", dnfAt: null }),
-      });
+      expect(vi.mocked(mockDb.book.create).mock.calls[0]![0].data).not.toHaveProperty("dnfAt");
     });
 
     it("keeps a CSV book's calibreId", async () => {

@@ -41,7 +41,7 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     progress: 0,
     startedAt: null,
     finishedAt: null,
-    dnfAt: null,
+    abandonedAt: null,
     resetAt: null,
     series: { id: "series-1", name: "Gaunt's Ghosts" },
     seriesIndex: 8,
@@ -310,20 +310,9 @@ describe("computeResults — DNF resume gating", () => {
       readStatus: 1,
       progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates[0]!.newStatus).toBe("READ");
-  });
-
-  it("clears dnfAt when it resumes a DNF book", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, dnfAt: new Date("2026-06-01T00:00:00Z") });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates[0]!.clearDnfAt).toBe(true);
   });
 
   it("does not clear DNF when Calibre's progress signal predates the DNF decision", () => {
@@ -331,19 +320,32 @@ describe("computeResults — DNF resume gating", () => {
       readStatus: 1,
       progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates).toHaveLength(0);
   });
 
-  it("does not clear DNF when dnfAt is unknown", () => {
+  it("does not clear DNF when the book has no Abandonment entry", () => {
     const calibre = makeCalibре({
       readStatus: 1,
       progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: null });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: null });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates).toHaveLength(0);
+  });
+
+  // The abandonment outlives the DNF status (ADR 0006), so a position the source held
+  // from before it is still stale after the reader resumes the book in Bookshelf.
+  it("does not log progress older than the latest abandonment on a book resumed since", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
+    const { progressUpdates } = computeResults([calibre], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
   });
 });
 
@@ -474,7 +476,7 @@ describe("computeResults — abandonments", () => {
 
   it("records no new abandonment for a book that is already DNF", () => {
     const calibre = makeCalibре({ dnf: true, datestarted: new Date("2026-05-01T00:00:00Z") });
-    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates[0]!.recordAbandonment).toBe(false);
   });
@@ -485,7 +487,7 @@ describe("computeResults — abandonments", () => {
       readPercent: 60,
       progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates[0]!.recordAbandonment).toBe(false);
   });

@@ -12,7 +12,8 @@ export interface BookshelfBookForAbs {
   progress: number;
   startedAt: Date | null;
   finishedAt: Date | null;
-  dnfAt: Date | null;
+  // The date of the book's latest Abandonment entry (ADR 0006), null if it was never abandoned.
+  abandonedAt: Date | null;
   resetAt: Date | null;
   isbn: string | null;
 }
@@ -23,8 +24,6 @@ export interface AbsStatusUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
-  // True when the sync moves a book out of DNF (DNF-resume): dnfAt only exists while DNF (ADR 0001).
-  clearDnfAt: boolean;
 }
 
 export interface AbsProgressUpdate {
@@ -87,7 +86,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
     const newStatus = shouldUpdateStatus(
       bookshelfBook.status,
       derived,
-      bookshelfBook.dnfAt,
+      bookshelfBook.abandonedAt,
       bookshelfBook.resetAt,
       absBook.progressUpdatedAt,
       absBook.progressPercent,
@@ -102,17 +101,15 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
     const newFinishedAt =
       bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? (absBook.finishedAt ?? new Date()) : null;
 
-    const clearDnfAt = bookshelfBook.status === "DNF" && newStatus !== null && newStatus !== "DNF";
-
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
-      results.statusUpdates.push({ absBook, bookshelfBook, newStatus, newStartedAt, newFinishedAt, clearDnfAt });
+      results.statusUpdates.push({ absBook, bookshelfBook, newStatus, newStartedAt, newFinishedAt });
     }
 
     if (
       shouldLogProgress(
         absBook.progressPercent,
         bookshelfBook.progress,
-        bookshelfBook.dnfAt,
+        bookshelfBook.abandonedAt,
         bookshelfBook.resetAt,
         absBook.progressUpdatedAt,
       )
