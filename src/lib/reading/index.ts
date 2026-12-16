@@ -16,6 +16,9 @@ export {
   getDashboardMaxReadNextBooksCount,
   getDashboardRecentlyReadBooksCount,
 } from "./dashboard-utils";
+export { buildProgressHistoryRows } from "./progress-history-rows";
+export type { ProgressHistoryRow } from "./progress-history-rows";
+export { isHistoryMarker } from "./progress-kind";
 export { validateProgress } from "./progress-validation-utils";
 export {
   buildCurrentYearReadingCalendar,

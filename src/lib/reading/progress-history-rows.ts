@@ -1,0 +1,38 @@
+import type { ReadingProgressWithProgressSinceLast } from "@/lib/types/reading";
+
+import { aggregateByDay } from "./chart-utils";
+import { isHistoryMarker } from "./progress-kind";
+
+/** One row of a book's reading-history table: a day's progress, or a marker such as an abandonment. */
+export type ProgressHistoryRow =
+  | { type: "progress"; id: string; entry: ReadingProgressWithProgressSinceLast }
+  | { type: "abandoned"; id: string; createdAt: Date };
+
+const createdAtOf = (row: ProgressHistoryRow): Date => (row.type === "progress" ? row.entry.createdAt : row.createdAt);
+
+/**
+ * The rows of a book's reading-history table, oldest first. Progress is one row per day (the day's last entry),
+ * its gain measured against the previous day's row; rows at zero are left out. Markers (ADR 0006) keep their
+ * own rows, so a day's progress isn't replaced by the abandonment logged after it.
+ */
+export const buildProgressHistoryRows = (
+  history: ReadingProgressWithProgressSinceLast[],
+  timezone: string,
+): ProgressHistoryRow[] => {
+  const progressDays = aggregateByDay(
+    history.filter((entry) => !isHistoryMarker(entry)),
+    timezone,
+  );
+
+  const progressRows = progressDays.flatMap((entry, index): ProgressHistoryRow[] => {
+    if (entry.progress === 0) return [];
+    const progressSinceLast = index === 0 ? entry.progress : entry.progress - progressDays[index - 1].progress;
+    return [{ type: "progress", id: entry.id, entry: { ...entry, progressSinceLast } }];
+  });
+
+  const markerRows = history
+    .filter(isHistoryMarker)
+    .map((entry): ProgressHistoryRow => ({ type: "abandoned", id: entry.id, createdAt: entry.createdAt }));
+
+  return [...progressRows, ...markerRows].sort((a, b) => createdAtOf(a).getTime() - createdAtOf(b).getTime());
+};
