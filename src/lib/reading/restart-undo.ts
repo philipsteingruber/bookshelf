@@ -1,0 +1,40 @@
+import type { ReadingProgress } from "@/generated/prisma/client";
+
+/** The fields of a reading-history entry that undoing a Restart looks at. */
+export type RestartUndoEntry = Pick<ReadingProgress, "id" | "kind" | "progress" | "createdAt">;
+
+/** The book as it was before a Restart: what undoing the Restart puts back. */
+export interface StateBeforeRestart {
+  progress: number;
+  /** DNF again when the Restart followed an Abandonment, which keeps dating the abandonment. */
+  status: "READING" | "DNF";
+  /** When the attempt the Restart ended began, or null when the history doesn't say. */
+  startedAt: Date | null;
+}
+
+/**
+ * The book as it was before `restart`, read from its history (ADR 0006). The entry before the Restart decides:
+ * the book takes back its progress, and returns to DNF when it is an Abandonment, which stays the entry that
+ * dates the abandonment, so undoing records no new one. Otherwise it stays Reading.
+ *
+ * The Restart overwrote `startedAt`, so the start of the attempt it ended is rebuilt: the previous Restart, which
+ * set `startedAt` to its own date, or else the book's earliest entry. The original start date of a first attempt
+ * isn't recorded anywhere, and its first entry is the closest the history gets to it.
+ *
+ * `history` is the book's whole history in any order, the Restart included.
+ */
+export const stateBeforeRestart = (restart: RestartUndoEntry, history: RestartUndoEntry[]): StateBeforeRestart => {
+  const earlier = history
+    .filter((entry) => entry.id !== restart.id && entry.createdAt.getTime() < restart.createdAt.getTime())
+    .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+
+  const previous = earlier.at(-1);
+  const previousRestart = earlier.findLast((entry) => entry.kind === "RESTART");
+  const attemptStart = previousRestart ?? earlier[0];
+
+  return {
+    progress: previous?.progress ?? 0,
+    status: previous?.kind === "ABANDONMENT" ? "DNF" : "READING",
+    startedAt: attemptStart?.createdAt ?? null,
+  };
+};

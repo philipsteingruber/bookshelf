@@ -7,6 +7,7 @@ import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
 import { CREDIT_BASELINE_WHERE, READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { stateBeforeRestart } from "@/lib/reading/restart-undo";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -189,7 +190,7 @@ export const readingProgressRouter = createTRPCRouter({
 
       const bookHistory = await ctx.db.readingProgress.findMany({
         where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
-        select: { id: true, kind: true, createdAt: true },
+        select: { id: true, kind: true, progress: true, createdAt: true },
       });
       const refusal = historyEntryDeletionRefusal(readingProgressToDelete, {
         bookStatus: readingProgressToDelete.book.status,
@@ -221,9 +222,20 @@ export const readingProgressRouter = createTRPCRouter({
             case "ABANDONMENT":
               // A marker records no reading: the book's progress and status stay as they are.
               return;
-            case "RESTART":
-              // Refused by the deletion rules above until undoing a Restart is supported (#113).
+            case "RESTART": {
+              // The deletion rules only allow the book's latest entry, so undoing puts the book back as it was
+              // before the Restart, DNF again with its original abandonment when that came right before it.
+              const before = stateBeforeRestart(readingProgressToDelete, bookHistory);
+              await tx.book.update({
+                where: { id: readingProgressToDelete.bookId },
+                data: {
+                  progress: before.progress,
+                  status: before.status,
+                  ...(before.startedAt && { startedAt: before.startedAt }),
+                },
+              });
               return;
+            }
             case "PROGRESS":
               break;
           }

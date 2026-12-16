@@ -23,6 +23,8 @@ export type { ProgressHistoryRow } from "./progress-history-rows";
 export { isHistoryMarker, isReadingRow, READING_ROW_WHERE, readingRows } from "./progress-kind";
 export type { HistoryMarkerKind } from "./progress-kind";
 export { validateProgress } from "./progress-validation-utils";
+export { stateBeforeRestart } from "./restart-undo";
+export type { RestartUndoEntry, StateBeforeRestart } from "./restart-undo";
 export {
   buildCurrentYearReadingCalendar,
   buildReadingCalendarDays,
