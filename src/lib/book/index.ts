@@ -14,7 +14,7 @@ export { toOrderBy } from "./sort-utils";
 export { cleanupOrphanedSeries, upsertSeries } from "./series-utils";
 export { cleanupOrphanedAuthors, syncBookAuthors } from "./author-utils";
 export { syncBookGenres } from "./genre-utils";
-export { isStatusTransitionAllowed } from "./status-transition";
+export { isRestartable, isStatusTransitionAllowed } from "./status-transition";
 export {
   getEffectivePrivacy,
   isBookPrivate,

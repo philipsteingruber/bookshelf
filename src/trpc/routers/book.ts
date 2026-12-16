@@ -3,7 +3,7 @@ import { subWeeks } from "date-fns";
 import { del } from "@vercel/blob";
 import z from "zod";
 
-import { Prisma } from "@/generated/prisma/client";
+import { type Book, Prisma } from "@/generated/prisma/client";
 import { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
 import { type BookWhereInput } from "@/generated/prisma/internal/prismaNamespace";
 import {
@@ -12,6 +12,7 @@ import {
   computeAuthorFields,
   createTitleSort,
   getEffectivePrivacy,
+  isRestartable,
   isStatusTransitionAllowed,
   notPrivateBookWhere,
   parseAuthorString,
@@ -319,6 +320,51 @@ export const bookRouter = createTRPCRouter({
 
       return { updatedBook };
     }),
+
+  restartBook: authedProcedure.input(z.object({ bookId: z.int().min(1) })).mutation(async ({ ctx, input }) => {
+    const { bookId } = input;
+
+    ctx.logger.debug({ bookId }, "Restarting book");
+    const book = await requireOwnedBook(ctx, bookId);
+
+    if (!isRestartable(book.status)) {
+      ctx.logger.warn({ bookId, status: book.status }, "Rejected restart of a book that isn't DNF or Reading");
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Only a DNF or Reading book can be restarted.",
+      });
+    }
+
+    const restartedAt = new Date();
+    const transactionTimer = performanceLogger("DB: Restart book transaction", 1000, ctx.logger);
+
+    transactionTimer.start();
+    let updatedBook: Book;
+    try {
+      updatedBook = await ctx.db.$transaction(async (tx) => {
+        // A dated event in the book's history (ADR 0006). It carries 0, so it credits no pages and progress
+        // logged after it is credited from zero again. Every earlier entry is kept.
+        await tx.readingProgress.create({
+          data: { bookId, userId: ctx.currentUser.id, progress: 0, kind: "RESTART", createdAt: restartedAt },
+        });
+
+        // dnfAt only exists while a book is DNF; its abandonment stays in the history as an Abandonment entry.
+        return tx.book.update({
+          where: { id: bookId },
+          data: { status: "READING", progress: 0, startedAt: restartedAt, finishedAt: null, dnfAt: null },
+        });
+      });
+      transactionTimer.end({ success: true });
+    } catch (error) {
+      transactionTimer.end({ success: false });
+      ctx.logger.error({ bookId, error }, "Failed to restart book");
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to restart book", cause: error });
+    }
+
+    ctx.logger.info({ bookId, oldStatus: book.status, oldProgress: book.progress }, "Book restarted");
+
+    return { updatedBook };
+  }),
 
   updatePageCount: authedProcedure
     .input(z.object({ bookId: z.number(), newPageCount: z.int().positive() }))
