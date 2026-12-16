@@ -136,6 +136,33 @@ describe("shouldUpdateStatus", () => {
     expect(shouldUpdateStatus("TO_READ", "READING", null, null, BEFORE_RESET)).toBe(true);
   });
 
+  describe("after a Restart", () => {
+    const RESTART_AT = new Date("2026-08-01");
+    const BEFORE_RESTART = new Date("2026-07-15");
+    const AFTER_RESTART = new Date("2026-08-15");
+
+    it("does not finish a restarted book from a source signal predating the Restart", () => {
+      expect(shouldUpdateStatus("READING", "READ", null, null, BEFORE_RESTART, 100, 0, RESTART_AT)).toBe(false);
+    });
+
+    it("does not abandon a restarted book again from a source signal predating the Restart", () => {
+      expect(shouldUpdateStatus("READING", "DNF", null, null, BEFORE_RESTART, 60, 0, RESTART_AT)).toBe(false);
+    });
+
+    it("finishes a restarted book from a source signal newer than the Restart", () => {
+      expect(shouldUpdateStatus("READING", "READ", null, null, AFTER_RESTART, 100, 0, RESTART_AT)).toBe(true);
+    });
+
+    it("does not update a restarted book when the source has no progress timestamp", () => {
+      expect(shouldUpdateStatus("READING", "READ", null, null, null, null, 0, RESTART_AT)).toBe(false);
+    });
+
+    it("does not clear a DNF newer than the Restart from a source signal between the two", () => {
+      const dnfAt = new Date("2026-09-01");
+      expect(shouldUpdateStatus("DNF", "READING", dnfAt, null, AFTER_RESTART, 20, 10, RESTART_AT)).toBe(false);
+    });
+  });
+
   it("does not change READ_NEXT to TO_READ", () => {
     expect(shouldUpdateStatus("READ_NEXT", "TO_READ", ...NO_TIMESTAMPS)).toBe(false);
   });
@@ -203,6 +230,37 @@ describe("shouldLogProgress", () => {
     const resetAt = new Date("2026-08-30"); // newest — this is the one that must apply
     const between = new Date("2026-08-15"); // newer than the DNF, older than the reset
     expect(shouldLogProgress(20, 0, dnfAt, resetAt, between)).toBe(false);
+  });
+
+  it("does not replay a source signal predating a Restart onto the restarted progress", () => {
+    const restartedAt = new Date("2026-08-30");
+    const staleSignal = new Date("2026-08-22"); // the device still holds the pre-Restart position
+    expect(shouldLogProgress(60, 0, null, null, staleSignal, restartedAt)).toBe(false);
+  });
+
+  it("logs progress from a source signal newer than the Restart", () => {
+    const restartedAt = new Date("2026-08-30");
+    const freshSignal = new Date("2026-09-02");
+    expect(shouldLogProgress(4, 0, null, null, freshSignal, restartedAt)).toBe(true);
+  });
+
+  it("does not log when a Restart is set but the source timestamp is unknown", () => {
+    expect(shouldLogProgress(4, 0, null, null, null, new Date("2026-08-30"))).toBe(false);
+  });
+
+  it("gates against the Restart when it is the newest of the DNF, reset and Restart markers", () => {
+    const dnfAt = new Date("2026-08-01");
+    const resetAt = new Date("2026-08-10");
+    const restartedAt = new Date("2026-08-30");
+    const between = new Date("2026-08-15"); // newer than the DNF and the reset, older than the Restart
+    expect(shouldLogProgress(20, 0, dnfAt, resetAt, between, restartedAt)).toBe(false);
+  });
+
+  it("gates against the DNF when it is newer than the Restart", () => {
+    const restartedAt = new Date("2026-08-01");
+    const dnfAt = new Date("2026-08-30");
+    const between = new Date("2026-08-15");
+    expect(shouldLogProgress(20, 0, dnfAt, null, between, restartedAt)).toBe(false);
   });
 });
 
