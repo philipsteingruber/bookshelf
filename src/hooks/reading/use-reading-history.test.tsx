@@ -36,11 +36,34 @@ describe("useReadingHistory", () => {
     expect(result.current.result.map((entry) => entry.id)).toEqual(["read", "abandoned"]);
   });
 
-  it("leaves Abandonment entries out of the logged progress", () => {
+  it("leaves Abandonment entries out of the current attempt's progress", () => {
     mockHistory();
 
     const { result } = renderHook(() => useReadingHistory(1));
 
-    expect(result.current.loggedProgress.map((entry) => entry.id)).toEqual(["read"]);
+    expect(result.current.attemptProgress.map((entry) => entry.id)).toEqual(["read"]);
+  });
+
+  it("leaves progress logged before the latest Restart out of the current attempt's progress", () => {
+    vi.mocked(trpc.readingProgress.getProgressHistory.useQuery).mockReturnValue(
+      createMockUseQueryReturn({
+        data: {
+          readingProgressHistory: [
+            createFakeReadingProgress({ id: "earlier", progress: 60, createdAt: new Date("2025-03-01T12:00:00Z") }),
+            createFakeReadingProgress({
+              id: "restart",
+              progress: 0,
+              kind: "RESTART",
+              createdAt: new Date("2025-04-01T12:00:00Z"),
+            }),
+            createFakeReadingProgress({ id: "again", progress: 10, createdAt: new Date("2025-04-03T12:00:00Z") }),
+          ],
+        },
+      }),
+    );
+
+    const { result } = renderHook(() => useReadingHistory(1));
+
+    expect(result.current.attemptProgress.map((entry) => entry.id)).toEqual(["again"]);
   });
 });

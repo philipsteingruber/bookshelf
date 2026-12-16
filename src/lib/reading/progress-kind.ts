@@ -46,6 +46,18 @@ export const latestMarkerDate = (
 ): Date | null => newestDate(...entries.filter((entry) => entry.kind === kind).map((entry) => entry.createdAt));
 
 /**
+ * The reading rows of a book's current attempt: those logged after its latest Restart, or all of them when it was
+ * never restarted (ADR 0006). The book's progress, the book page's graph, pace and completion estimate, and whether
+ * deleting an entry resets the book all read this attempt only. In their original order.
+ */
+export const currentAttemptReadingRows = <TEntry extends Pick<ReadingProgress, "kind" | "createdAt">>(
+  entries: TEntry[],
+): TEntry[] => {
+  const restartedAt = latestMarkerDate(entries, "RESTART");
+  return readingRows(entries).filter((entry) => restartedAt === null || entry.createdAt > restartedAt);
+};
+
+/**
  * Prisma relation query for a book's history markers (Abandonments and Restarts), as the syncs' override gates
  * need them; read the result with `latestMarkerDate`.
  */

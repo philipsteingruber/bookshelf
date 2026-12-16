@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import type { TRPCClientErrorLike } from "@trpc/client";
 
-import { readingRows, transformProgressHistory } from "@/lib/reading";
+import { currentAttemptReadingRows, transformProgressHistory } from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { trpc } from "@/trpc/client";
 import type { AppRouter } from "@/trpc/routers/_app";
@@ -10,8 +10,11 @@ import type { AppRouter } from "@/trpc/routers/_app";
 interface UseReadingHistoryReturn {
   /** The book's full history, history markers (an Abandonment) included: for the history table. */
   result: ReadingProgressWithProgressSinceLast[];
-  /** Logged progress only, without markers: for the graph, pace and completion estimates. */
-  loggedProgress: ReadingProgressWithProgressSinceLast[];
+  /**
+   * The current attempt's logged progress: since the latest Restart, without markers. For the graph, pace and
+   * completion estimate, which describe the reading going on now (ADR 0006).
+   */
+  attemptProgress: ReadingProgressWithProgressSinceLast[];
   isPending: boolean;
   isError: boolean;
   error: TRPCClientErrorLike<AppRouter> | null;
@@ -24,10 +27,10 @@ export const useReadingHistory = (bookId: number): UseReadingHistoryReturn => {
     return transformProgressHistory(data?.readingProgressHistory || []);
   }, [data?.readingProgressHistory]);
 
-  // Transformed separately so each entry's progressSinceLast is measured against logged progress only
-  const loggedProgress = useMemo(() => {
-    return transformProgressHistory(readingRows(data?.readingProgressHistory || []));
+  // Transformed separately so each entry's progressSinceLast is measured within the current attempt only
+  const attemptProgress = useMemo(() => {
+    return transformProgressHistory(currentAttemptReadingRows(data?.readingProgressHistory || []));
   }, [data?.readingProgressHistory]);
 
-  return { result, loggedProgress, isPending, isError, error };
+  return { result, attemptProgress, isPending, isError, error };
 };
