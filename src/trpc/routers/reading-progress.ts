@@ -5,9 +5,9 @@ import z from "zod";
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
+import { bookUpdateForDeletion, historyDeletionEffect } from "@/lib/reading/history-deletion-effect";
 import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
-import { CREDIT_BASELINE_WHERE, READING_ROW_WHERE } from "@/lib/reading/progress-kind";
-import { stateBeforeRestart } from "@/lib/reading/restart-undo";
+import { CREDIT_BASELINE_WHERE } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -204,6 +204,13 @@ export const readingProgressRouter = createTRPCRouter({
         throw new TRPCError({ code: "CONFLICT", message: refusal });
       }
 
+      const bookUpdate = bookUpdateForDeletion(
+        historyDeletionEffect(readingProgressToDelete, {
+          bookStatus: readingProgressToDelete.book.status,
+          history: bookHistory,
+        }),
+      );
+
       const deleteReadingProgressTransactionTimer = performanceLogger(
         "DB: Transaction - Delete ReadingProgress / Update Book Progress",
         1000,
@@ -217,61 +224,13 @@ export const readingProgressRouter = createTRPCRouter({
             where: { id: readingProgressId },
           });
 
-          // What deleting does to the book depends on the entry's kind (ADR 0006).
-          switch (readingProgressToDelete.kind) {
-            case "ABANDONMENT":
-              // A marker records no reading: the book's progress and status stay as they are.
-              return;
-            case "RESTART": {
-              // The deletion rules only allow the book's latest entry, so undoing puts the book back as it was
-              // before the Restart, in the status it was restarted from.
-              const before = stateBeforeRestart(readingProgressToDelete, bookHistory);
-              await tx.book.update({
-                where: { id: readingProgressToDelete.bookId },
-                data: {
-                  progress: before.progress,
-                  status: before.status,
-                  ...(before.startedAt && { startedAt: before.startedAt }),
-                },
-              });
-              return;
-            }
-            case "PROGRESS":
-              break;
+          // What deleting does to the book is decided in one place, shared with the delete dialog (ADR 0006)
+          if (bookUpdate) {
+            await tx.book.update({
+              where: { id: readingProgressToDelete.bookId },
+              data: bookUpdate,
+            });
           }
-
-          // A Restart brings progress back to 0, so the book's progress comes from the attempt after it only
-          const latestRestart = await tx.readingProgress.findFirst({
-            where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id, kind: "RESTART" },
-            orderBy: { createdAt: "desc" },
-          });
-          const latestReadingProgress = await tx.readingProgress.findFirst({
-            where: {
-              bookId: readingProgressToDelete.bookId,
-              userId: ctx.currentUser.id,
-              ...READING_ROW_WHERE,
-              ...(latestRestart && { createdAt: { gt: latestRestart.createdAt } }),
-            },
-            orderBy: { progress: "desc" },
-          });
-
-          const updateData: { progress: number; status?: "TO_READ" } = {
-            progress: latestReadingProgress?.progress ?? 0,
-          };
-          // A restarted book stays Reading at the Restart's 0
-          if (
-            !latestReadingProgress &&
-            !latestRestart &&
-            readingProgressToDelete.book.status !== "DNF" &&
-            readingProgressToDelete.book.status !== "READ"
-          ) {
-            updateData.status = "TO_READ";
-          }
-
-          await tx.book.update({
-            where: { id: readingProgressToDelete.bookId },
-            data: updateData,
-          });
         });
         deleteReadingProgressTransactionTimer.end({ success: true });
       } catch (error) {

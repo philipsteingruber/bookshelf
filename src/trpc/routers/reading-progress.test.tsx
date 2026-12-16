@@ -550,6 +550,7 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockDelete = vi.fn().mockResolvedValue(fakeReadingProgress);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -578,12 +579,14 @@ describe("readingProgressRouter", () => {
 
       const fakeBook = createFakeBook({ progress: 50 });
       const firstReadingProgress = createFakeReadingProgressWithBook({
+        id: "first",
         progress: 25,
         createdAt: subDays(new Date(), 1),
         bookId: fakeBook.id,
         book: fakeBook,
       });
       const secondReadingProgress = createFakeReadingProgressWithBook({
+        id: "second",
         progress: 50,
         createdAt: new Date(),
         bookId: fakeBook.id,
@@ -591,6 +594,7 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(secondReadingProgress);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([firstReadingProgress, secondReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 25 });
       vi.mocked(mockDb.$transaction).mockImplementation((callback) => {
@@ -619,22 +623,40 @@ describe("readingProgressRouter", () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ status: "DNF", progress: 50 });
-      const deleted = createFakeReadingProgressWithBook({ progress: 50, bookId: fakeBook.id, book: fakeBook });
+      const earlier = createFakeReadingProgress({
+        id: "earlier",
+        progress: 30,
+        bookId: fakeBook.id,
+        createdAt: new Date("2025-01-01T12:00:00Z"),
+      });
+      const deleted = createFakeReadingProgressWithBook({
+        id: "deleted",
+        progress: 50,
+        bookId: fakeBook.id,
+        book: fakeBook,
+        createdAt: new Date("2025-02-01T12:00:00Z"),
+      });
+      const abandonment = createFakeReadingProgress({
+        id: "abandoned",
+        progress: 50,
+        kind: "ABANDONMENT",
+        bookId: fakeBook.id,
+        createdAt: new Date("2025-03-01T12:00:00Z"),
+      });
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(deleted);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([earlier, deleted, abandonment]);
 
-      const findFirst = vi.fn().mockResolvedValue(null);
+      const update = vi.fn();
       vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
         callback({
-          readingProgress: { delete: vi.fn().mockResolvedValue(deleted), findFirst },
-          book: { update: vi.fn() },
+          readingProgress: { delete: vi.fn().mockResolvedValue(deleted) },
+          book: { update },
         } as unknown as PrismaClient),
       );
 
       await caller.deleteReadingProgressInstance(deleted.id);
 
-      expect(findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ kind: "PROGRESS" }) }),
-      );
+      expect(update.mock.calls[0][0].data.progress).toBe(earlier.progress);
     });
 
     it("sets book progress to 0 when last entry is deleted", async () => {
@@ -648,6 +670,7 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 0 });
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -683,6 +706,7 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 0, status: "TO_READ" });
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {

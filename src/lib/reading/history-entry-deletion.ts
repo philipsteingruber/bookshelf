@@ -21,7 +21,7 @@ const isLatest = (entry: DeletableHistoryEntry, history: DeletableHistoryEntry[]
 
 /**
  * One rule per kind of entry (ADR 0006); a new kind fails to compile until it has one. A rule only decides
- * whether the entry may go: what deleting it does to the book is the caller's business.
+ * whether the entry may go: what deleting it does to the book is `historyDeletionEffect`'s business.
  */
 const DELETION_RULES: Record<ReadingProgressKind, DeletionRule> = {
   PROGRESS: () => null,
