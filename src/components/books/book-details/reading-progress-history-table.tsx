@@ -22,10 +22,13 @@ import type { Book } from "@/generated/prisma/client";
 import { useDialogState } from "@/hooks/ui";
 import { calculatePagesFromProgress, roundToTwoDecimals } from "@/lib/book";
 import { handleTRPCError } from "@/lib/common";
-import { buildProgressHistoryRows, formatRelativeDatePrecise } from "@/lib/reading";
+import { buildProgressHistoryRows, formatRelativeDatePrecise, type HistoryMarkerKind } from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
+
+/** The label of each kind of history marker row; a new marker kind fails to compile until it has one. */
+const MARKER_LABELS: Record<HistoryMarkerKind, string> = { ABANDONMENT: "Abandoned" };
 
 const ReadingProgressHistory = ({
   readingProgressHistory,
@@ -119,13 +122,13 @@ const ReadingProgressHistory = ({
           </TableHeader>
           <TableBody>
             {historyRows.toReversed().map((row) => {
-              if (row.type === "abandoned") {
+              if (row.type === "marker") {
                 // Deleting a marker follows its own rules (ADR 0006), so it has no delete button yet
                 return (
                   <TableRow key={row.id}>
                     <TableCell className="py-0.5 font-semibold">{formatRelativeDatePrecise(row.createdAt)}</TableCell>
                     <TableCell className="py-0.5 text-center">
-                      <Badge variant="secondary">Abandoned</Badge>
+                      <Badge variant="secondary">{MARKER_LABELS[row.kind]}</Badge>
                     </TableCell>
                     <TableCell className="w-20 py-0.5" />
                     <TableCell className="hidden py-0.5 md:table-cell" />

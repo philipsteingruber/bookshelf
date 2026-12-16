@@ -21,7 +21,12 @@ describe("buildProgressHistoryRows", () => {
       "UTC",
     );
 
-    expect(rows.at(-1)).toEqual({ type: "abandoned", id: "b", createdAt: new Date("2025-03-05T12:00:00Z") });
+    expect(rows.at(-1)).toEqual({
+      type: "marker",
+      kind: "ABANDONMENT",
+      id: "b",
+      createdAt: new Date("2025-03-05T12:00:00Z"),
+    });
   });
 
   it("keeps the day's progress row when the book was abandoned on the same day", () => {
@@ -30,7 +35,7 @@ describe("buildProgressHistoryRows", () => {
       "UTC",
     );
 
-    expect(rows.map((row) => row.type)).toEqual(["progress", "abandoned"]);
+    expect(rows.map((row) => row.type)).toEqual(["progress", "marker"]);
   });
 
   it("measures each progress row's gain against the previous day's progress", () => {

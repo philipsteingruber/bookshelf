@@ -18,7 +18,8 @@ export {
 } from "./dashboard-utils";
 export { buildProgressHistoryRows } from "./progress-history-rows";
 export type { ProgressHistoryRow } from "./progress-history-rows";
-export { isHistoryMarker } from "./progress-kind";
+export { isHistoryMarker, isReadingRow, READING_ROW_WHERE, readingRows } from "./progress-kind";
+export type { HistoryMarkerKind } from "./progress-kind";
 export { validateProgress } from "./progress-validation-utils";
 export {
   buildCurrentYearReadingCalendar,

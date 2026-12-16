@@ -1,5 +1,9 @@
 import type { ReadingProgress } from "@/generated/prisma/client";
+import type { ReadingProgressKind } from "@/generated/prisma/enums";
 import type { ReadingProgressWhereInput } from "@/generated/prisma/models/ReadingProgress";
+
+/** The kinds of entry that mark an event in a book's history rather than record reading. */
+export type HistoryMarkerKind = Exclude<ReadingProgressKind, "PROGRESS">;
 
 /**
  * Whether a reading-progress entry marks an event in the book's history (an Abandonment, later a Restart)
