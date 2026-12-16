@@ -3,6 +3,7 @@ import "dotenv/config";
 import { parseArgs } from "node:util";
 
 import prisma from "@/lib/prisma";
+import { abandonmentEntry } from "@/lib/reading/abandonment";
 
 import { removeFromConcordanceAllowlist } from "./lib/concordance-allowlist";
 
@@ -53,6 +54,7 @@ const markAbandonedBooks = async (): Promise<void> => {
       createdAt: true,
       progress: true,
       calibreId: true,
+      userId: true,
     },
   });
 
@@ -64,6 +66,7 @@ const markAbandonedBooks = async (): Promise<void> => {
     title: string;
     author: string;
     daysStale: number;
+    userId: string;
     progress: number;
     calibreId: number | null;
     action: "dnf" | "reset";
@@ -91,6 +94,7 @@ const markAbandonedBooks = async (): Promise<void> => {
         title: book.title,
         author: book.author,
         daysStale: Math.floor(daysStale),
+        userId: book.userId,
         progress: book.progress,
         calibreId: book.calibreId,
         action: book.progress < resetBelowPercent ? "reset" : "dnf",
@@ -146,10 +150,18 @@ const markAbandonedBooks = async (): Promise<void> => {
 
   if (apply) {
     if (dnfTargets.length > 0) {
-      await prisma.book.updateMany({
-        where: { id: { in: dnfTargets.map((candidate) => candidate.id) } },
-        data: { status: "DNF", dnfAt: new Date() },
-      });
+      // Every target is READING, so each one is newly abandoned: it gets an Abandonment entry carrying its
+      // progress, dated to this run like its dnfAt (ADR 0006).
+      const markedAt = new Date();
+      await prisma.$transaction([
+        prisma.readingProgress.createMany({
+          data: dnfTargets.map((candidate) => abandonmentEntry(candidate, markedAt)),
+        }),
+        prisma.book.updateMany({
+          where: { id: { in: dnfTargets.map((candidate) => candidate.id) } },
+          data: { status: "DNF", dnfAt: markedAt },
+        }),
+      ]);
     }
     if (resetTargets.length > 0) {
       const resetIds = resetTargets.map((candidate) => candidate.id);
