@@ -18,6 +18,7 @@ import {
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
 import { abandonmentEntry, latestAbandonmentDate } from "@/lib/reading/abandonment";
+import { HISTORY_MARKER_DATES_QUERY, latestRestartAt } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -522,7 +523,8 @@ async function main(): Promise<void> {
         startedAt: true,
         finishedAt: true,
         resetAt: true,
-        readingProgresses: { where: { kind: "ABANDONMENT" }, select: { kind: true, createdAt: true } },
+        // The latest Abandonment and Restart gate stale source signals, like resetAt (ADR 0006).
+        readingProgresses: HISTORY_MARKER_DATES_QUERY,
         series: { select: { id: true, name: true } },
         seriesIndex: true,
         isbn: true,
@@ -540,6 +542,7 @@ async function main(): Promise<void> {
       bookshelfBooks.map(({ readingProgresses, ...b }) => ({
         ...b,
         abandonedAt: latestAbandonmentDate(readingProgresses),
+        restartedAt: latestRestartAt(readingProgresses),
         genres: b.genres.map((g) => g.name),
       })),
     );

@@ -34,7 +34,18 @@ export function shouldUpdateStatus(
   sourceUpdatedAt: Date | null,
   sourceProgress: number | null = null,
   currentProgress: number | null = null,
+  restartedAt: Date | null = null,
 ): boolean {
+  // A Restart (ADR 0006) brings Bookshelf's progress back to 0 and the book
+  // back to READING, but leaves Calibre/CWA and ABS holding the old position
+  // until the reader opens the book again. A source signal that isn't newer
+  // than the latest Restart predates it, so it can't finish, abandon or
+  // otherwise move the book. With a Restart set and no source timestamp,
+  // don't risk it. The DNF and reset gates below still apply on top, so the
+  // newest of the three overrides is the one that decides.
+  if (restartedAt !== null && (sourceUpdatedAt === null || sourceUpdatedAt <= restartedAt)) {
+    return false;
+  }
   // DNF and READ share a priority tier so neither sync source can silently
   // downgrade a finished/abandoned book. But a DNF book with newly-synced
   // progress means the user resumed it on their device — that should clear
@@ -87,7 +98,8 @@ export function normalizeProgressPercent(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
-// Parameter order deliberately mirrors shouldUpdateStatus. The two functions
+// Parameter order deliberately mirrors shouldUpdateStatus, restartedAt last
+// in both. The two functions
 // gate the same stale-source-signal problem against the same markers; when
 // they diverged, a reset book had its status correctly held at TO_READ while
 // its progress was silently reinflated from a source row that predated the
@@ -102,20 +114,22 @@ export function shouldLogProgress(
   abandonedAt: Date | null = null,
   resetAt: Date | null = null,
   sourceUpdatedAt: Date | null = null,
+  restartedAt: Date | null = null,
 ): boolean {
   if (sourceProgress === null || sourceProgress <= currentProgress) return false;
   // Each of these markers records a moment the user deliberately overrode
   // what the sync sources say: abandoned a book (its latest Abandonment
-  // entry, which outlives the DNF status per ADR 0006), or reset it to TO_READ (which
+  // entry, which outlives the DNF status per ADR 0006), reset it to TO_READ (which
   // WIPES progress to 0, reopening the bare `sourceProgress >
-  // currentProgress` comparison above). Neither touches Calibre/CWA or ABS,
+  // currentProgress` comparison above), or Restarted it (which brings
+  // progress back to 0 the same way, ADR 0006). None touches Calibre/CWA or ABS,
   // so the source keeps reporting whatever it held beforehand — and that
   // stale value must not be replayed as new progress.
   //
   // The newest marker wins: the source's own signal has to postdate every
   // override, not just the most recently added one. If any marker is set and
   // the source timestamp is unknown, don't risk it.
-  const overriddenAt = mostRecent(abandonedAt, resetAt);
+  const overriddenAt = mostRecent(abandonedAt, resetAt, restartedAt);
   if (overriddenAt !== null) {
     return sourceUpdatedAt !== null && sourceUpdatedAt > overriddenAt;
   }

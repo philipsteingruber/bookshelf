@@ -34,6 +34,26 @@ export const isCreditBaseline = (entry: Pick<ReadingProgress, "kind">): boolean 
 export const creditBaselineRows = <TEntry extends Pick<ReadingProgress, "kind">>(entries: TEntry[]): TEntry[] =>
   entries.filter(isCreditBaseline);
 
+/**
+ * The date of the newest Restart among a book's entries, or null when it was never restarted. The syncs and the
+ * automations treat it as an attempt boundary, like the To Read reset (ADR 0006).
+ */
+export const latestRestartAt = (entries: Pick<ReadingProgress, "kind" | "createdAt">[]): Date | null =>
+  entries.reduce<Date | null>(
+    (latest, entry) =>
+      entry.kind === "RESTART" && (latest === null || entry.createdAt > latest) ? entry.createdAt : latest,
+    null,
+  );
+
+/**
+ * Prisma relation query for a book's history markers (Abandonments and Restarts), as the syncs' override gates
+ * need them; read the result with `latestAbandonmentDate` and `latestRestartAt`.
+ */
+export const HISTORY_MARKER_DATES_QUERY = {
+  where: { kind: { in: ["ABANDONMENT", "RESTART"] } },
+  select: { kind: true, createdAt: true },
+} satisfies { where: ReadingProgressWhereInput; select: { kind: true; createdAt: true } };
+
 /** Prisma filter for the entries page credit is measured along: the database side of `isCreditBaseline`. */
 export const CREDIT_BASELINE_WHERE = {
   kind: { in: ["PROGRESS", "RESTART"] },

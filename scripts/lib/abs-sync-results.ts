@@ -15,6 +15,8 @@ export interface BookshelfBookForAbs {
   // The date of the book's latest Abandonment entry (ADR 0006), null if it was never abandoned.
   abandonedAt: Date | null;
   resetAt: Date | null;
+  // Date of the book's latest Restart entry (ADR 0006): an override like abandonedAt and resetAt.
+  restartedAt: Date | null;
   isbn: string | null;
 }
 
@@ -91,6 +93,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
       absBook.progressUpdatedAt,
       absBook.progressPercent,
       bookshelfBook.progress,
+      bookshelfBook.restartedAt,
     )
       ? derived
       : null;
@@ -112,6 +115,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
         bookshelfBook.abandonedAt,
         bookshelfBook.resetAt,
         absBook.progressUpdatedAt,
+        bookshelfBook.restartedAt,
       )
     ) {
       results.progressUpdates.push({

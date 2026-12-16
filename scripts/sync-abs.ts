@@ -14,6 +14,7 @@ import {
 } from "./lib/abs-sync-results";
 import prisma from "@/lib/prisma";
 import { latestAbandonmentDate } from "@/lib/reading/abandonment";
+import { HISTORY_MARKER_DATES_QUERY, latestRestartAt } from "@/lib/reading/progress-kind";
 
 // ─── Output ───────────────────────────────────────────────────────────────────
 
@@ -183,7 +184,8 @@ async function main(): Promise<void> {
       finishedAt: true,
       resetAt: true,
       isbn: true,
-      readingProgresses: { where: { kind: "ABANDONMENT" }, select: { kind: true, createdAt: true } },
+      // The latest Abandonment and Restart gate stale source signals, like resetAt (ADR 0006).
+      readingProgresses: HISTORY_MARKER_DATES_QUERY,
     },
   });
   console.log(`Loaded ${bookshelfBooks.length} books from bookshelf`);
@@ -193,6 +195,7 @@ async function main(): Promise<void> {
     bookshelfBooks.map(({ readingProgresses, ...b }) => ({
       ...b,
       abandonedAt: latestAbandonmentDate(readingProgresses),
+      restartedAt: latestRestartAt(readingProgresses),
     })),
   );
   printResults(results, apply);

@@ -43,6 +43,7 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     finishedAt: null,
     abandonedAt: null,
     resetAt: null,
+    restartedAt: null,
     series: { id: "series-1", name: "Gaunt's Ghosts" },
     seriesIndex: 8,
     isbn: null,
@@ -420,6 +421,46 @@ describe("computeResults — reset-below resume gating", () => {
     });
     const { progressUpdates } = computeResults([calibre], [bookshelf]);
     expect(progressUpdates[0]!.newProgress).toBe(4);
+  });
+});
+
+// A Restart brings Bookshelf's progress back to 0, but CWA keeps the old
+// KOReader position until the book is opened again (ADR 0006).
+describe("computeResults — Restart boundary", () => {
+  const restartedAt = new Date("2026-08-30T00:00:00Z");
+
+  it("does not log progress on a restarted book from a Calibre signal predating the Restart", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeResults([calibre], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
+  });
+
+  it("logs progress on a restarted book once Calibre's signal is newer than the Restart", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 4,
+      progressUpdatedAt: new Date("2026-09-02T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeResults([calibre], [bookshelf]);
+    expect(progressUpdates[0]!.newProgress).toBe(4);
+  });
+
+  it("does not abandon a restarted book again from a Calibre DNF signal predating the Restart", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      dnf: true,
+      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates.filter((update) => update.newStatus !== null)).toHaveLength(0);
   });
 });
 

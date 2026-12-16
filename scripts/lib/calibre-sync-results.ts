@@ -18,6 +18,8 @@ export interface BookshelfBook {
   // The date of the book's latest Abandonment entry (ADR 0006), null if it was never abandoned.
   abandonedAt: Date | null;
   resetAt: Date | null;
+  // Date of the book's latest Restart entry (ADR 0006): an override like abandonedAt and resetAt.
+  restartedAt: Date | null;
   series: { id: string; name: string } | null;
   seriesIndex: number | null;
   isbn: string | null;
@@ -166,6 +168,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       calibreBook.progressUpdatedAt,
       calibreBook.readPercent,
       bookshelfBook.progress,
+      bookshelfBook.restartedAt,
     )
       ? derived
       : null;
@@ -194,6 +197,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         bookshelfBook.abandonedAt,
         bookshelfBook.resetAt,
         calibreBook.progressUpdatedAt,
+        bookshelfBook.restartedAt,
       )
     ) {
       results.progressUpdates.push({
