@@ -60,4 +60,47 @@ describe("buildProgressHistoryRows", () => {
 
     expect(rows.map((row) => row.id)).toEqual(["b"]);
   });
+
+  it("shows a Restart entry as a Restarted marker row", () => {
+    const rows = buildProgressHistoryRows(
+      [entry("a", "2025-03-01T12:00:00Z", 60), entry("b", "2025-04-01T12:00:00Z", 0, "RESTART")],
+      "UTC",
+    );
+
+    expect(rows.at(-1)).toEqual({
+      type: "marker",
+      kind: "RESTART",
+      id: "b",
+      createdAt: new Date("2025-04-01T12:00:00Z"),
+    });
+  });
+
+  const progressSinceLastOf = (rows: ReturnType<typeof buildProgressHistoryRows>): number[] =>
+    rows.flatMap((row) => (row.type === "progress" ? [row.entry.progressSinceLast] : []));
+
+  it("measures the first progress row after a Restart from zero", () => {
+    const rows = buildProgressHistoryRows(
+      [
+        entry("a", "2025-03-01T12:00:00Z", 60),
+        entry("b", "2025-04-01T12:00:00Z", 0, "RESTART"),
+        entry("c", "2025-04-03T12:00:00Z", 10),
+      ],
+      "UTC",
+    );
+
+    expect(progressSinceLastOf(rows)).toEqual([60, 10]);
+  });
+
+  it("measures progress logged on the day of a Restart from zero", () => {
+    const rows = buildProgressHistoryRows(
+      [
+        entry("a", "2025-03-01T12:00:00Z", 60),
+        entry("b", "2025-04-01T09:00:00Z", 0, "RESTART"),
+        entry("c", "2025-04-01T18:00:00Z", 10),
+      ],
+      "UTC",
+    );
+
+    expect(progressSinceLastOf(rows)).toEqual([60, 10]);
+  });
 });
