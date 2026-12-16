@@ -14,6 +14,17 @@ An agent's part ends at step 2 (writing the PR). Steps 3 to 7 are the maintainer
 6. **`prisma db push`.** Read its data-loss warnings (below) before confirming.
 7. **Run backfills** that depend on the new shape, last.
 
+### A backfill that reads the column the same PR drops
+
+If a backfill moves data out of the column being dropped (for example into a new table or column), it must run while the column still exists, so the order above changes. The schema is pushed twice:
+
+1. **Push an intermediate schema:** the PR's additive changes, with the old column still in place.
+2. **Run the dry run, then the backfill,** against production.
+3. **Merge**, then **wait for the Vercel production deploy to finish.**
+4. **Push the final schema,** which drops the column.
+
+As with a plain drop, the agent's part ends at writing the PR; list these steps in its description.
+
 ## Reading Prisma's data-loss warnings
 
 `db push` warns only about columns that contain non-null values, and the count it reports is non-null rows, not meaningful rows. Two cases mislead:
