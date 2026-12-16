@@ -80,4 +80,20 @@ describe("GET /api/automations/reading-status", () => {
       },
     ]);
   });
+
+  it("judges a book recently active from logged progress only, never from an Abandonment entry", async () => {
+    await GET(request());
+
+    const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
+    expect(bookQuery?.where?.OR).toContainEqual({
+      readingProgresses: { some: expect.objectContaining({ kind: "PROGRESS" }) },
+    });
+  });
+
+  it("dates a book's latest activity from logged progress only, never from an Abandonment entry", async () => {
+    await GET(request());
+
+    const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
+    expect(bookQuery?.select?.readingProgresses).toMatchObject({ where: { kind: "PROGRESS" } });
+  });
 });

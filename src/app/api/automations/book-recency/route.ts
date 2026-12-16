@@ -4,6 +4,7 @@ import type { NextRequest } from "next/server";
 import { performanceLogger, logger } from "@/lib/common/logger";
 import { resolveAutomationUser } from "@/lib/automations/auth";
 import prisma from "@/lib/prisma";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 /**
  * Read-only "when did I last read each book" list for external personal-app
@@ -48,19 +49,20 @@ export async function GET(req: NextRequest): Promise<Response> {
     // (finishedAt/updatedAt) sort it out of the window.
     prisma.readingProgress.groupBy({
       by: ["bookId"],
-      where: { userId: user.id },
+      // A history marker (an Abandonment) is no reading, so it never makes a book recent
+      where: { userId: user.id, ...READING_ROW_WHERE },
       _max: { createdAt: true },
       orderBy: { _max: { createdAt: "desc" } },
       take: MAX_BOOKS,
     }),
     // Fallback arm: a book imported as already-finished can have real read
     // dates but no ReadingProgress rows at all, so the query above can't
-    // see it. `readingProgresses: { none: {} }` keeps the two arms disjoint
-    // — no book is counted twice.
+    // see it. `readingProgresses: { none: READING_ROW_WHERE }` keeps the two
+    // arms disjoint — no book is counted twice.
     prisma.book.findMany({
       where: {
         userId: user.id,
-        readingProgresses: { none: {} },
+        readingProgresses: { none: READING_ROW_WHERE },
         OR: [{ finishedAt: { not: null } }, { startedAt: { not: null } }],
       },
       orderBy: [{ finishedAt: "desc" }, { startedAt: "desc" }],

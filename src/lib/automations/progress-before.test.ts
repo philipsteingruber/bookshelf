@@ -54,7 +54,20 @@ describe("getProgressBefore", () => {
     await getProgressBefore(db, { id: 1, resetAt, latestProgressAt: recent }, cutoff);
 
     expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { bookId: 1, createdAt: { lt: cutoff, gte: resetAt } } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ bookId: 1, createdAt: { lt: cutoff, gte: resetAt } }),
+      }),
+    );
+  });
+
+  it("anchors on logged progress only, never on an Abandonment entry", async () => {
+    const db = createMockDb();
+    vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
+
+    await getProgressBefore(db, { id: 1, resetAt: null, latestProgressAt: recent }, cutoff);
+
+    expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ kind: "PROGRESS" }) }),
     );
   });
 });

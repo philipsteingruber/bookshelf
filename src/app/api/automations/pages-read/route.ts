@@ -5,6 +5,7 @@ import { performanceLogger, logger } from "@/lib/common/logger";
 import { resolveAutomationUser } from "@/lib/automations/auth";
 import { computePagesRead } from "@/lib/automations/pages-read";
 import prisma from "@/lib/prisma";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 /**
  * Read-only year-to-date pages-read-per-day series, with a 14-day rolling
@@ -39,8 +40,9 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // Every row, not just this year's: a book's first row of the year is
   // measured against its last row from before 1 Jan.
+  // History markers (an Abandonment) are no reading and no baseline
   const progresses = await prisma.readingProgress.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, ...READING_ROW_WHERE },
     orderBy: { createdAt: "asc" },
     select: {
       bookId: true,
