@@ -5,6 +5,7 @@ import z from "zod";
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -207,6 +208,7 @@ export const readingProgressRouter = createTRPCRouter({
             where: {
               bookId: readingProgressToDelete.bookId,
               userId: ctx.currentUser.id,
+              ...READING_ROW_WHERE,
             },
             orderBy: { progress: "desc" },
           });
@@ -287,6 +289,7 @@ export const readingProgressRouter = createTRPCRouter({
         where: {
           bookId: readingProgress.bookId,
           createdAt: { lt: readingProgress.createdAt },
+          ...READING_ROW_WHERE,
         },
         orderBy: { createdAt: "desc" },
       });
@@ -294,6 +297,7 @@ export const readingProgressRouter = createTRPCRouter({
         where: {
           bookId: readingProgress.bookId,
           createdAt: { gt: readingProgress.createdAt },
+          ...READING_ROW_WHERE,
         },
         orderBy: { createdAt: "asc" },
       });
