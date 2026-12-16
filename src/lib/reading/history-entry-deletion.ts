@@ -16,6 +16,9 @@ type DeletionRule = (entry: DeletableHistoryEntry, context: HistoryDeletionConte
 const isLatestOfKind = (entry: DeletableHistoryEntry, history: DeletableHistoryEntry[]): boolean =>
   !history.some((other) => other.kind === entry.kind && other.createdAt.getTime() > entry.createdAt.getTime());
 
+const isLatest = (entry: DeletableHistoryEntry, history: DeletableHistoryEntry[]): boolean =>
+  !history.some((other) => other.createdAt.getTime() > entry.createdAt.getTime());
+
 /**
  * One rule per kind of entry (ADR 0006); a new kind fails to compile until it has one. A rule only decides
  * whether the entry may go: what deleting it does to the book is the caller's business.
@@ -27,8 +30,17 @@ const DELETION_RULES: Record<ReadingProgressKind, DeletionRule> = {
     bookStatus === "DNF" && isLatestOfKind(entry, history)
       ? "This book is DNF because of this abandonment. Move it off DNF before deleting it."
       : null,
-  // Undoing a Restart has to put the book back as it was before it, which isn't supported yet (#113).
-  RESTART: () => "A Restart can't be undone yet.",
+  // Undoing a Restart puts the book back as it was before it, which only makes sense while nothing has happened
+  // since: no entry after it, and no status change that records none (marking the book Read).
+  RESTART: (entry, { bookStatus, history }) => {
+    if (!isLatest(entry, history)) {
+      return "Entries were added after this Restart. Delete them before undoing it.";
+    }
+    if (bookStatus !== "READING") {
+      return "This book is no longer Reading since this Restart, so it can't be undone.";
+    }
+    return null;
+  },
 };
 
 /** Why a reading-history entry can't be deleted, or null when it can. */

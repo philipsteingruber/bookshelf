@@ -35,11 +35,40 @@ describe("historyEntryDeletionRefusal", () => {
     expect(refusalFor(latestAbandonment, "READING")).toBeNull();
   });
 
-  it("refuses deleting a Restart", () => {
+  describe("for a Restart", () => {
     const restart = entry("restart", "2025-04-01T12:00:00Z", "RESTART");
+    const progressAfterRestart = entry("progress-after", "2025-04-02T12:00:00Z");
 
-    expect(historyEntryDeletionRefusal(restart, { bookStatus: "READING", history: [...history, restart] })).toMatch(
-      /Restart/,
-    );
+    it("allows deleting a Restart that is the book's latest entry", () => {
+      expect(
+        historyEntryDeletionRefusal(restart, { bookStatus: "READING", history: [...history, restart] }),
+      ).toBeNull();
+    });
+
+    it("refuses deleting a Restart once progress has been logged after it", () => {
+      expect(
+        historyEntryDeletionRefusal(restart, {
+          bookStatus: "READING",
+          history: [...history, restart, progressAfterRestart],
+        }),
+      ).toMatch(/after/);
+    });
+
+    it("refuses deleting a Restart once the book has been abandoned after it", () => {
+      const abandonedAfterRestart = entry("abandoned-after", "2025-04-02T12:00:00Z", "ABANDONMENT");
+
+      expect(
+        historyEntryDeletionRefusal(restart, {
+          bookStatus: "DNF",
+          history: [...history, restart, abandonedAfterRestart],
+        }),
+      ).toMatch(/after/);
+    });
+
+    it("refuses deleting a Restart of a book marked Read since", () => {
+      expect(historyEntryDeletionRefusal(restart, { bookStatus: "READ", history: [...history, restart] })).toMatch(
+        /Reading/,
+      );
+    });
   });
 });
