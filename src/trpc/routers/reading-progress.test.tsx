@@ -333,11 +333,11 @@ describe("readingProgressRouter", () => {
       });
     });
 
-    it("clears dnfAt when progress on a DNF book reaches 100%", async () => {
+    it("finishes a DNF book whose progress reaches 100% with no other change to the book", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
-      const fakeBook = createFakeBook({ status: "DNF", progress: 40, dnfAt: new Date("2025-10-03T08:00:00Z") });
-      const update = vi.fn().mockResolvedValue({ ...fakeBook, status: "READ", progress: 100, dnfAt: null });
+      const fakeBook = createFakeBook({ status: "DNF", progress: 40 });
+      const update = vi.fn().mockResolvedValue({ ...fakeBook, status: "READ", progress: 100 });
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
@@ -349,7 +349,9 @@ describe("readingProgressRouter", () => {
 
       await caller.createReadingProgressInstance({ bookId: fakeBook.id, newProgress: 100 });
 
-      expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ dnfAt: null }) }));
+      expect(update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { progress: 100, status: "READ", finishedAt: expect.any(Date) } }),
+      );
     });
 
     it("keeps the existing finishedAt when progress on an already READ book reaches 100%", async () => {

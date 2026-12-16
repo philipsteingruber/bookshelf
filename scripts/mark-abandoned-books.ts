@@ -151,7 +151,7 @@ const markAbandonedBooks = async (): Promise<void> => {
   if (apply) {
     if (dnfTargets.length > 0) {
       // Every target is READING, so each one is newly abandoned: it gets an Abandonment entry carrying its
-      // progress, dated to this run like its dnfAt (ADR 0006).
+      // progress, dated to this run because there is no earlier abandonment date to use (ADR 0006).
       const markedAt = new Date();
       await prisma.$transaction([
         prisma.readingProgress.createMany({
@@ -159,7 +159,7 @@ const markAbandonedBooks = async (): Promise<void> => {
         }),
         prisma.book.updateMany({
           where: { id: { in: dnfTargets.map((candidate) => candidate.id) } },
-          data: { status: "DNF", dnfAt: markedAt },
+          data: { status: "DNF" },
         }),
       ]);
     }
