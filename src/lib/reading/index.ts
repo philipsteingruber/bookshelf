@@ -16,6 +16,8 @@ export {
   getDashboardMaxReadNextBooksCount,
   getDashboardRecentlyReadBooksCount,
 } from "./dashboard-utils";
+export { historyEntryDeletionRefusal } from "./history-entry-deletion";
+export type { DeletableHistoryEntry, HistoryDeletionContext } from "./history-entry-deletion";
 export { buildProgressHistoryRows } from "./progress-history-rows";
 export type { ProgressHistoryRow } from "./progress-history-rows";
 export { isHistoryMarker, isReadingRow, READING_ROW_WHERE, readingRows } from "./progress-kind";

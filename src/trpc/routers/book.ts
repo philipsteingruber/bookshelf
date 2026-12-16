@@ -25,6 +25,7 @@ import {
 import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
+import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
@@ -264,7 +265,7 @@ export const bookRouter = createTRPCRouter({
       }
 
       // Re-submitting DNF keeps the original abandonment date and records no new abandonment.
-      const abandonedAt = newStatus === "DNF" && book.status !== "DNF" ? new Date() : null;
+      const abandonedAt = isAbandonment(book.status, newStatus) ? new Date() : null;
       if (abandonedAt) {
         updateData.dnfAt = abandonedAt;
       }
@@ -289,16 +290,8 @@ export const bookRouter = createTRPCRouter({
             ctx.logger.debug({ bookId }, "Created initial 0% reading progress");
           }
         } else if (abandonedAt) {
-          // A permanent, dated event in the book's history (ADR 0006). It carries the current progress, so
-          // it credits no pages.
           await tx.readingProgress.create({
-            data: {
-              bookId,
-              userId: ctx.currentUser.id,
-              progress: book.progress,
-              kind: "ABANDONMENT",
-              createdAt: abandonedAt,
-            },
+            data: abandonmentEntry({ id: bookId, userId: ctx.currentUser.id, progress: book.progress }, abandonedAt),
           });
           ctx.logger.debug({ bookId }, "Recorded abandonment");
         }

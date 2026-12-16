@@ -1,4 +1,6 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
+import type { ReadingProgressUncheckedCreateInput } from "@/generated/prisma/models/ReadingProgress";
+import { type AbandonedBook, abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 
 import { toGenreNames } from "./genre-allowlist";
 import { buildCompositeKey } from "./normalizer";
@@ -33,6 +35,27 @@ export interface BookUpdate {
   newFinishedAt: Date | null;
   // True when the sync moves a book out of DNF (DNF-resume): dnfAt only exists while DNF (ADR 0001).
   clearDnfAt: boolean;
+  // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run (ADR 0006).
+  recordAbandonment: boolean;
+}
+
+/**
+ * The reading-history entries a book the sync creates starts with, dated to the sync run. Imported progress
+ * gets a progress entry, mirroring the web UI's log-progress action, so it counts toward page and streak
+ * stats. A book Calibre marks DNF also gets its Abandonment entry, after that progress (ADR 0006).
+ */
+export function newBookHistory(
+  book: AbandonedBook & { status: ReadStatus },
+  syncedAt: Date,
+): ReadingProgressUncheckedCreateInput[] {
+  const history: ReadingProgressUncheckedCreateInput[] = [];
+  if (book.progress > 0) {
+    history.push({ bookId: book.id, userId: book.userId, progress: book.progress, createdAt: syncedAt });
+  }
+  if (book.status === "DNF") {
+    history.push(abandonmentEntry(book, syncedAt));
+  }
+  return history;
 }
 
 export interface ProgressUpdate {
@@ -164,6 +187,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newStartedAt,
         newFinishedAt,
         clearDnfAt,
+        recordAbandonment: isAbandonment(bookshelfBook.status, newStatus),
       });
     }
 

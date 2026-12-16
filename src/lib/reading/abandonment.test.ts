@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+
+import { abandonmentEntry, isAbandonment } from "./abandonment";
+
+describe("isAbandonment", () => {
+  it("abandons a book that moves to DNF from another status", () => {
+    expect(isAbandonment("READING", "DNF")).toBe(true);
+  });
+
+  it("abandons nothing when a DNF book is marked DNF again", () => {
+    expect(isAbandonment("DNF", "DNF")).toBe(false);
+  });
+
+  it("abandons nothing when the book moves to a status other than DNF", () => {
+    expect(isAbandonment("READING", "READ")).toBe(false);
+  });
+
+  it("abandons nothing when the status doesn't change", () => {
+    expect(isAbandonment("READING", null)).toBe(false);
+  });
+});
+
+describe("abandonmentEntry", () => {
+  const book = { id: 7, userId: "user-1", progress: 42 };
+  const abandonedAt = new Date("2026-12-01T10:00:00Z");
+
+  it("marks the entry as an Abandonment", () => {
+    expect(abandonmentEntry(book, abandonedAt).kind).toBe("ABANDONMENT");
+  });
+
+  it("carries the book's current progress so the entry credits no pages", () => {
+    expect(abandonmentEntry(book, abandonedAt).progress).toBe(42);
+  });
+
+  it("dates the entry to the moment the book was abandoned", () => {
+    expect(abandonmentEntry(book, abandonedAt).createdAt).toBe(abandonedAt);
+  });
+
+  it("belongs to the abandoned book and its owner", () => {
+    expect(abandonmentEntry(book, abandonedAt)).toMatchObject({ bookId: 7, userId: "user-1" });
+  });
+});

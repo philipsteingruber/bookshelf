@@ -149,6 +149,8 @@ export const progressCSVSchema = z.object({
   bookAuthor: z.string().min(1),
 
   progress: z.coerce.number().min(0).max(100),
+  // CSV exports from before entry kinds (ADR 0006) have no such column and hold plain progress only.
+  kind: z.enum(Object.values(ReadingProgressKind)).default("PROGRESS"),
 
   comments: emptyToNullString,
 

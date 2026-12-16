@@ -4,7 +4,7 @@ import type z from "zod";
 
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingCalendarProgress } from "@/lib/reading";
-import type { bookCSVSchema } from "@/lib/schemas/import";
+import type { bookCSVSchema, progressCSVSchema } from "@/lib/schemas/import";
 import type { PagesReadByYear } from "@/lib/types";
 import {
   createFakeBook,
@@ -1026,6 +1026,84 @@ describe("userRouter", () => {
       expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ progress: 40, kind: "PROGRESS" }),
       });
+    });
+
+    it("records an Abandonment at dnfAt for a DNF book from a JSON export that predates entry kinds", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", progress: 40, dnfAt }));
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "ABANDONMENT", createdAt: dnfAt }),
+      });
+    });
+
+    it("records no second Abandonment when the JSON export already holds one at the book's dnfAt", async () => {
+      const mockDb = await importExportedProgress(false);
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledTimes(1);
+    });
+
+    function csvProgressRow(kind?: "PROGRESS" | "ABANDONMENT"): z.input<typeof progressCSVSchema> {
+      return {
+        id: "cjld2cjxh0000qzrmn831i7rn",
+        bookId: "1",
+        bookTitle: "The Left Hand of Darkness",
+        bookAuthor: "Ursula K. Le Guin",
+        progress: "40",
+        kind,
+        comments: "",
+        createdAt: dnfAt.toISOString(),
+      };
+    }
+
+    it("keeps the kind of each history entry imported from CSV", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({
+        format: "csv",
+        data: { books: [csvBookRow("DNF")], progress: [csvProgressRow("ABANDONMENT")] },
+      });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ kind: "ABANDONMENT", createdAt: dnfAt }),
+      });
+    });
+
+    it("imports a CSV history entry without a kind as plain progress", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({
+        format: "csv",
+        data: { books: [csvBookRow("READING")], progress: [csvProgressRow()] },
+      });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ kind: "PROGRESS" }),
+      });
+    });
+
+    it("records an Abandonment at dnfAt for a DNF book from a CSV export that predates entry kinds", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("DNF")] } });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "ABANDONMENT", createdAt: dnfAt }),
+      });
+    });
+
+    it("records no second Abandonment when the CSV history already holds one at the book's dnfAt", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({
+        format: "csv",
+        data: { books: [csvBookRow("DNF")], progress: [csvProgressRow("ABANDONMENT")] },
+      });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledTimes(1);
     });
 
     it("keeps dnfAt on a DNF book imported from JSON", async () => {
