@@ -207,6 +207,14 @@ model Book {
     @@index([userId, updatedAt])
 }
 
+// What a reading-progress entry records (ADR 0006). Every entry carries a progress value, so per-entry page
+// credit needs no special case: an ABANDONMENT entry carries the book's progress when it was abandoned
+// (no gain, no pages). A Restart kind joins this enum later.
+enum ReadingProgressKind {
+    PROGRESS
+    ABANDONMENT
+}
+
 model ReadingProgress {
     id String @id @default(cuid())
 
@@ -216,6 +224,7 @@ model ReadingProgress {
     bookId Int
 
     progress Float
+    kind     ReadingProgressKind @default(PROGRESS)
 
     comments String? @db.Text
 
