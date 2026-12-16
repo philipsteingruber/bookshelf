@@ -136,6 +136,17 @@ describe("computeReadingStats", () => {
     expect(computeReadingStats(progress, UTC, NOW).totalPagesRead).toBe(320);
   });
 
+  it("counts a Read book with no progress entries at its full length toward total pages read", () => {
+    const progress = [progressOnHundredPageBook("2026-03-01T12:00:00Z", 20)];
+    const readWithoutProgress = { ...HUNDRED_PAGE_FINISHED_BOOK, id: 2 };
+
+    expect(computeReadingStats(progress, UTC, NOW, [readWithoutProgress]).totalPagesRead).toBe(120);
+  });
+
+  it("counts a Read book's full length toward total pages read when the reader has logged no progress at all", () => {
+    expect(computeReadingStats([], UTC, NOW, [HUNDRED_PAGE_FINISHED_BOOK]).totalPagesRead).toBe(100);
+  });
+
   it("counts pages read again after a drop in progress toward total pages read", () => {
     const progress = [
       progressOnHundredPageBook("2026-03-01T12:00:00Z", 50),

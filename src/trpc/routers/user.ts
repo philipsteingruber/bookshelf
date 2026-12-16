@@ -172,7 +172,16 @@ export const userRouter = createTRPCRouter({
     // Progress on Private Books counts toward none of the reading stats (ADR 0003).
     const countedProgress = progress.filter((entry) => !isBookPrivate(entry.book));
 
-    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, new Date());
+    // Every counted book, with or without progress: a Read book with none still counts toward the total, as in the
+    // Year in Review
+    const books = await ctx.db.book.findMany({
+      // Only narrows the rows fetched: isBookPrivate below is the source of truth
+      where: { userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
+      select: { id: true, status: true, pageCount: true, finishedAt: true, ...PRIVACY_SELECT },
+    });
+    const countedBooks = books.filter((book) => !isBookPrivate(book));
+
+    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, new Date(), countedBooks);
 
     return {
       currentStreak: stats.currentStreak,

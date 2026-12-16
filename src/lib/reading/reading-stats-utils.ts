@@ -5,6 +5,7 @@ import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import type { YearPosition } from "@/lib/types/goals";
 
+import type { PageCreditBook } from "./page-credits";
 import { calculateTotalPagesRead, creditLoggedPages, creditPagesRead } from "./page-credits";
 import type {
   DailyStats,
@@ -250,17 +251,13 @@ export const calculateYearlyStats = (
 export const calculateOverallStats = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
+  /**
+   * The reader's counted books, with or without progress entries. A Read book with no progress is still credited its
+   * pages on its finish date, as in Pages Read, so the total agrees with the Year in Review.
+   */
+  countedBooks: PageCreditBook[] = [],
 ): OverallStats => {
   const validProgress = countedReadingRows(progress);
-
-  if (validProgress.length === 0) {
-    return {
-      activeDays: 0,
-      totalPagesRead: 0,
-      averagePagesPerWeek: 0,
-      weeksActive: 0,
-    };
-  }
 
   const progressByDay = groupByDay(validProgress, timezone);
   const progressByWeek = groupByWeek(validProgress, timezone);
@@ -271,7 +268,14 @@ export const calculateOverallStats = (
   // The same per-entry rule as the Reading Calendar, so the lifetime total equals the sum of every year's Pages Read
   // Restarts included: pages read again after one count again
   const baselineProgress = countedBaselineRows(progress);
-  const books = [...new Map(baselineProgress.map((entry) => [entry.bookId, entry.book])).values()];
+  const books = [
+    ...new Map<number, PageCreditBook>([
+      ...countedBooks
+        .filter((book) => book.pageCount != null && book.pageCount > 0)
+        .map((book) => [book.id, book] as const),
+      ...booksOf(baselineProgress).map((book) => [book.id, book] as const),
+    ]).values(),
+  ];
   const totalPagesRead = calculateTotalPagesRead({ books, progress: baselineProgress });
 
   const averagePagesPerWeek = weeksActive > 0 ? Math.round(totalPagesRead / weeksActive) : 0;
