@@ -25,7 +25,7 @@ Calibre/CWA IDs and bookshelf IDs are independent namespaces: CWA book 317 is no
 
 ## Book creation and stats
 
-A book created with reading progress (`readPercent > 0`) also gets a `ReadingProgress` row in the same transaction, dated now, mirroring the web UI's log-progress action (`createReadingProgressInstance`), so it counts toward page and streak stats. A book created without progress, including one marked read in CWA with no KOReader progress (`read_status = 1`, `readPercent` null), gets no row, matching the UI's "mark as read"; it still counts in yearly books finished via `finishedAt`. The sync has no stats step: reading stats are computed on read (ADR 0004).
+A book created with reading progress (`readPercent > 0`) also gets a `ReadingProgress` row in the same transaction, dated now, mirroring the web UI's log-progress action (`createReadingProgressInstance`), so it counts toward page and streak stats. A book created without progress, including one marked read in CWA with no KOReader progress (`read_status = 1`, `readPercent` null), gets no row, matching the UI's "mark as read"; it still counts in yearly books finished via `finishedAt`. A book the sync marks DNF, created or matched, gets an Abandonment entry carrying its progress, dated to the sync run because Calibre has no DNF date (ADR 0006); a book that is already DNF gets none, and a sync resuming a DNF book keeps its Abandonment entries. The sync has no stats step: reading stats are computed on read (ADR 0004).
 
 ## Genres
 
