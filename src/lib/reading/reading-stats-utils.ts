@@ -18,7 +18,14 @@ import type {
   YearlyStats,
 } from "@/lib/types/reading";
 
-import { isHistoryMarker } from "./progress-kind";
+import { readingRows } from "./progress-kind";
+
+/**
+ * The entries the dashboard stats count: reading rows (never history markers, which are no reading activity and no
+ * baseline) on books with a page count.
+ */
+const countedReadingRows = (progress: ReadingProgressWithBook[]): ReadingProgressWithBook[] =>
+  readingRows(progress).filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
 
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
@@ -122,12 +129,8 @@ const calculatePagesPerDay = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
 ): Map<string, number> => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
-  // History markers (an Abandonment) are baselines for later entries but never make a reading day themselves
-  const progressByDay = groupByDay(
-    validProgress.filter((entry) => !isHistoryMarker(entry)),
-    timezone,
-  );
+  const validProgress = countedReadingRows(progress);
+  const progressByDay = groupByDay(validProgress, timezone);
   const pagesPerDay = new Map<string, number>();
 
   // Group all entries by book to find baselines
@@ -197,16 +200,13 @@ export const calculatePagesForBook = (
 };
 
 export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezone: string, now: Date): DailyStats => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+  const validProgress = countedReadingRows(progress);
 
   if (validProgress.length === 0) {
     return { pagesToday: 0, pagesYesterday: 0, averagePagesPerDay: 0 };
   }
 
-  const progressByDay = groupByDay(
-    validProgress.filter((entry) => !isHistoryMarker(entry)),
-    timezone,
-  );
+  const progressByDay = groupByDay(validProgress, timezone);
   const pagesPerDay = calculatePagesPerDay(validProgress, timezone);
 
   const today = getTodayKey(timezone, now);
@@ -235,7 +235,7 @@ export const calculateWeeklyStats = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
 ): WeeklyStats => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+  const validProgress = countedReadingRows(progress);
 
   if (validProgress.length === 0) {
     return {
@@ -334,7 +334,7 @@ export const calculateOverallStats = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
 ): OverallStats => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+  const validProgress = countedReadingRows(progress);
 
   if (validProgress.length === 0) {
     return {
@@ -345,9 +345,8 @@ export const calculateOverallStats = (
     };
   }
 
-  const readingEntries = validProgress.filter((entry) => !isHistoryMarker(entry));
-  const progressByDay = groupByDay(readingEntries, timezone);
-  const progressByWeek = groupByWeek(readingEntries, timezone);
+  const progressByDay = groupByDay(validProgress, timezone);
+  const progressByWeek = groupByWeek(validProgress, timezone);
 
   const activeDays = progressByDay.size;
   const weeksActive = progressByWeek.size;

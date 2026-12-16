@@ -2,6 +2,7 @@ import type { PagesReadByYear } from "@/lib/types/goals";
 
 import { creditPagesRead } from "./page-credits";
 import type { PageCreditBook, PageCreditProgress } from "./page-credits";
+import { readingRows } from "./progress-kind";
 import { getYearInTimezone, toDateKey } from "./reading-stats-utils";
 
 export type ReadingCalendarBook = PageCreditBook;
@@ -84,7 +85,9 @@ export const calculatePagesReadByYear = ({
   );
   const years = new Set([
     getYearInTimezone(now, timezone),
-    ...[...progress.map((entry) => entry.createdAt), ...finishDates].map((date) => getYearInTimezone(date, timezone)),
+    ...[...readingRows(progress).map((entry) => entry.createdAt), ...finishDates].map((date) =>
+      getYearInTimezone(date, timezone),
+    ),
   ]);
 
   return [...years]

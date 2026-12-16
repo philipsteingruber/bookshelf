@@ -20,6 +20,7 @@ const makeBook = (overrides: Partial<ReadingCalendarBook> = {}): ReadingCalendar
 const makeProgress = (createdAt: string, progress: number, bookId = 1): ReadingCalendarProgress => ({
   bookId,
   progress,
+  kind: "PROGRESS",
   createdAt: new Date(createdAt),
 });
 
@@ -265,6 +266,17 @@ describe("calculatePagesReadByYear", () => {
     const result = calculatePagesReadByYear({ now, timezone: "UTC", books, progress: [] });
 
     expect(result).toContainEqual({ year: 2024, pages: 100 });
+  });
+
+  it("leaves out a year whose only entry is an Abandonment", () => {
+    const progress = [
+      makeProgress("2024-11-01T12:00:00Z", 10),
+      { ...makeProgress("2025-02-01T12:00:00Z", 10), kind: "ABANDONMENT" as const },
+    ];
+
+    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
+
+    expect(result.map(({ year }) => year)).toEqual([2026, 2024]);
   });
 
   it("reports the current year with no Pages Read before any reading in it", () => {

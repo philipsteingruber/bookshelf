@@ -859,21 +859,20 @@ describe("reading-stats-utils", () => {
       } satisfies OverallStats);
     });
 
-    it("does not count a day with only an Abandonment entry as an active day", () => {
+    const readingThenAbandonmentTenDaysLater = (): ReturnType<typeof createFakeReadingProgressWithBook>[] => {
       const fakeBook = createFakeBook({ pageCount: 100 });
-      const reading = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 30,
-        createdAt: subDays(new Date(), 10),
-      });
-      const abandonment = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 30,
-        kind: "ABANDONMENT",
-        createdAt: new Date(),
-      });
+      return [
+        createFakeReadingProgressWithBook({ book: fakeBook, progress: 30, createdAt: subDays(new Date(), 10) }),
+        createFakeReadingProgressWithBook({ book: fakeBook, progress: 30, kind: "ABANDONMENT", createdAt: new Date() }),
+      ];
+    };
 
-      expect(calculateOverallStats([reading, abandonment])).toMatchObject({ activeDays: 1, weeksActive: 1 });
+    it("does not count a day with only an Abandonment entry as an active day", () => {
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).activeDays).toBe(1);
+    });
+
+    it("does not count a week with only an Abandonment entry as an active week", () => {
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).weeksActive).toBe(1);
     });
 
     it("calculates total pages read across all books", () => {

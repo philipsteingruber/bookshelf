@@ -32,6 +32,7 @@ const bookWithProgress = (
   readingProgresses: entries.map(({ createdAt, progress }) => ({
     bookId: id,
     progress,
+    kind: "PROGRESS",
     createdAt: new Date(createdAt),
   })),
 });

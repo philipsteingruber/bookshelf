@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
+import { readingRows } from "./progress-kind";
 import { calculateOverallStats, calculateStreakDetails, toDateKey } from "./reading-stats-utils";
 
 /**
@@ -51,7 +52,7 @@ export const computeReadingStats = (
   );
   const { totalPagesRead, activeDays } = calculateOverallStats(countedProgress, timezone);
 
-  const lastReadingDate = countedProgress.reduce<Date | null>(
+  const lastReadingDate = readingRows(countedProgress).reduce<Date | null>(
     (latest, entry) => (latest === null || entry.createdAt > latest ? entry.createdAt : latest),
     null,
   );

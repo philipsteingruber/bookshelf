@@ -210,6 +210,15 @@ describe("computeReadingStats", () => {
     );
   });
 
+  it("leaves an Abandonment entry out of the latest reading date", () => {
+    const progress = [
+      ...threeDayRunEndingOn(9),
+      { ...progressOnHundredPageBook("2026-03-10T08:00:00Z", 30), kind: "ABANDONMENT" as const },
+    ];
+
+    expect(computeReadingStats(progress, UTC, NOW).lastReadingDate).toEqual(new Date("2026-03-09T12:00:00Z"));
+  });
+
   it("reports zeroed stats for a reader with no counted progress", () => {
     expect(computeReadingStats([], UTC, NOW)).toEqual({
       currentStreak: 0,
