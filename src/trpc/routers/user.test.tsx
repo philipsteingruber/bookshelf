@@ -10,6 +10,7 @@ import {
   createFakeBook,
   createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
   createFakeReadingGoal,
+  createFakeReadingProgress,
   createFakeUser,
   createMockCaller,
 } from "@/lib/test-utils";
@@ -979,6 +980,51 @@ describe("userRouter", () => {
 
       expect(mockDb.book.create).toHaveBeenCalledWith({
         data: expect.objectContaining({ status: "DNF", dnfAt: null }),
+      });
+    });
+
+    async function importExportedProgress(stripKind: boolean): Promise<MockDb> {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      mockImportTransaction(mockDb);
+      const book = createFakeBook({ id: 1, status: "DNF", dnfAt, userId: mockUser.id });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([book]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        {
+          ...createFakeReadingProgress({
+            id: "clprogress00001",
+            userId: mockUser.id,
+            bookId: book.id,
+            progress: 40,
+            kind: "ABANDONMENT",
+            createdAt: dnfAt,
+            updatedAt: dnfAt,
+          }),
+          book: { id: book.id, title: book.title, author: book.author },
+        } as never,
+      ]);
+
+      const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      if (stripKind) {
+        exported.readingProgress.forEach((entry: { kind?: string }) => delete entry.kind);
+      }
+      await caller.importData({ format: "json", data: { json: exported } });
+      return mockDb;
+    }
+
+    it("keeps the kind of each history entry imported from JSON", async () => {
+      const mockDb = await importExportedProgress(false);
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "ABANDONMENT" }),
+      });
+    });
+
+    it("imports a JSON history entry without a kind as plain progress", async () => {
+      const mockDb = await importExportedProgress(true);
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "PROGRESS" }),
       });
     });
 

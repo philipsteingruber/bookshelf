@@ -1,6 +1,6 @@
 import z from "zod";
 
-import { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
+import { PrivacyMode, ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
 
 const currentYear = new Date().getFullYear();
 
@@ -69,6 +69,8 @@ export const importJSONSchema = z.object({
       userId: z.cuid(),
       bookId: z.int().nonnegative(),
       progress: z.number().min(0).max(100),
+      // Exports from before entry kinds (ADR 0006) hold plain progress only
+      kind: z.enum(Object.values(ReadingProgressKind)).default("PROGRESS"),
       comments: z.string().nullable(),
       createdAt: z.coerce.date(),
       updatedAt: z.coerce.date(),

@@ -193,6 +193,7 @@ describe("JSON round trip", () => {
       userId: "cluser000000000000000001",
       bookId: 7,
       progress: 11.6,
+      kind: "PROGRESS",
       comments: "Skeletons, again",
       createdAt: new Date("2025-01-05T20:00:00.000Z"),
       updatedAt: new Date("2025-01-05T20:00:00.000Z"),
