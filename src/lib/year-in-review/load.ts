@@ -25,6 +25,7 @@ const progressBookSelect = {
   pageCount: true,
   title: true,
   finishedAt: true,
+  status: true,
   ...reviewPrivacySelect,
 } as const;
 

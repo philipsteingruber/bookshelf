@@ -5,6 +5,8 @@ import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { calculatePagesFromProgress } from "@/lib/book";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import type { YearPosition } from "@/lib/types/goals";
+
+import { calculateTotalPagesRead } from "./page-credits";
 import type {
   DailyStats,
   OverallStats,
@@ -340,16 +342,9 @@ export const calculateOverallStats = (
   const activeDays = progressByDay.size;
   const weeksActive = progressByWeek.size;
 
-  const entriesByBook = new Map<number, ReadingProgressWithBook[]>();
-  validProgress.forEach((entry) => {
-    const existing = entriesByBook.get(entry.bookId) ?? [];
-    entriesByBook.set(entry.bookId, [...existing, entry]);
-  });
-
-  let totalPagesRead = 0;
-  entriesByBook.forEach((entries) => {
-    totalPagesRead += calculatePagesForBook(entries, entries[0]!.book);
-  });
+  // The same per-entry rule as the Reading Calendar, so the lifetime total equals the sum of every year's Pages Read
+  const books = [...new Map(validProgress.map((entry) => [entry.bookId, entry.book])).values()];
+  const totalPagesRead = calculateTotalPagesRead({ books, progress: validProgress });
 
   const averagePagesPerWeek = weeksActive > 0 ? Math.round(totalPagesRead / weeksActive) : 0;
 

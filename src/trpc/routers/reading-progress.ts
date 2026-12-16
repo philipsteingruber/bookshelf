@@ -423,6 +423,7 @@ export const readingProgressRouter = createTRPCRouter({
               title: true,
               pageCount: true,
               finishedAt: true,
+              status: true,
               ...PRIVACY_SELECT,
             },
           },

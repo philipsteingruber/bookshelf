@@ -185,6 +185,7 @@ describe("buildYearInReview", () => {
         pageCount: 100,
         title: "A Private Book",
         finishedAt: null,
+        status: "READING" as const,
         privacyMode: "PRIVATE" as const,
       };
       const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook({ ...book, status: "READING" })];
@@ -202,6 +203,7 @@ describe("buildYearInReview", () => {
         pageCount: 5000,
         title: "A Private Book",
         finishedAt: null,
+        status: "READING" as const,
         privacyMode: "PRIVATE" as const,
       };
       const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook({ ...book, status: "READING" })];
@@ -283,6 +285,7 @@ describe("buildYearInReview", () => {
         pageCount: 100,
         title: "A Private Book",
         finishedAt: null,
+        status: "READING" as const,
         privacyMode: "PRIVATE" as const,
       };
       const progress = ["2025-03-01T12:00:00Z", "2025-03-02T12:00:00Z"].map((createdAt, index) =>

@@ -116,7 +116,7 @@ describe("buildYearInReview", () => {
     ];
     const progress = [
       makeReviewProgress({
-        book: { id: 99, pageCount: 100, title: "A Short Book", finishedAt: null },
+        book: { id: 99, pageCount: 100, title: "A Short Book", finishedAt: null, status: "READING" },
         progress: 50,
         createdAt: new Date("2025-04-01T12:00:00Z"),
       }),
@@ -128,7 +128,13 @@ describe("buildYearInReview", () => {
   });
 
   it("credits the unlogged remainder of a READ book below the Reading Threshold to Pages Read", () => {
-    const shortBook = { id: 99, pageCount: 100, title: "A Short Book", finishedAt: new Date("2025-04-01T12:00:00Z") };
+    const shortBook = {
+      id: 99,
+      pageCount: 100,
+      title: "A Short Book",
+      finishedAt: new Date("2025-04-01T12:00:00Z"),
+      status: "READ" as const,
+    };
     const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook(shortBook)];
     const progress = [
       makeReviewProgress({

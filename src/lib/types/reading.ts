@@ -5,7 +5,7 @@ export type ReadingProgressWithProgressSinceLast = ReadingProgress & {
 };
 
 export type ReadingProgressWithBook = ReadingProgress & {
-  book: Pick<Book, "pageCount" | "id" | "title" | "finishedAt">;
+  book: Pick<Book, "pageCount" | "id" | "title" | "finishedAt" | "status">;
 };
 
 export interface DailyStats {
