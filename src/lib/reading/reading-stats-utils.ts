@@ -2,11 +2,10 @@ import { differenceInDays, getDayOfYear, getDaysInYear, startOfWeek, subDays } f
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
-import { calculatePagesFromProgress } from "@/lib/book";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import type { YearPosition } from "@/lib/types/goals";
 
-import { calculateTotalPagesRead, creditLoggedPages } from "./page-credits";
+import { calculateTotalPagesRead, creditLoggedPages, creditPagesRead } from "./page-credits";
 import type {
   DailyStats,
   OverallStats,
@@ -167,19 +166,6 @@ const calculatePagesPerDay = (
   return new Map(readingDays.map((day) => [day, pagesByDay.get(day) ?? 0]));
 };
 
-// A finished book (finishedAt set) is credited its full page count once,
-// matching calculateYearlyStats. An unfinished book is credited its highest
-// logged progress.
-export const calculatePagesForBook = (
-  entries: ReadingProgressWithBook[],
-  book: Pick<Book, "pageCount" | "finishedAt">,
-): number => {
-  if (book.finishedAt !== null) return book.pageCount ?? 0;
-
-  const maxProgress = entries.length > 0 ? Math.max(...entries.map((e) => e.progress)) : 0;
-  return calculatePagesFromProgress(maxProgress, book.pageCount);
-};
-
 export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezone: string, now: Date): DailyStats => {
   const validProgress = countedReadingRows(progress);
 
@@ -196,15 +182,12 @@ export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezon
   const pagesToday = pagesPerDay.get(today) ?? 0;
   const pagesYesterday = pagesPerDay.get(yesterday) ?? 0;
 
-  let totalPages = 0;
-  const entriesByBook = new Map<number, ReadingProgressWithBook[]>();
-  validProgress.forEach((entry) => {
-    const existing = entriesByBook.get(entry.bookId) ?? [];
-    entriesByBook.set(entry.bookId, [...existing, entry]);
-  });
-  entriesByBook.forEach((entries) => {
-    totalPages += calculatePagesForBook(entries, entries[0]!.book);
-  });
+  // Each entry's page credit on the active days, by the Pages Read rule: pages read again after a Restart count
+  // again, and a book finished on an active day is credited its unlogged pages
+  const baselineProgress = countedBaselineRows(progress);
+  const totalPages = creditPagesRead({ books: booksOf(baselineProgress), progress: baselineProgress })
+    .filter((credit) => pagesPerDay.has(toDateKey(credit.createdAt, timezone)))
+    .reduce((sum, credit) => sum + credit.pages, 0);
 
   const activeDays = progressByDay.size;
   const averagePagesPerDay = activeDays > 0 ? totalPages / activeDays : 0;
