@@ -5,6 +5,7 @@ import { useState } from "react";
 import { TrashIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -21,7 +22,7 @@ import type { Book } from "@/generated/prisma/client";
 import { useDialogState } from "@/hooks/ui";
 import { calculatePagesFromProgress, roundToTwoDecimals } from "@/lib/book";
 import { handleTRPCError } from "@/lib/common";
-import { aggregateByDay, formatRelativeDatePrecise } from "@/lib/reading";
+import { buildProgressHistoryRows, formatRelativeDatePrecise } from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
@@ -35,19 +36,10 @@ const ReadingProgressHistory = ({
   book: Book;
   timezone: string;
 }): React.ReactElement => {
-  const aggregatedHistory = aggregateByDay(
+  const historyRows = buildProgressHistoryRows(
     readingProgressHistory.filter((entry) => entry.bookId === book.id),
     timezone,
   );
-
-  // Recalculate progressSinceLast based on aggregated data
-  // (the original values were calculated before aggregation, so they're incorrect)
-  const historyForBook = aggregatedHistory
-    .map((entry, index) => ({
-      ...entry,
-      progressSinceLast: index === 0 ? entry.progress : entry.progress - aggregatedHistory[index - 1].progress,
-    }))
-    .filter((entry) => entry.progress !== 0);
 
   const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
 
@@ -77,7 +69,7 @@ const ReadingProgressHistory = ({
     <Card
       className={cn(
         "border-primary h-full flex-2 overflow-auto border-2",
-        historyForBook.length <= 6 && "lg:overflow-y-hidden",
+        historyRows.length <= 6 && "lg:overflow-y-hidden",
       )}
     >
       <CardHeader>
@@ -126,30 +118,50 @@ const ReadingProgressHistory = ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {historyForBook.toReversed().map((entry) => (
-              <TableRow key={entry.id}>
-                <TableCell className="py-0.5 font-semibold">{formatRelativeDatePrecise(entry.createdAt)}</TableCell>
-                <TableCell className="py-0.5 text-center font-semibold">{roundToTwoDecimals(entry.progress)}</TableCell>
-                <TableCell className="w-20 py-0.5 text-center tabular-nums">
-                  {roundToTwoDecimals(entry.progressSinceLast)}
-                </TableCell>
-                <TableCell className="hidden py-0.5 text-center md:table-cell">
-                  {book.pageCount ? calculatePagesFromProgress(entry.progressSinceLast, book.pageCount) : "—"}
-                </TableCell>
-                <TableCell className="py-0.5">
-                  <Button
-                    variant={"destructive"}
-                    size={"icon"}
-                    onClick={() => {
-                      setEntryToDelete(entry.id);
-                      setIsDeleteReadingProgressDialogOpen(true);
-                    }}
-                  >
-                    <TrashIcon />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
+            {historyRows.toReversed().map((row) => {
+              if (row.type === "abandoned") {
+                // Deleting a marker follows its own rules (ADR 0006), so it has no delete button yet
+                return (
+                  <TableRow key={row.id}>
+                    <TableCell className="py-0.5 font-semibold">{formatRelativeDatePrecise(row.createdAt)}</TableCell>
+                    <TableCell className="py-0.5 text-center">
+                      <Badge variant="secondary">Abandoned</Badge>
+                    </TableCell>
+                    <TableCell className="w-20 py-0.5" />
+                    <TableCell className="hidden py-0.5 md:table-cell" />
+                    <TableCell className="py-0.5" />
+                  </TableRow>
+                );
+              }
+
+              const { entry } = row;
+              return (
+                <TableRow key={entry.id}>
+                  <TableCell className="py-0.5 font-semibold">{formatRelativeDatePrecise(entry.createdAt)}</TableCell>
+                  <TableCell className="py-0.5 text-center font-semibold">
+                    {roundToTwoDecimals(entry.progress)}
+                  </TableCell>
+                  <TableCell className="w-20 py-0.5 text-center tabular-nums">
+                    {roundToTwoDecimals(entry.progressSinceLast)}
+                  </TableCell>
+                  <TableCell className="hidden py-0.5 text-center md:table-cell">
+                    {book.pageCount ? calculatePagesFromProgress(entry.progressSinceLast, book.pageCount) : "—"}
+                  </TableCell>
+                  <TableCell className="py-0.5">
+                    <Button
+                      variant={"destructive"}
+                      size={"icon"}
+                      onClick={() => {
+                        setEntryToDelete(entry.id);
+                        setIsDeleteReadingProgressDialogOpen(true);
+                      }}
+                    >
+                      <TrashIcon />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </CardContent>
