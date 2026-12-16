@@ -36,8 +36,12 @@ describe("abandonmentEntry", () => {
     expect(abandonmentEntry(book, abandonedAt).createdAt).toBe(abandonedAt);
   });
 
-  it("belongs to the abandoned book and its owner", () => {
-    expect(abandonmentEntry(book, abandonedAt)).toMatchObject({ bookId: 7, userId: "user-1" });
+  it("belongs to the abandoned book", () => {
+    expect(abandonmentEntry(book, abandonedAt).bookId).toBe(7);
+  });
+
+  it("belongs to the abandoned book's owner", () => {
+    expect(abandonmentEntry(book, abandonedAt).userId).toBe("user-1");
   });
 });
 
