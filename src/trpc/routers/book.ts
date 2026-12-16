@@ -233,16 +233,12 @@ export const bookRouter = createTRPCRouter({
         progress?: number;
         startedAt?: Date | null;
         finishedAt?: Date | null;
-        dnfAt?: Date | null;
         resetAt?: Date;
       } = { status: newStatus };
 
-      // finishedAt only exists while a book is READ (#26), dnfAt only while it is DNF (ADR 0001).
+      // finishedAt only exists while a book is READ (#26).
       if (newStatus !== "READ") {
         updateData.finishedAt = null;
-      }
-      if (newStatus !== "DNF") {
-        updateData.dnfAt = null;
       }
 
       if (newStatus === "READ") {
@@ -265,9 +261,6 @@ export const bookRouter = createTRPCRouter({
 
       // Re-submitting DNF keeps the original abandonment date and records no new abandonment.
       const abandonedAt = isAbandonment(book.status, newStatus) ? new Date() : null;
-      if (abandonedAt) {
-        updateData.dnfAt = abandonedAt;
-      }
 
       const transactionTimer = performanceLogger("DB: Update reading status transaction", 1000, ctx.logger);
 

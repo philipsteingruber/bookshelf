@@ -483,7 +483,6 @@ describe("bookRouter", () => {
 
     describe("status dates", () => {
       const finishedAt = new Date("2025-09-12T19:00:00Z");
-      const dnfAt = new Date("2025-10-03T08:00:00Z");
 
       function mockStatusTransaction(
         mockDb: ReturnType<typeof createMockCaller>["mockDb"],
@@ -541,26 +540,6 @@ describe("bookRouter", () => {
 
         expect(update.mock.calls[0][0].data).not.toHaveProperty("finishedAt");
       });
-
-      it("keeps the existing dnfAt when DNF is re-submitted for a DNF book", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "DNF", dnfAt, progress: 30 }));
-
-        await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
-
-        expect(update.mock.calls[0][0].data).not.toHaveProperty("dnfAt");
-      });
-
-      it("clears dnfAt when a DNF book moves to READING", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "DNF", dnfAt, progress: 30 }));
-
-        await caller.updateReadingStatus({ bookId: 1, newStatus: "READING" });
-
-        expect(update).toHaveBeenCalledWith(
-          expect.objectContaining({ data: expect.objectContaining({ dnfAt: null }) }),
-        );
-      });
     });
 
     describe("abandonment history", () => {
@@ -595,24 +574,24 @@ describe("bookRouter", () => {
         ]);
       });
 
-      it("dates the Abandonment entry to the book's abandonment date", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        const { update, create } = mockAbandonmentTransaction(
-          mockDb,
-          createFakeBook({ status: "READING", progress: 30 }),
-        );
+      it("dates the Abandonment entry to the moment the book is marked DNF", async () => {
+        const markedAt = new Date("2026-12-16T09:30:00Z");
+        vi.useFakeTimers({ now: markedAt, toFake: ["Date"] });
+        try {
+          const { mockDb, caller } = createMockCaller(bookRouter);
+          const { create } = mockAbandonmentTransaction(mockDb, createFakeBook({ status: "READING", progress: 30 }));
 
-        await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
+          await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
 
-        expect(create.mock.calls[0][0].data.createdAt).toEqual(update.mock.calls[0][0].data.dnfAt);
+          expect(create.mock.calls[0][0].data.createdAt).toEqual(markedAt);
+        } finally {
+          vi.useRealTimers();
+        }
       });
 
       it("records no Abandonment entry when DNF is re-submitted for a DNF book", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        const { create } = mockAbandonmentTransaction(
-          mockDb,
-          createFakeBook({ status: "DNF", dnfAt: new Date("2025-10-03T08:00:00Z"), progress: 30 }),
-        );
+        const { create } = mockAbandonmentTransaction(mockDb, createFakeBook({ status: "DNF", progress: 30 }));
 
         await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
 
