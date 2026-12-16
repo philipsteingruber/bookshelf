@@ -34,12 +34,13 @@ import { trpc } from "@/trpc/client";
 const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
   const { bookId } = use(params);
   const { book, isPending, isForbidden, isNotFound, error, isReading } = useBook(bookId);
-  const { result: readingHistory, loggedProgress } = useReadingHistory(parseInt(bookId));
+  const { result: readingHistory, attemptProgress } = useReadingHistory(parseInt(bookId));
   const timezone = useTimezone();
 
   // Calculate chart data and estimates
-  // Estimates and the graph read logged progress only: an Abandonment marker is no reading
-  const aggregatedData = aggregateByDay(loggedProgress, timezone);
+  // Estimates and the graph read the current attempt's logged progress only (since the latest Restart, ADR 0006):
+  // a marker is no reading, and an earlier attempt's progress isn't the reading going on now
+  const aggregatedData = aggregateByDay(attemptProgress, timezone);
   const chartData: ChartDataPoint[] = aggregatedData.map((entry) => ({
     date: entry.createdAt,
     displayDate: "", // Not needed for calculation
@@ -59,7 +60,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
 
   const { isSignedIn, isLoaded } = useAuth();
 
-  const averagePace = calculateAveragePace(loggedProgress);
+  const averagePace = calculateAveragePace(attemptProgress);
 
   // undefined = user hasn't interacted yet; falls back to book.rating when displaying.
   // This avoids a stale-init bug: useState(book?.rating) would be null during the
@@ -172,7 +173,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
         {book.status !== "READ_NEXT" && book.status !== "TO_READ" && (isReading || readingHistory.length > 0) && (
           <div className="mt-4 flex w-full flex-col items-center justify-center gap-4 px-4 lg:flex-row">
             <ReadingProgressHistoryGraph
-              readingHistory={loggedProgress}
+              readingHistory={attemptProgress}
               className="hidden md:flex"
               timezone={timezone}
             />

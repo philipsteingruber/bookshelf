@@ -25,10 +25,11 @@ import { handleTRPCError } from "@/lib/common";
 import {
   buildProgressHistoryRows,
   type DeletableHistoryEntry,
+  describeHistoryDeletion,
   formatRelativeDatePrecise,
+  historyDeletionEffect,
   type HistoryMarkerKind,
   historyEntryDeletionRefusal,
-  stateBeforeRestart,
 } from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -51,16 +52,12 @@ const ReadingProgressHistory = ({
   const canDeleteMarker = (marker: DeletableHistoryEntry): boolean =>
     historyEntryDeletionRefusal(marker, { bookStatus: book.status, history: bookHistory }) === null;
 
-  // What deleting a marker does to the book: an Abandonment leaves it alone, a Restart is undone (ADR 0006)
-  const markerDeletionEffect = (markerId: string): string => {
-    const marker = bookHistory.find((entry) => entry.id === markerId);
-    if (marker?.kind !== "RESTART") {
-      return "The book's progress and status stay as they are.";
-    }
-    const before = stateBeforeRestart(marker, bookHistory);
-    return before.status === "DNF"
-      ? `This undoes the Restart: the book goes back to DNF at ${before.progress}%.`
-      : `This undoes the Restart: the book's progress goes back to ${before.progress}%.`;
+  // What deleting an entry does to the book, decided by the same rules the server applies (ADR 0006)
+  const deletionDescription = (entryId: string): string | null => {
+    const entry = bookHistory.find((other) => other.id === entryId);
+    return entry
+      ? describeHistoryDeletion(historyDeletionEffect(entry, { bookStatus: book.status, history: bookHistory }))
+      : null;
   };
 
   // markerKind is set when the entry is a history marker, whose deletion follows its own rules
@@ -108,14 +105,9 @@ const ReadingProgressHistory = ({
                   : "Delete progress?"}
               </DialogTitle>
               <DialogDescription className="flex flex-col gap-y-1">
-                {entryToDelete?.markerKind && <span>{markerDeletionEffect(entryToDelete.id)}</span>}
-                {!entryToDelete?.markerKind &&
-                  readingProgressHistory.length === 1 &&
-                  book.status !== "DNF" &&
-                  book.status !== "READ" && <span>This will reset progress to 0 and set status to To read.</span>}
-                {!entryToDelete?.markerKind &&
-                  readingProgressHistory.length === 1 &&
-                  (book.status === "DNF" || book.status === "READ") && <span>This will reset progress to 0.</span>}
+                {entryToDelete && deletionDescription(entryToDelete.id) && (
+                  <span>{deletionDescription(entryToDelete.id)}</span>
+                )}
                 <span className="text-destructive">This cannot be undone.</span>
               </DialogDescription>
             </DialogHeader>

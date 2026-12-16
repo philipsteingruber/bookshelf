@@ -522,6 +522,35 @@ describe("computeResults — abandonments", () => {
     expect(bookUpdates[0]!.recordAbandonment).toBe(false);
   });
 
+  // Bookshelf owns DNF once a book has an Abandonment entry (ADR 0006): Calibre's flag can't abandon it again.
+  it("leaves the status of a once-abandoned book alone when Calibre still flags it DNF", () => {
+    const calibre = makeCalibре({ dnf: true, progressUpdatedAt: new Date("2026-07-06T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates).toEqual([]);
+  });
+
+  it("records an abandonment for a book with no Abandonment entry when Calibre flags it DNF", () => {
+    const calibre = makeCalibре({ dnf: true });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: null });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.newStatus).toBe("DNF");
+  });
+
+  it("carries the progress logged in the same run on the Abandonment of a book Calibre marks DNF", () => {
+    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 55 });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.abandonmentProgress).toBe(55);
+  });
+
+  it("carries the book's own progress on the Abandonment when the run logs no higher progress", () => {
+    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 30 });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.abandonmentProgress).toBe(40);
+  });
+
   it("records no abandonment when the sync resumes a DNF book", () => {
     const calibre = makeCalibре({
       readStatus: 2,

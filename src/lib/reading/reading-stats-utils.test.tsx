@@ -16,7 +16,6 @@ import { buildReadingCalendarDays, sumPagesRead } from "./reading-calendar";
 import {
   calculateDailyStats,
   calculateOverallStats,
-  calculatePagesForBook,
   calculateReadingStats,
   calculateStreakDetails,
   calculateWeeklyStats,
@@ -607,6 +606,28 @@ describe("reading-stats-utils", () => {
       expect(result.pagesToday).toEqual(100);
     });
 
+    it("averages the pages credited per entry over the active days, counting pages read again after a Restart", () => {
+      // 60 pages before the Restart and 10 after it, over two reading days
+      expect(calculateDailyStats(readRestartedAndReadAgain(), "UTC", mockDate).averagePagesPerDay).toBe(35);
+    });
+
+    it("credits a book finished on an active day its pages left unlogged", () => {
+      // CWA marks a book read without forcing its progress to 100%: the last logged 95% still finishes all 300 pages
+      const finishedBook = createFakeBook({
+        id: 1,
+        pageCount: 300,
+        status: "READ",
+        finishedAt: new Date("2026-01-10T13:00:00Z"),
+      });
+      const progress = createFakeReadingProgressWithBook({
+        book: finishedBook,
+        progress: 95,
+        createdAt: new Date("2026-01-10T12:00:00Z"),
+      });
+
+      expect(calculateDailyStats([progress], "UTC", mockDate).averagePagesPerDay).toBe(300);
+    });
+
     it("clamps a negative day to zero pages when progress drops below an old baseline", () => {
       const fakeBook = createFakeBook({ id: 1, pageCount: 300 });
       const firstProgress = createFakeReadingProgressWithBook({
@@ -1127,43 +1148,6 @@ describe("reading-stats-utils", () => {
       expect(result[0].progressSinceLast).toEqual(25);
       expect(result[1].progressSinceLast).toEqual(25);
       expect(result[2].progressSinceLast).toEqual(25);
-    });
-  });
-
-  describe("calculatePagesForBook", () => {
-    const book = (overrides: { finishedAt?: Date | null } = {}): { pageCount: number; finishedAt: Date | null } => ({
-      pageCount: 300,
-      finishedAt: null as Date | null,
-      ...overrides,
-    });
-
-    it("credits an unfinished book pages in proportion to its logged progress", () => {
-      const entries = [{ progress: 40, createdAt: new Date("2026-01-01") }];
-      expect(calculatePagesForBook(entries as never, book())).toBe(120); // 40% of 300
-    });
-
-    it("credits the full page count for a finished book", () => {
-      expect(calculatePagesForBook([], book({ finishedAt: new Date("2026-01-01") }))).toBe(300);
-    });
-
-    it("credits an unfinished book its highest logged progress when a later entry is lower", () => {
-      const entries = [
-        { progress: 100, createdAt: new Date("2026-06-01") },
-        { progress: 20, createdAt: new Date("2026-07-15") },
-      ];
-      const result = calculatePagesForBook(entries as never, book({ finishedAt: null }));
-      expect(result).toBe(300);
-    });
-
-    it("credits the full page count for a finished book whose logged progress never reached 100%", () => {
-      // Pins the reviewed, intentional divergence from the old max-progress
-      // formula: a finished book is credited its full pageCount the moment
-      // finishedAt is set, NOT the max logged progress (95% here) — CWA sync
-      // doesn't force progress to 100 when marking a book read, so this is a
-      // real, live case. See design spec's Progress-history invariant
-      // section for the reviewed decision to keep this behavior.
-      const entries = [{ progress: 95, createdAt: new Date("2026-01-01") }];
-      expect(calculatePagesForBook(entries as never, book({ finishedAt: new Date("2026-01-02") }))).toBe(300); // full pageCount, not 95% of it (285)
     });
   });
 });

@@ -36,7 +36,7 @@ describe("selectDnfAtWithoutAbandonment", () => {
 });
 
 describe("formatDnfAtListing", () => {
-  it("shows each book's id, title, status and dnfAt", () => {
+  it("formats each book as one listing line", () => {
     expect(formatDnfAtListing([row(1)])).toEqual(["[1] Book 1 | status: DNF | dnfAt: 2025-04-12T18:30:00.000Z"]);
   });
 });

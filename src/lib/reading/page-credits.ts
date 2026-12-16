@@ -29,9 +29,6 @@ export interface PageCredit {
  * invent pages. Callers filter out Private Books before calling.
  */
 export const creditPagesRead = ({ books, progress }: PageCreditInput): PageCredit[] => {
-  const pageCounts = new Map(books.map((book) => [book.id, book.pageCount]));
-  const previousProgressByBook = new Map<number, number>();
-
   // Finishing a book reads it to 100%: pages left after its last logged progress count on the finish date
   const finishEntries: PageCreditProgress[] = books.flatMap((book) =>
     book.status === "READ" && book.finishedAt != null
@@ -39,7 +36,23 @@ export const creditPagesRead = ({ books, progress }: PageCreditInput): PageCredi
       : [],
   );
 
-  return [...creditBaselineRows(progress), ...finishEntries]
+  return creditEntries(books, [...progress, ...finishEntries]);
+};
+
+/**
+ * Every moment logged progress credits Pages Read, by the same per-entry rule as `creditPagesRead` but without a
+ * READ book's unlogged pages: the dashboard's daily and weekly page stats, which count logged reading only.
+ */
+export const creditLoggedPages = ({ books, progress }: PageCreditInput): PageCredit[] => creditEntries(books, progress);
+
+const creditEntries = (
+  books: Pick<PageCreditBook, "id" | "pageCount">[],
+  entries: PageCreditProgress[],
+): PageCredit[] => {
+  const pageCounts = new Map(books.map((book) => [book.id, book.pageCount]));
+  const previousProgressByBook = new Map<number, number>();
+
+  return creditBaselineRows(entries)
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
     .flatMap((entry) => {
       const previous = previousProgressByBook.get(entry.bookId) ?? 0;

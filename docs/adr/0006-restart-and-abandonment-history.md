@@ -5,14 +5,17 @@ A reader who abandons a book and later takes it up again from the start needs tw
 ## Considered Options
 
 - **`dnfAt` as the only abandonment date, cleared when the book leaves DNF (ADR 0001).** We did this, and dropped it: resuming, restarting or finishing a book erased its abandonment from earlier years, so a past year's Year in Review changed because of what the reader did later.
-- **Reuse the TO_READ/READ_NEXT reset to restart a book.** Rejected: that reset deletes the book's reading history, which is right for undoing an accidental start. Keeping history there would leave accidental starts in the stats for good.
+- **Reuse the TO_READ/READ_NEXT reset to restart a book.** Rejected: that reset deletes the book's reading progress, which is right for undoing an accidental start. Keeping that progress would leave accidental starts in the stats for good.
 - **Count re-read pages once.** Rejected: Pages Read and the Reading Calendar already credit each entry's gain over the previous one, so reading forward after a drop counts again. The dashboard's lifetime total moves to the same rule, so the two can't disagree.
 - **Keep abandonment dates in a separate record.** Rejected so that each book has a single timeline, which the history table shows with Abandoned and Restarted markers.
 
 ## Consequences
 
 - A book finished in the same year it was abandoned is only a Finished Book for that year. Abandonments in earlier years stay.
-- An abandonment can be deleted from the history, to undo an accidental DNF, but not while the book is DNF because of it. A Restart can be deleted only while nothing has been logged after it. Deleting it returns progress to where it was before.
+- An abandonment can be deleted from the history, to undo an accidental DNF, but not while the book is DNF because of it. A Restart can be deleted only while nothing has been logged after it and the book is still Reading. The second condition goes beyond "only while it's the latest entry": once the book has moved on (finished, abandoned again, reset), undoing the Restart would have to unwind that move too, so it is refused. Deleting it returns progress to where it was before.
+- A Restart records the status it restarted from (`ReadingProgress.restartedFrom`: DNF or Reading), and undoing it restores exactly that status. A Restart recorded before the field existed has none, and undo falls back to inferring it: DNF if the entry before the Restart is an Abandonment, Reading otherwise.
+- Moving a book to To Read or Read Next keeps its Abandonment entries and erases only its progress entries and Restarts. The abandonment happened, so an earlier year's Year in Review keeps it.
+- Bookshelf owns a book's DNF state once it has an Abandonment entry. The Calibre sync ignores Calibre's DNF flag for such a book, so resuming it in Bookshelf isn't undone by a stale flag in Calibre (see `docs/agents/calibre-sync.md`).
 - Syncs and the automation APIs treat a Restart as a boundary, just as they treat the TO_READ reset (`resetAt`). Source progress from before the Restart is never replayed. Progress-before calculations never anchor on rows from an earlier attempt.
 - Carried over from ADR 0001: Calibre has no DNF date, so a book marked DNF by the sync or the mark-abandoned script is dated to the run that marked it. Books that were resumed before this change have lost their abandonment dates, and they can't be recovered.
 - `Book.dnfAt` is dropped and ADR 0001 deleted (#116): a book's abandonment dates live only in its Abandonment entries, and the syncs gate on the latest one. An older export's `dnfAt` still imports, as an Abandonment entry.

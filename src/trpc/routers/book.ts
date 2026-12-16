@@ -26,7 +26,7 @@ import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
-import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 
@@ -268,8 +268,9 @@ export const bookRouter = createTRPCRouter({
       transactionTimer.start();
       const updatedBook = await ctx.db.$transaction(async (tx) => {
         if (newStatus === "TO_READ" || newStatus === "READ_NEXT") {
+          // The book's Abandonments stay in their years (ADR 0006); the rest of its reading is erased.
           const deleted = await tx.readingProgress.deleteMany({
-            where: { bookId },
+            where: { bookId, ...RESET_ERASED_WHERE },
           });
           ctx.logger.debug({ bookId, deletedCount: deleted.count }, "Deleted reading progress entries");
         } else if (newStatus === "READING") {
@@ -329,9 +330,17 @@ export const bookRouter = createTRPCRouter({
     try {
       updatedBook = await ctx.db.$transaction(async (tx) => {
         // A dated event in the book's history (ADR 0006). It carries 0, so it credits no pages and progress
-        // logged after it is credited from zero again. Every earlier entry is kept.
+        // logged after it is credited from zero again. Every earlier entry is kept. It records the status the book
+        // was restarted from, which undoing the Restart puts back.
         await tx.readingProgress.create({
-          data: { bookId, userId: ctx.currentUser.id, progress: 0, kind: "RESTART", createdAt: restartedAt },
+          data: {
+            bookId,
+            userId: ctx.currentUser.id,
+            progress: 0,
+            kind: "RESTART",
+            restartedFrom: book.status,
+            createdAt: restartedAt,
+          },
         });
 
         // A restarted DNF book keeps its abandonment in the history as an Abandonment entry.

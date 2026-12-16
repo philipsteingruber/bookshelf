@@ -245,6 +245,7 @@ export function ensureZeroBaseline(
     userId: firstEntry.userId,
     progress: 0,
     kind: "PROGRESS",
+    restartedFrom: null,
     comments: null,
     createdAt: startOfDay(firstEntry.createdAt),
     updatedAt: startOfDay(firstEntry.createdAt),

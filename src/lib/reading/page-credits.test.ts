@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PageCreditBook, PageCreditProgress } from "./page-credits";
-import { creditPagesRead } from "./page-credits";
+import { creditLoggedPages, creditPagesRead } from "./page-credits";
 
 const book: PageCreditBook = { id: 1, status: "DNF", pageCount: 100, finishedAt: null };
 
@@ -51,5 +51,15 @@ describe("creditPagesRead", () => {
     const credits = creditPagesRead({ books: [book], progress });
 
     expect(credits.map((credit) => credit.pages)).toEqual([60, 20]);
+  });
+});
+
+describe("creditLoggedPages", () => {
+  it("credits none of a finished book's unlogged pages", () => {
+    const finishedBook: PageCreditBook = { ...book, status: "READ", finishedAt: new Date("2025-03-10T12:00:00Z") };
+
+    const credits = creditLoggedPages({ books: [finishedBook], progress: [entry("2025-03-01T12:00:00Z", 60)] });
+
+    expect(credits.map((credit) => credit.pages)).toEqual([60]);
   });
 });

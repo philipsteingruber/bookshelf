@@ -1,21 +1,22 @@
 import type { ReadingProgress } from "@/generated/prisma/client";
 
 /** The fields of a reading-history entry that undoing a Restart looks at. */
-export type RestartUndoEntry = Pick<ReadingProgress, "id" | "kind" | "progress" | "createdAt">;
+export type RestartUndoEntry = Pick<ReadingProgress, "id" | "kind" | "progress" | "restartedFrom" | "createdAt">;
 
 /** The book as it was before a Restart: what undoing the Restart puts back. */
 export interface StateBeforeRestart {
   progress: number;
-  /** DNF again when the Restart followed an Abandonment, which keeps dating the abandonment. */
+  /** The status the book was restarted from. DNF keeps dating its abandonment by its latest Abandonment entry. */
   status: "READING" | "DNF";
   /** When the attempt the Restart ended began, or null when the history doesn't say. */
   startedAt: Date | null;
 }
 
 /**
- * The book as it was before `restart`, read from its history (ADR 0006). The entry before the Restart decides:
- * the book takes back its progress, and returns to DNF when it is an Abandonment, which stays the entry that
- * dates the abandonment, so undoing records no new one. Otherwise it stays Reading.
+ * The book as it was before `restart`, read from its history (ADR 0006). The book takes back the progress of the
+ * entry before the Restart, and the status the Restart recorded it was restarted from. A DNF book's latest
+ * Abandonment stays the entry that dates the abandonment, so undoing records no new one. A Restart recorded before
+ * the status was stored falls back to its previous entry: DNF when that is an Abandonment, otherwise Reading.
  *
  * The Restart overwrote `startedAt`, so the start of the attempt it ended is rebuilt: the previous Restart, which
  * set `startedAt` to its own date, or else the book's earliest entry. The original start date of a first attempt
@@ -32,9 +33,12 @@ export const stateBeforeRestart = (restart: RestartUndoEntry, history: RestartUn
   const previousRestart = earlier.findLast((entry) => entry.kind === "RESTART");
   const attemptStart = previousRestart ?? earlier[0];
 
+  const fallbackStatus = previous?.kind === "ABANDONMENT" ? "DNF" : "READING";
+
   return {
     progress: previous?.progress ?? 0,
-    status: previous?.kind === "ABANDONMENT" ? "DNF" : "READING",
+    status:
+      restart.restartedFrom === "DNF" || restart.restartedFrom === "READING" ? restart.restartedFrom : fallbackStatus,
     startedAt: attemptStart?.createdAt ?? null,
   };
 };

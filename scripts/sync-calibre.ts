@@ -17,8 +17,8 @@ import {
   upsertSeries,
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
-import { abandonmentEntry, latestAbandonmentDate } from "@/lib/reading/abandonment";
-import { HISTORY_MARKER_DATES_QUERY, latestRestartAt } from "@/lib/reading/progress-kind";
+import { abandonmentEntry } from "@/lib/reading/abandonment";
+import { HISTORY_MARKER_DATES_QUERY, latestMarkerDate } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -305,9 +305,16 @@ async function applyCreates(
   return errors;
 }
 
-async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, syncedAt: Date): Promise<string[]> {
+async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, abandonedAt: Date): Promise<string[]> {
   const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, recordAbandonment } of bookUpdates) {
+  for (const {
+    bookshelfBook,
+    newStatus,
+    newStartedAt,
+    newFinishedAt,
+    recordAbandonment,
+    abandonmentProgress,
+  } of bookUpdates) {
     try {
       const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
       if (newStatus !== null) data.status = newStatus;
@@ -318,7 +325,7 @@ async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, synce
       await prisma.$transaction(async (tx) => {
         if (recordAbandonment) {
           await tx.readingProgress.create({
-            data: abandonmentEntry({ id: bookshelfBook.id, userId, progress: bookshelfBook.progress }, syncedAt),
+            data: abandonmentEntry({ id: bookshelfBook.id, userId, progress: abandonmentProgress }, abandonedAt),
           });
         }
         await tx.book.update({ where: { id: bookshelfBook.id }, data });
@@ -541,8 +548,8 @@ async function main(): Promise<void> {
       calibreBooks,
       bookshelfBooks.map(({ readingProgresses, ...b }) => ({
         ...b,
-        abandonedAt: latestAbandonmentDate(readingProgresses),
-        restartedAt: latestRestartAt(readingProgresses),
+        abandonedAt: latestMarkerDate(readingProgresses, "ABANDONMENT"),
+        restartedAt: latestMarkerDate(readingProgresses, "RESTART"),
         genres: b.genres.map((g) => g.name),
       })),
     );
@@ -553,11 +560,13 @@ async function main(): Promise<void> {
       // Calibre has no DNF date, so a book this run marks DNF is dated to the run (ADR 0006).
       const syncedAt = new Date();
       const createErrors = await applyCreates(results.toCreate, user.id, pageCountMap, syncedAt);
-      const updateErrors = await applyBookUpdates(results.bookUpdates, user.id, syncedAt);
+      // Progress first: a book this run marks DNF after reading further gets its progress row, then the
+      // Abandonment carrying that progress, dated after it (ADR 0006).
+      const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
+      const updateErrors = await applyBookUpdates(results.bookUpdates, user.id, new Date());
       const metadataErrors = await applyMetadataUpdates(results.metadataUpdates, user.id);
       const ratingErrors = await applyRatingUpdates(results.ratingUpdates);
       const genreErrors = await applyGenreUpdates(results.genreUpdates, user.id);
-      const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
 
       printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, genreErrors, progressErrors);
 
