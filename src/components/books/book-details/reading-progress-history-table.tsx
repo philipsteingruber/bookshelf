@@ -28,6 +28,7 @@ import {
   formatRelativeDatePrecise,
   type HistoryMarkerKind,
   historyEntryDeletionRefusal,
+  stateBeforeRestart,
 } from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -50,7 +51,19 @@ const ReadingProgressHistory = ({
   const canDeleteMarker = (marker: DeletableHistoryEntry): boolean =>
     historyEntryDeletionRefusal(marker, { bookStatus: book.status, history: bookHistory }) === null;
 
-  // markerKind is set when the entry is a history marker, whose deletion leaves the book's progress alone
+  // What deleting a marker does to the book: an Abandonment leaves it alone, a Restart is undone (ADR 0006)
+  const markerDeletionEffect = (markerId: string): string => {
+    const marker = bookHistory.find((entry) => entry.id === markerId);
+    if (marker?.kind !== "RESTART") {
+      return "The book's progress and status stay as they are.";
+    }
+    const before = stateBeforeRestart(marker, bookHistory);
+    return before.status === "DNF"
+      ? `This undoes the Restart: the book goes back to DNF at ${before.progress}%.`
+      : `This undoes the Restart: the book's progress goes back to ${before.progress}%.`;
+  };
+
+  // markerKind is set when the entry is a history marker, whose deletion follows its own rules
   const [entryToDelete, setEntryToDelete] = useState<{ id: string; markerKind?: HistoryMarkerKind } | null>(null);
 
   const trpcUtils = trpc.useUtils();
@@ -95,7 +108,7 @@ const ReadingProgressHistory = ({
                   : "Delete progress?"}
               </DialogTitle>
               <DialogDescription className="flex flex-col gap-y-1">
-                {entryToDelete?.markerKind && <span>The book&apos;s progress and status stay as they are.</span>}
+                {entryToDelete?.markerKind && <span>{markerDeletionEffect(entryToDelete.id)}</span>}
                 {!entryToDelete?.markerKind &&
                   readingProgressHistory.length === 1 &&
                   book.status !== "DNF" &&
