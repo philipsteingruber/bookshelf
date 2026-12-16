@@ -5,15 +5,13 @@ import { createFakeBook } from "@/lib/test-utils";
 import { exportBooksToCSV } from "./export-utils";
 
 describe("exportBooksToCSV", () => {
-  it("writes a DNF book's dnfAt in a dnfAt column", () => {
-    const dnfAt = new Date("2025-10-03T08:00:00Z");
-    // No commas in any field, so a plain split finds the columns.
-    const book = createFakeBook({ status: "DNF", dnfAt, authorSort: "Author" });
+  // A DNF book's abandonment dates live in its reading history (ADR 0006), which the progress CSV exports.
+  it("leaves the retired dnfAt column out of the books CSV", () => {
+    const book = createFakeBook({ status: "DNF", authorSort: "Author" });
     const csv = exportBooksToCSV([{ ...book, series: null, genres: [] }]);
 
-    const [header, row] = csv.split("\n");
-    const column = header!.split(",").indexOf("dnfAt");
+    const [header] = csv.split("\n");
 
-    expect(row!.split(",")[column]).toBe("2025-10-03T08:00:00.000Z");
+    expect(header!.split(",")).not.toContain("dnfAt");
   });
 });
