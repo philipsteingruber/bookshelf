@@ -22,7 +22,13 @@ import type { Book } from "@/generated/prisma/client";
 import { useDialogState } from "@/hooks/ui";
 import { calculatePagesFromProgress, roundToTwoDecimals } from "@/lib/book";
 import { handleTRPCError } from "@/lib/common";
-import { buildProgressHistoryRows, formatRelativeDatePrecise, type HistoryMarkerKind } from "@/lib/reading";
+import {
+  buildProgressHistoryRows,
+  type DeletableHistoryEntry,
+  formatRelativeDatePrecise,
+  type HistoryMarkerKind,
+  historyEntryDeletionRefusal,
+} from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
@@ -39,12 +45,13 @@ const ReadingProgressHistory = ({
   book: Book;
   timezone: string;
 }): React.ReactElement => {
-  const historyRows = buildProgressHistoryRows(
-    readingProgressHistory.filter((entry) => entry.bookId === book.id),
-    timezone,
-  );
+  const bookHistory = readingProgressHistory.filter((entry) => entry.bookId === book.id);
+  const historyRows = buildProgressHistoryRows(bookHistory, timezone);
+  const canDeleteMarker = (marker: DeletableHistoryEntry): boolean =>
+    historyEntryDeletionRefusal(marker, { bookStatus: book.status, history: bookHistory }) === null;
 
-  const [entryToDelete, setEntryToDelete] = useState<string | null>(null);
+  // markerKind is set when the entry is a history marker, whose deletion leaves the book's progress alone
+  const [entryToDelete, setEntryToDelete] = useState<{ id: string; markerKind?: HistoryMarkerKind } | null>(null);
 
   const trpcUtils = trpc.useUtils();
   const { mutate: deleteReadingProgress, isPending: isDeleting } =
@@ -82,14 +89,20 @@ const ReadingProgressHistory = ({
         <Dialog open={isDeleteReadingProgressDialogOpen} onOpenChange={handleDeleteReadingProgressDialogOpenChange}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Delete progress?</DialogTitle>
+              <DialogTitle>
+                {entryToDelete?.markerKind
+                  ? `Delete ${MARKER_LABELS[entryToDelete.markerKind]} marker?`
+                  : "Delete progress?"}
+              </DialogTitle>
               <DialogDescription className="flex flex-col gap-y-1">
-                {readingProgressHistory.length === 1 && book.status !== "DNF" && book.status !== "READ" && (
-                  <span>This will reset progress to 0 and set status to To read.</span>
-                )}
-                {readingProgressHistory.length === 1 && (book.status === "DNF" || book.status === "READ") && (
-                  <span>This will reset progress to 0.</span>
-                )}
+                {entryToDelete?.markerKind && <span>The book&apos;s progress and status stay as they are.</span>}
+                {!entryToDelete?.markerKind &&
+                  readingProgressHistory.length === 1 &&
+                  book.status !== "DNF" &&
+                  book.status !== "READ" && <span>This will reset progress to 0 and set status to To read.</span>}
+                {!entryToDelete?.markerKind &&
+                  readingProgressHistory.length === 1 &&
+                  (book.status === "DNF" || book.status === "READ") && <span>This will reset progress to 0.</span>}
                 <span className="text-destructive">This cannot be undone.</span>
               </DialogDescription>
             </DialogHeader>
@@ -104,7 +117,7 @@ const ReadingProgressHistory = ({
               <Button
                 variant={"destructive"}
                 disabled={isDeleting || !entryToDelete}
-                onClick={() => entryToDelete && deleteReadingProgress(entryToDelete)}
+                onClick={() => entryToDelete && deleteReadingProgress(entryToDelete.id)}
               >
                 {isDeleting ? <Spinner /> : "Confirm"}
               </Button>
@@ -123,7 +136,7 @@ const ReadingProgressHistory = ({
           <TableBody>
             {historyRows.toReversed().map((row) => {
               if (row.type === "marker") {
-                // Deleting a marker follows its own rules (ADR 0006), so it has no delete button yet
+                // Deleting a marker follows its own rules (ADR 0006): the button shows only where they allow it
                 return (
                   <TableRow key={row.id}>
                     <TableCell className="py-0.5 font-semibold">{formatRelativeDatePrecise(row.createdAt)}</TableCell>
@@ -132,7 +145,21 @@ const ReadingProgressHistory = ({
                     </TableCell>
                     <TableCell className="w-20 py-0.5" />
                     <TableCell className="hidden py-0.5 md:table-cell" />
-                    <TableCell className="py-0.5" />
+                    <TableCell className="py-0.5">
+                      {canDeleteMarker(row) && (
+                        <Button
+                          variant={"destructive"}
+                          size={"icon"}
+                          aria-label={`Delete ${MARKER_LABELS[row.kind]} marker`}
+                          onClick={() => {
+                            setEntryToDelete({ id: row.id, markerKind: row.kind });
+                            setIsDeleteReadingProgressDialogOpen(true);
+                          }}
+                        >
+                          <TrashIcon />
+                        </Button>
+                      )}
+                    </TableCell>
                   </TableRow>
                 );
               }
@@ -155,7 +182,7 @@ const ReadingProgressHistory = ({
                       variant={"destructive"}
                       size={"icon"}
                       onClick={() => {
-                        setEntryToDelete(entry.id);
+                        setEntryToDelete({ id: entry.id });
                         setIsDeleteReadingProgressDialogOpen(true);
                       }}
                     >
