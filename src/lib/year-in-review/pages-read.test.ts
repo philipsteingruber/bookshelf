@@ -18,6 +18,7 @@ const makeBook = (overrides: Partial<ReadingCalendarBook> = {}): ReadingCalendar
 const makeProgress = (createdAt: string, progress: number, bookId = 1): ReadingCalendarProgress => ({
   bookId,
   progress,
+  kind: "PROGRESS",
   createdAt: new Date(createdAt),
 });
 

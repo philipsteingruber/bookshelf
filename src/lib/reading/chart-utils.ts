@@ -244,6 +244,7 @@ export function ensureZeroBaseline(
     bookId: firstEntry.bookId,
     userId: firstEntry.userId,
     progress: 0,
+    kind: "PROGRESS",
     comments: null,
     createdAt: startOfDay(firstEntry.createdAt),
     updatedAt: startOfDay(firstEntry.createdAt),

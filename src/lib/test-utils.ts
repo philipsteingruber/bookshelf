@@ -168,6 +168,7 @@ export function createFakeReadingProgress(overrides: Partial<ReadingProgress> = 
     userId: "test-user-123",
     bookId: 1,
     progress: 50,
+    kind: "PROGRESS",
     comments: null,
     createdAt: new Date(),
     ...overrides,

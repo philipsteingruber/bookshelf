@@ -37,7 +37,7 @@ const findCountedBooksWithProgress = async (
       pageCount: true,
       finishedAt: true,
       ...PRIVACY_SELECT,
-      readingProgresses: { select: { bookId: true, progress: true, createdAt: true } },
+      readingProgresses: { select: { bookId: true, progress: true, kind: true, createdAt: true } },
     },
   });
   // Private Books count toward no reading stat (ADR 0003)

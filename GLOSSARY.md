@@ -21,8 +21,12 @@ A book whose reading was completed within a given year and that meets the **Read
 _Avoid_: Read book, completed book
 
 **Abandoned Book**:
-A book the reader stopped reading without finishing (DNF), belonging to the year it was abandoned in. Never a **Finished Book**, but pages read in it still count toward **Pages Read**.
+A book the reader stopped reading without finishing (DNF), belonging to the year it was abandoned in. The abandonment stays in that year even if the reader later resumes, **Restarts** or finishes the book, and a book abandoned in several years is an Abandoned Book in each. A book finished in the same year it was abandoned is only a **Finished Book** for that year. Pages read in it still count toward **Pages Read**.
 _Avoid_: Unfinished book, dropped book
+
+**Restart**:
+Taking up an unfinished book again from the beginning: its progress returns to zero, while the reading done before still counts toward every reading stat. Pages read again after a Restart count again toward **Pages Read**. Distinct from a reread, which applies to a finished book and isn't supported.
+_Avoid_: Reset (that means moving a book back to To Read, which erases its reading), reread, start over
 
 **Pages Read**:
 The pages the reader progressed through within a given year, across every non-**Private** book with progress in that year, finished or not. When a book marked read has unlogged pages left, they count as read on the day it was finished, whether or not it meets the **Reading Threshold**.

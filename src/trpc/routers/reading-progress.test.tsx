@@ -567,6 +567,28 @@ describe("readingProgressRouter", () => {
       });
     });
 
+    it("recalculates book progress from logged progress only, never from an Abandonment entry", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const fakeBook = createFakeBook({ status: "DNF", progress: 50 });
+      const deleted = createFakeReadingProgressWithBook({ progress: 50, bookId: fakeBook.id, book: fakeBook });
+      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(deleted);
+
+      const findFirst = vi.fn().mockResolvedValue(null);
+      vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
+        callback({
+          readingProgress: { delete: vi.fn().mockResolvedValue(deleted), findFirst },
+          book: { update: vi.fn() },
+        } as unknown as PrismaClient),
+      );
+
+      await caller.deleteReadingProgressInstance(deleted.id);
+
+      expect(findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ kind: "PROGRESS" }) }),
+      );
+    });
+
     it("sets book progress to 0 when last entry is deleted", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
@@ -858,6 +880,23 @@ describe("readingProgressRouter", () => {
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
       expect(mockLogger.warn).toHaveBeenCalled();
+    });
+
+    it("checks an edit against neighbouring logged progress only, never against an Abandonment entry", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const fakeBook = createFakeBook({ status: "DNF", progress: 50 });
+      const edited = createFakeReadingProgressWithBook({ progress: 50, bookId: fakeBook.id, book: fakeBook });
+      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(edited);
+      vi.mocked(mockDb.readingProgress.findFirst).mockResolvedValue(null);
+      vi.mocked(mockDb.$transaction).mockResolvedValue(edited);
+
+      await caller.updateReadingProgressInstance({ progressId: edited.id, newProgress: 55 }).catch(() => undefined);
+
+      expect(vi.mocked(mockDb.readingProgress.findFirst).mock.calls.map(([args]) => args?.where?.kind)).toEqual([
+        "PROGRESS",
+        "PROGRESS",
+      ]);
     });
 
     it("rejects progress above next entry's progress", async () => {

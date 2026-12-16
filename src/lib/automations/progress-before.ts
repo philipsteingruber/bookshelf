@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 export type ProgressBeforeBook = {
   id: number;
@@ -36,6 +37,7 @@ export const getProgressBefore = async (
     where: {
       bookId: book.id,
       createdAt: { lt: cutoff, ...(boundary ? { gte: boundary } : {}) },
+      ...READING_ROW_WHERE,
     },
     orderBy: { createdAt: "desc" },
     select: { progress: true },

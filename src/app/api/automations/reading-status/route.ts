@@ -8,6 +8,7 @@ import { computeAutomationStreak } from "@/lib/automations/streak";
 import { logger, performanceLogger } from "@/lib/common/logger";
 import prisma from "@/lib/prisma";
 import { READING_STATS_BOOK_SELECT } from "@/lib/reading";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 /**
  * Read-only status for external personal-app widgets — currently just
@@ -71,7 +72,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     prisma.book.findMany({
       where: {
         userId: user.id,
-        OR: [{ status: "READING" }, { readingProgresses: { some: { createdAt: { gte: recentCutoff } } } }],
+        // A history marker (an Abandonment) is no reading activity
+        OR: [
+          { status: "READING" },
+          { readingProgresses: { some: { createdAt: { gte: recentCutoff }, ...READING_ROW_WHERE } } },
+        ],
       },
       take: 50,
       select: {
@@ -91,6 +96,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         // take: 1: only the most-recent entry, used to decide recency.
         // progressBefore's anchor row is fetched separately.
         readingProgresses: {
+          where: READING_ROW_WHERE,
           take: 1,
           orderBy: { createdAt: "desc" },
           select: { createdAt: true, progress: true },

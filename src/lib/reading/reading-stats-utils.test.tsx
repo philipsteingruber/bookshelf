@@ -278,6 +278,25 @@ describe("reading-stats-utils", () => {
       expect(result.length).toEqual(2);
     });
 
+    it("does not make a day with only an Abandonment entry a reading day", () => {
+      const fakeBook = createFakeBook({ pageCount: 100 });
+      const reading = createFakeReadingProgressWithBook({
+        book: fakeBook,
+        progress: 30,
+        createdAt: subDays(new Date(), 1),
+      });
+      const abandonment = createFakeReadingProgressWithBook({
+        book: fakeBook,
+        progress: 30,
+        kind: "ABANDONMENT",
+        createdAt: new Date(),
+      });
+
+      const result = getQualifyingDays([reading, abandonment], 0);
+
+      expect(result).toEqual(["2026-01-14"]);
+    });
+
     it("filters out days below threshold", () => {
       const fakeBook = createFakeBook({ pageCount: 100 });
 
@@ -838,6 +857,22 @@ describe("reading-stats-utils", () => {
         totalPagesRead: 0,
         weeksActive: 0,
       } satisfies OverallStats);
+    });
+
+    const readingThenAbandonmentTenDaysLater = (): ReturnType<typeof createFakeReadingProgressWithBook>[] => {
+      const fakeBook = createFakeBook({ pageCount: 100 });
+      return [
+        createFakeReadingProgressWithBook({ book: fakeBook, progress: 30, createdAt: subDays(new Date(), 10) }),
+        createFakeReadingProgressWithBook({ book: fakeBook, progress: 30, kind: "ABANDONMENT", createdAt: new Date() }),
+      ];
+    };
+
+    it("does not count a day with only an Abandonment entry as an active day", () => {
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).activeDays).toBe(1);
+    });
+
+    it("does not count a week with only an Abandonment entry as an active week", () => {
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).weeksActive).toBe(1);
     });
 
     it("calculates total pages read across all books", () => {

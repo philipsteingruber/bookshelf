@@ -81,6 +81,17 @@ describe("computeAutomationStreak", () => {
     expect(streak.lastReadingDate).toBe("2026-03-09T21:15:00.000Z");
   });
 
+  it("leaves an Abandonment entry out of the last reading date", () => {
+    const progress = [
+      progressOn("2026-03-08T08:00:00Z", 10),
+      { ...progressOn("2026-03-09T21:15:00Z", 10), kind: "ABANDONMENT" as const },
+    ];
+
+    const streak = computeAutomationStreak(progress, user, NOW);
+
+    expect(streak.lastReadingDate).toBe("2026-03-08T08:00:00.000Z");
+  });
+
   it("reports no last reading date when there is no progress", () => {
     const streak = computeAutomationStreak([], user, NOW);
 

@@ -104,6 +104,7 @@ export const importFromJSON = async (
           userId: ctx.currentUser.id,
           bookId: newBookId,
           progress: progress.progress,
+          kind: progress.kind,
           comments: progress.comments,
           createdAt: progress.createdAt,
         },
