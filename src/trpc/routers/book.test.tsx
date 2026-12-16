@@ -543,6 +543,63 @@ describe("bookRouter", () => {
         );
       });
     });
+
+    describe("abandonment history", () => {
+      function mockAbandonmentTransaction(
+        mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+        book: ReturnType<typeof createFakeBook>,
+      ): { update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> } {
+        const update = vi.fn().mockResolvedValue(book);
+        const create = vi.fn();
+        vi.mocked(mockDb.book.findUnique).mockResolvedValue(book);
+        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+          callback({
+            book: { update },
+            readingProgress: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              create,
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+            },
+          } as unknown as typeof mockDb),
+        );
+        return { update, create };
+      }
+
+      it("records one Abandonment entry carrying the book's progress when a Reading book is marked DNF", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const { create } = mockAbandonmentTransaction(mockDb, createFakeBook({ status: "READING", progress: 30 }));
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
+
+        expect(create.mock.calls).toEqual([
+          [{ data: expect.objectContaining({ bookId: 1, progress: 30, kind: "ABANDONMENT" }) }],
+        ]);
+      });
+
+      it("dates the Abandonment entry to the book's abandonment date", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const { update, create } = mockAbandonmentTransaction(
+          mockDb,
+          createFakeBook({ status: "READING", progress: 30 }),
+        );
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
+
+        expect(create.mock.calls[0][0].data.createdAt).toEqual(update.mock.calls[0][0].data.dnfAt);
+      });
+
+      it("records no Abandonment entry when DNF is re-submitted for a DNF book", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const { create } = mockAbandonmentTransaction(
+          mockDb,
+          createFakeBook({ status: "DNF", dnfAt: new Date("2025-10-03T08:00:00Z"), progress: 30 }),
+        );
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
+
+        expect(create).not.toHaveBeenCalled();
+      });
+    });
   });
   describe("updatePageCount", () => {
     beforeEach(() => vi.clearAllMocks());

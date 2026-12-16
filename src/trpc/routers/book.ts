@@ -259,9 +259,12 @@ export const bookRouter = createTRPCRouter({
         updateData.resetAt = new Date();
       } else if (newStatus === "READING") {
         updateData.startedAt = new Date();
-      } else if (newStatus === "DNF" && book.status !== "DNF") {
-        // Re-submitting DNF keeps the original abandonment date.
-        updateData.dnfAt = new Date();
+      }
+
+      // Re-submitting DNF keeps the original abandonment date and records no new abandonment.
+      const abandonedAt = newStatus === "DNF" && book.status !== "DNF" ? new Date() : null;
+      if (abandonedAt) {
+        updateData.dnfAt = abandonedAt;
       }
 
       const transactionTimer = performanceLogger("DB: Update reading status transaction", 1000, ctx.logger);
@@ -283,6 +286,19 @@ export const bookRouter = createTRPCRouter({
             });
             ctx.logger.debug({ bookId }, "Created initial 0% reading progress");
           }
+        } else if (abandonedAt) {
+          // A permanent, dated event in the book's history (ADR 0006). It carries the current progress, so
+          // it credits no pages.
+          await tx.readingProgress.create({
+            data: {
+              bookId,
+              userId: ctx.currentUser.id,
+              progress: book.progress,
+              kind: "ABANDONMENT",
+              createdAt: abandonedAt,
+            },
+          });
+          ctx.logger.debug({ bookId }, "Recorded abandonment");
         }
 
         return tx.book.update({ where: { id: bookId }, data: updateData });
