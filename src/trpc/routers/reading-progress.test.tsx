@@ -1,5 +1,5 @@
 import { subDays } from "date-fns";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { PrismaClient, ReadingProgress } from "@/generated/prisma/client";
 import {
@@ -656,6 +656,85 @@ describe("readingProgressRouter", () => {
       expect(mockUpdate).toHaveBeenCalledWith({
         where: { id: fakeBook.id },
         data: { progress: 0, status: "TO_READ" },
+      });
+    });
+
+    describe("deleting an Abandonment entry", () => {
+      const olderAbandonmentAt = new Date("2024-06-01T12:00:00Z");
+      const latestAbandonmentAt = new Date("2025-03-01T12:00:00Z");
+
+      const setUp = (
+        status: "DNF" | "READING",
+        deletedAt: Date,
+      ): {
+        caller: ReturnType<typeof readingProgressRouter.createCaller>;
+        deleted: ReadingProgress;
+        deleteEntry: Mock;
+        updateBook: Mock;
+      } => {
+        const { mockDb, caller } = createMockCaller(readingProgressRouter);
+        const fakeBook = createFakeBook({ status, progress: 40 });
+        const abandonment = (id: string, createdAt: Date): ReadingProgress =>
+          createFakeReadingProgress({ id, bookId: fakeBook.id, kind: "ABANDONMENT", progress: 40, createdAt });
+        const history = [abandonment("older", olderAbandonmentAt), abandonment("latest", latestAbandonmentAt)];
+        const deleted = history.find((entry) => entry.createdAt === deletedAt) ?? history[0];
+
+        vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
+          createFakeReadingProgressWithBook({ ...deleted, book: fakeBook }),
+        );
+        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(history);
+
+        const deleteEntry = vi.fn().mockResolvedValue(deleted);
+        const updateBook = vi.fn();
+        vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
+          callback({
+            readingProgress: { delete: deleteEntry, findFirst: vi.fn().mockResolvedValue(null) },
+            book: { update: updateBook },
+          } as unknown as PrismaClient),
+        );
+
+        return { caller, deleted, deleteEntry, updateBook };
+      };
+
+      it("deletes the latest Abandonment of a book that is no longer DNF", async () => {
+        const { caller, deleted, deleteEntry } = setUp("READING", latestAbandonmentAt);
+
+        await caller.deleteReadingProgressInstance(deleted.id);
+
+        expect(deleteEntry).toHaveBeenCalledWith({ where: { id: deleted.id } });
+      });
+
+      it("leaves the book itself untouched", async () => {
+        const { caller, deleted, updateBook } = setUp("READING", latestAbandonmentAt);
+
+        await caller.deleteReadingProgressInstance(deleted.id);
+
+        expect(updateBook).not.toHaveBeenCalled();
+      });
+
+      it("refuses to delete the latest Abandonment of a DNF book with a message saying why", async () => {
+        const { caller, deleted } = setUp("DNF", latestAbandonmentAt);
+
+        await expect(caller.deleteReadingProgressInstance(deleted.id)).rejects.toMatchObject({
+          code: "CONFLICT",
+          message: expect.stringMatching(/DNF/),
+        });
+      });
+
+      it("keeps the latest Abandonment of a DNF book when refusing", async () => {
+        const { caller, deleted, deleteEntry } = setUp("DNF", latestAbandonmentAt);
+
+        await caller.deleteReadingProgressInstance(deleted.id).catch(() => undefined);
+
+        expect(deleteEntry).not.toHaveBeenCalled();
+      });
+
+      it("deletes an older Abandonment of a DNF book", async () => {
+        const { caller, deleted, deleteEntry } = setUp("DNF", olderAbandonmentAt);
+
+        await caller.deleteReadingProgressInstance(deleted.id);
+
+        expect(deleteEntry).toHaveBeenCalledWith({ where: { id: deleted.id } });
       });
     });
 

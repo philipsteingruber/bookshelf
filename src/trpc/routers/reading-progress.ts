@@ -5,6 +5,7 @@ import z from "zod";
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
+import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
 import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
@@ -191,6 +192,22 @@ export const readingProgressRouter = createTRPCRouter({
 
       const readingProgressToDelete = await requireOwnedReadingProgress(ctx, readingProgressId);
 
+      const bookHistory = await ctx.db.readingProgress.findMany({
+        where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
+        select: { id: true, kind: true, createdAt: true },
+      });
+      const refusal = historyEntryDeletionRefusal(readingProgressToDelete, {
+        bookStatus: readingProgressToDelete.book.status,
+        history: bookHistory,
+      });
+      if (refusal) {
+        ctx.logger.warn(
+          { readingProgressId, kind: readingProgressToDelete.kind, bookStatus: readingProgressToDelete.book.status },
+          "Refused to delete reading history entry",
+        );
+        throw new TRPCError({ code: "CONFLICT", message: refusal });
+      }
+
       const deleteReadingProgressTransactionTimer = performanceLogger(
         "DB: Transaction - Delete ReadingProgress / Update Book Progress",
         1000,
@@ -203,6 +220,15 @@ export const readingProgressRouter = createTRPCRouter({
           await tx.readingProgress.delete({
             where: { id: readingProgressId },
           });
+
+          // What deleting does to the book depends on the entry's kind (ADR 0006).
+          switch (readingProgressToDelete.kind) {
+            case "ABANDONMENT":
+              // A marker records no reading: the book's progress and status stay as they are.
+              return;
+            case "PROGRESS":
+              break;
+          }
 
           const latestReadingProgress = await tx.readingProgress.findFirst({
             where: {
