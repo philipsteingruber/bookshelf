@@ -1,32 +1,44 @@
 import { describe, expect, it } from "vitest";
 
-import { latestRestartAt } from "./progress-kind";
+import { latestMarkerDate } from "./progress-kind";
 
-describe("latestRestartAt", () => {
-  it("returns null when the book has no Restart entry", () => {
+describe("latestMarkerDate", () => {
+  const earlier = new Date("2026-03-01");
+  const later = new Date("2026-09-01");
+
+  it("returns null when the book has no marker of the kind", () => {
     const entries = [
-      { kind: "PROGRESS" as const, createdAt: new Date("2026-08-01") },
-      { kind: "ABANDONMENT" as const, createdAt: new Date("2026-08-02") },
+      { kind: "PROGRESS" as const, createdAt: earlier },
+      { kind: "ABANDONMENT" as const, createdAt: later },
     ];
 
-    expect(latestRestartAt(entries)).toBeNull();
+    expect(latestMarkerDate(entries, "RESTART")).toBeNull();
   });
 
-  it("returns the date of the newest Restart entry", () => {
+  it("returns the date of the newest marker of the kind", () => {
     const entries = [
-      { kind: "RESTART" as const, createdAt: new Date("2026-09-01") },
-      { kind: "RESTART" as const, createdAt: new Date("2026-03-01") },
+      { kind: "ABANDONMENT" as const, createdAt: later },
+      { kind: "ABANDONMENT" as const, createdAt: earlier },
     ];
 
-    expect(latestRestartAt(entries)).toEqual(new Date("2026-09-01"));
+    expect(latestMarkerDate(entries, "ABANDONMENT")).toEqual(later);
   });
 
-  it("ignores entries of other kinds newer than the latest Restart", () => {
+  it("ignores logged progress newer than the latest marker of the kind", () => {
     const entries = [
-      { kind: "RESTART" as const, createdAt: new Date("2026-03-01") },
-      { kind: "PROGRESS" as const, createdAt: new Date("2026-04-01") },
+      { kind: "RESTART" as const, createdAt: earlier },
+      { kind: "PROGRESS" as const, createdAt: later },
     ];
 
-    expect(latestRestartAt(entries)).toEqual(new Date("2026-03-01"));
+    expect(latestMarkerDate(entries, "RESTART")).toEqual(earlier);
+  });
+
+  it("ignores markers of another kind newer than the latest marker of the kind", () => {
+    const entries = [
+      { kind: "ABANDONMENT" as const, createdAt: earlier },
+      { kind: "RESTART" as const, createdAt: later },
+    ];
+
+    expect(latestMarkerDate(entries, "ABANDONMENT")).toEqual(earlier);
   });
 });

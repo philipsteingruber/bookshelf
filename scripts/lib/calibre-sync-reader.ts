@@ -2,6 +2,8 @@ import path from "node:path";
 
 import Database from "better-sqlite3";
 
+import { newestDate } from "@/lib/common/newest-date";
+
 import { normalizeProgressPercent } from "./sync-utils";
 
 export interface CalibreAuthorSync {
@@ -157,12 +159,6 @@ export function stripHtml(html: string): string {
     .trim();
 }
 
-function mostRecent(a: Date | null, b: Date | null): Date | null {
-  if (a === null) return b;
-  if (b === null) return a;
-  return a > b ? a : b;
-}
-
 // Calibre stores "0101-01-01" as a placeholder for unknown publication dates.
 export function extractYear(pubdate: string | null): number | null {
   if (!pubdate) return null;
@@ -257,7 +253,7 @@ export function readCalibreSyncData(calibreDbPath: string, cwaDbPath: string): C
         bookFilePath: fileByBookId.has(row.id) ? path.join(libraryRoot, row.path, fileByBookId.get(row.id)!) : null,
         readStatus: cwaReadByBookId.get(row.id) ?? null,
         readPercent: cwaProgressByBookId.get(row.id) ?? null,
-        progressUpdatedAt: mostRecent(
+        progressUpdatedAt: newestDate(
           cwaReadModifiedByBookId.get(row.id) ?? null,
           cwaProgressModifiedByBookId.get(row.id) ?? null,
         ),

@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import { newestDate } from "@/lib/common/newest-date";
 import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 
 export type ProgressBeforeBook = {
@@ -33,7 +34,7 @@ export const getProgressBefore = async (
 ): Promise<number | null> => {
   if (book.latestProgressAt === undefined || book.latestProgressAt < cutoff) return null;
 
-  const boundary = newestOf(book.resetAt, book.restartedAt);
+  const boundary = newestDate(book.resetAt, book.restartedAt);
 
   const anchor = await db.readingProgress.findFirst({
     where: {
@@ -46,10 +47,4 @@ export const getProgressBefore = async (
   });
 
   return anchor?.progress ?? 0;
-};
-
-const newestOf = (a: Date | null, b: Date | null): Date | undefined => {
-  if (a === null) return b ?? undefined;
-  if (b === null) return a;
-  return a > b ? a : b;
 };

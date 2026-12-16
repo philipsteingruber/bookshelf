@@ -1,6 +1,7 @@
 import type { ReadingProgress } from "@/generated/prisma/client";
 import type { ReadingProgressKind } from "@/generated/prisma/enums";
 import type { ReadingProgressWhereInput } from "@/generated/prisma/models/ReadingProgress";
+import { newestDate } from "@/lib/common/newest-date";
 
 /** The kinds of entry that mark an event in a book's history rather than record reading. */
 export type HistoryMarkerKind = Exclude<ReadingProgressKind, "PROGRESS">;
@@ -35,19 +36,18 @@ export const creditBaselineRows = <TEntry extends Pick<ReadingProgress, "kind">>
   entries.filter(isCreditBaseline);
 
 /**
- * The date of the newest Restart among a book's entries, or null when it was never restarted. The syncs and the
- * automations treat it as an attempt boundary, like the To Read reset (ADR 0006).
+ * The date of the newest marker of `kind` among a book's entries, or null when it has none (ADR 0006). The latest
+ * Abandonment dates the book's abandonment; the latest Restart is the boundary of its current attempt. The syncs
+ * and the automations treat both as override moments, like the To Read reset.
  */
-export const latestRestartAt = (entries: Pick<ReadingProgress, "kind" | "createdAt">[]): Date | null =>
-  entries.reduce<Date | null>(
-    (latest, entry) =>
-      entry.kind === "RESTART" && (latest === null || entry.createdAt > latest) ? entry.createdAt : latest,
-    null,
-  );
+export const latestMarkerDate = (
+  entries: Pick<ReadingProgress, "kind" | "createdAt">[],
+  kind: HistoryMarkerKind,
+): Date | null => newestDate(...entries.filter((entry) => entry.kind === kind).map((entry) => entry.createdAt));
 
 /**
  * Prisma relation query for a book's history markers (Abandonments and Restarts), as the syncs' override gates
- * need them; read the result with `latestAbandonmentDate` and `latestRestartAt`.
+ * need them; read the result with `latestMarkerDate`.
  */
 export const HISTORY_MARKER_DATES_QUERY = {
   where: { kind: { in: ["ABANDONMENT", "RESTART"] } },

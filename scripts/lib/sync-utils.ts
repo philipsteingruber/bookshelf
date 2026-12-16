@@ -1,4 +1,5 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
+import { newestDate } from "@/lib/common/newest-date";
 
 const STATUS_PRIORITY: Record<ReadStatus, number> = {
   DNF: 3,
@@ -129,18 +130,11 @@ export function shouldLogProgress(
   // The newest marker wins: the source's own signal has to postdate every
   // override, not just the most recently added one. If any marker is set and
   // the source timestamp is unknown, don't risk it.
-  const overriddenAt = mostRecent(abandonedAt, resetAt, restartedAt);
+  const overriddenAt = newestDate(abandonedAt, resetAt, restartedAt);
   if (overriddenAt !== null) {
     return sourceUpdatedAt !== null && sourceUpdatedAt > overriddenAt;
   }
   return true;
-}
-
-function mostRecent(...dates: (Date | null)[]): Date | null {
-  return dates.reduce<Date | null>(
-    (latest, date) => (date !== null && (latest === null || date > latest) ? date : latest),
-    null,
-  );
 }
 
 export function deriveAbsStatus(progressPercent: number, isFinished: boolean): ReadStatus {
