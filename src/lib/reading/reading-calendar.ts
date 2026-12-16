@@ -1,11 +1,11 @@
-import type { Book, ReadingProgress } from "@/generated/prisma/client";
-import { calculatePagesFromProgress } from "@/lib/book";
 import type { PagesReadByYear } from "@/lib/types/goals";
 
+import { creditPagesRead } from "./page-credits";
+import type { PageCreditBook, PageCreditProgress } from "./page-credits";
 import { getYearInTimezone, toDateKey } from "./reading-stats-utils";
 
-export type ReadingCalendarBook = Pick<Book, "id" | "status" | "pageCount" | "finishedAt">;
-export type ReadingCalendarProgress = Pick<ReadingProgress, "bookId" | "progress" | "createdAt">;
+export type ReadingCalendarBook = PageCreditBook;
+export type ReadingCalendarProgress = PageCreditProgress;
 
 export interface ReadingCalendarInput {
   year: number;
@@ -26,10 +26,10 @@ export interface ReadingCalendarDay {
 
 /**
  * The days of a year with Pages Read on them, in date order, in the reader's timezone.
- * Each progress entry credits the pages since the same book's previous entry, wherever that entry was
- * logged, so `progress` must hold all of the reader's progress, not only the year's: a book read across
- * two years credits each year with its own share. A READ book's unlogged pages count on its finish day.
- * Callers filter out Private Books before calling.
+ * Pages are credited by `creditPagesRead`: each progress entry credits the pages since the same book's previous
+ * entry, wherever that entry was logged, so `progress` must hold all of the reader's progress, not only the
+ * year's: a book read across two years credits each year with its own share. A READ book's unlogged pages
+ * count on its finish day. Callers filter out Private Books before calling.
  */
 export const buildReadingCalendarDays = ({
   year,
@@ -37,36 +37,15 @@ export const buildReadingCalendarDays = ({
   books,
   progress,
 }: ReadingCalendarInput): ReadingCalendarDay[] => {
-  const pageCounts = new Map(books.map((book) => [book.id, book.pageCount]));
-  const previousProgressByBook = new Map<number, number>();
   const daysByDate = new Map<string, ReadingCalendarDay>();
 
-  // Finishing a book reads it to 100%: pages left after its last logged progress count on the finish date
-  const finishEntries: ReadingCalendarProgress[] = books.flatMap((book) =>
-    book.status === "READ" && book.finishedAt != null
-      ? [{ bookId: book.id, progress: 100, createdAt: book.finishedAt }]
-      : [],
-  );
-
-  [...progress, ...finishEntries]
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-    .forEach((entry) => {
-      const previous = previousProgressByBook.get(entry.bookId) ?? 0;
-      previousProgressByBook.set(entry.bookId, entry.progress);
-
-      if (getYearInTimezone(entry.createdAt, timezone) !== year) return;
-      const pageCount = pageCounts.get(entry.bookId) ?? null;
-      // A drop (a correction or a reset) credits nothing; reading on from the lower point credits again
-      const pages = Math.max(
-        0,
-        calculatePagesFromProgress(entry.progress, pageCount) - calculatePagesFromProgress(previous, pageCount),
-      );
-      if (pages === 0) return;
-
-      const date = toDateKey(entry.createdAt, timezone);
+  creditPagesRead({ books, progress })
+    .filter((credit) => getYearInTimezone(credit.createdAt, timezone) === year)
+    .forEach(({ bookId, createdAt, pages }) => {
+      const date = toDateKey(createdAt, timezone);
       const day = daysByDate.get(date) ?? { date, pages: 0, pagesByBook: {} };
       day.pages += pages;
-      day.pagesByBook[entry.bookId] = (day.pagesByBook[entry.bookId] ?? 0) + pages;
+      day.pagesByBook[bookId] = (day.pagesByBook[bookId] ?? 0) + pages;
       daysByDate.set(date, day);
     });
 

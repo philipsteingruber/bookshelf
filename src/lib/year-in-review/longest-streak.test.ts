@@ -7,7 +7,7 @@ import { buildLongestStreakStat } from "./longest-streak";
 import { makeFinishedBooks, makeReviewInput, makeReviewProgress } from "./test-fixtures";
 import { buildYearInReview, MINIMUM_FINISHED_BOOKS } from "./year-in-review";
 
-const BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
+const BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null, status: "READING" } as const;
 
 /** A progress entry on a 100-page book, so each percentage point is one page. */
 const progressAt = (createdAt: string, progress: number): ReadingProgressWithBook =>
@@ -95,7 +95,7 @@ describe("buildLongestStreakStat", () => {
 
 describe("buildYearInReview", () => {
   it("reports the year's longest reading streak", () => {
-    const book = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
+    const book = { id: 1, pageCount: 100, title: "A Book", finishedAt: null, status: "READING" } as const;
     const progress = ["2025-03-01T12:00:00Z", "2025-03-02T12:00:00Z"].map((createdAt, index) =>
       makeReviewProgress({ book, createdAt: new Date(createdAt), progress: (index + 1) * 10 }),
     );
