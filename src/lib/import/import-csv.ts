@@ -1,6 +1,6 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 import { computeAuthorFields, createTitleSort, parseAuthorString, syncBookAuthors, upsertSeries } from "@/lib/book";
-import { findConflictingBook, importedDnfAt, importedFinishedAt } from "@/lib/import/import-utils";
+import { findConflictingBook, importedDnfAt, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
 import type { CSVImportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
 
@@ -11,6 +11,7 @@ export const importFromCSV = async (
   results: ImportResults,
 ): Promise<void> => {
   const booksByTitleAuthor = new Map<string, number>();
+  const createdBooks: { importedBook: NonNullable<CSVImportData["books"]>[number]; newBookId: number }[] = [];
 
   if (data.books) {
     for (const book of data.books) {
@@ -62,6 +63,7 @@ export const importFromCSV = async (
 
         const key = createKey(book.title, book.author);
         booksByTitleAuthor.set(key, newBook.id);
+        createdBooks.push({ importedBook: book, newBookId: newBook.id });
         results.created.books++;
       } catch (error) {
         results.errors.push(`Failed to import book: ${(error as Error).message}`);
@@ -99,6 +101,7 @@ export const importFromCSV = async (
             userId: ctx.currentUser.id,
             bookId: bookId,
             progress: Number(progress.progress),
+            kind: progress.kind,
             comments: progress.comments || null,
             createdAt: new Date(progress.createdAt),
           },
@@ -108,6 +111,24 @@ export const importFromCSV = async (
       } catch (error) {
         results.errors.push(`Failed to import progress: ${(error as Error).message}`);
       }
+    }
+  }
+
+  for (const { importedBook, newBookId } of createdBooks) {
+    const bookKey = createKey(importedBook.title, importedBook.author);
+    const abandonment = missingAbandonment(
+      importedBook,
+      (data.progress ?? []).filter((entry) => createKey(entry.bookTitle, entry.bookAuthor) === bookKey),
+    );
+    if (!abandonment) continue;
+
+    try {
+      await tx.readingProgress.create({
+        data: { userId: ctx.currentUser.id, bookId: newBookId, ...abandonment },
+      });
+      results.created.progress++;
+    } catch (error) {
+      results.errors.push(`Failed to record the abandonment of "${importedBook.title}": ${(error as Error).message}`);
     }
   }
 
