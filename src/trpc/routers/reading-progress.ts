@@ -197,16 +197,21 @@ export const readingProgressRouter = createTRPCRouter({
       let plan: HistoryDeletionPlan;
       try {
         plan = await ctx.db.$transaction(async (tx) => {
-          const bookHistory = await tx.readingProgress.findMany({
-            where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
-            select: { id: true, kind: true, progress: true, createdAt: true },
-          });
+          // The entry, the book's status and its history are all read here, so the plan sees one consistent state
+          const [bookHistory, book] = await Promise.all([
+            tx.readingProgress.findMany({
+              where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
+              select: { id: true, kind: true, progress: true, createdAt: true },
+            }),
+            tx.book.findUnique({ where: { id: readingProgressToDelete.bookId }, select: { status: true } }),
+          ]);
+          const entry = bookHistory.find((other) => other.id === readingProgressId);
+          if (!entry || !book) {
+            throw new TRPCError({ code: "NOT_FOUND", message: "Reading progress not found" });
+          }
           // Whether the entry may go and what that does to the book are decided in one place, shared with the
           // history table (ADR 0006)
-          const deletionPlan = planHistoryDeletion(readingProgressToDelete, {
-            bookStatus: readingProgressToDelete.book.status,
-            history: bookHistory,
-          });
+          const deletionPlan = planHistoryDeletion(entry, { bookStatus: book.status, history: bookHistory });
           if ("refused" in deletionPlan) {
             return deletionPlan;
           }
@@ -227,6 +232,10 @@ export const readingProgressRouter = createTRPCRouter({
         deleteReadingProgressTransactionTimer.end({ success: true });
       } catch (error) {
         deleteReadingProgressTransactionTimer.end({ success: false });
+        if (error instanceof TRPCError) {
+          ctx.logger.warn({ readingProgressId }, "Reading progress was gone by the time it was deleted");
+          throw error;
+        }
         ctx.logger.error({ error, readingProgressId: readingProgressToDelete.id }, "Failed to delete reading progress");
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",

@@ -560,6 +560,7 @@ describe("readingProgressRouter", () => {
             findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: vi.fn().mockResolvedValue(fakeBook),
           },
         } as unknown as PrismaClient;
@@ -570,6 +571,26 @@ describe("readingProgressRouter", () => {
 
       expect(mockDelete).toHaveBeenCalledWith({
         where: { id: fakeReadingProgress.id },
+      });
+    });
+
+    it("throws NOT_FOUND when the entry is gone by the time the deletion runs", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const fakeBook = createFakeBook();
+      const fakeReadingProgress = createFakeReadingProgressWithBook({ bookId: fakeBook.id, book: fakeBook });
+      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
+
+      const mockDelete = vi.fn();
+      vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
+        callback({
+          readingProgress: { delete: mockDelete, findMany: vi.fn().mockResolvedValue([]) },
+          book: { findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }), update: vi.fn() },
+        } as unknown as PrismaClient),
+      );
+
+      await expect(caller.deleteReadingProgressInstance(fakeReadingProgress.id)).rejects.toMatchObject({
+        code: "NOT_FOUND",
       });
     });
 
@@ -603,6 +624,7 @@ describe("readingProgressRouter", () => {
             findMany: vi.fn().mockResolvedValue([firstReadingProgress, secondReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: mockUpdate,
           },
         } as unknown as PrismaClient;
@@ -650,7 +672,7 @@ describe("readingProgressRouter", () => {
             delete: vi.fn().mockResolvedValue(deleted),
             findMany: vi.fn().mockResolvedValue([earlier, deleted, abandonment]),
           },
-          book: { update },
+          book: { findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }), update },
         } as unknown as PrismaClient),
       );
 
@@ -680,6 +702,7 @@ describe("readingProgressRouter", () => {
             findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: mockUpdate,
           },
         } as unknown as PrismaClient;
@@ -715,6 +738,7 @@ describe("readingProgressRouter", () => {
             findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: mockUpdate,
           },
         } as unknown as PrismaClient;
@@ -764,7 +788,7 @@ describe("readingProgressRouter", () => {
               findFirst: findFirstIn(remaining),
               findMany: vi.fn().mockResolvedValue([...remaining, afterRestart]),
             },
-            book: { update },
+            book: { findUnique: vi.fn().mockResolvedValue({ status: restartedBook.status }), update },
           } as unknown as PrismaClient),
         );
 
@@ -792,6 +816,7 @@ describe("readingProgressRouter", () => {
       const setUp = (
         status: "DNF" | "READING",
         deletedAt: Date,
+        statusWhenDeleting: "DNF" | "READING" = status,
       ): {
         caller: ReturnType<typeof readingProgressRouter.createCaller>;
         deleted: ReadingProgress;
@@ -817,7 +842,7 @@ describe("readingProgressRouter", () => {
               findFirst: vi.fn().mockResolvedValue(null),
               findMany: vi.fn().mockResolvedValue(history),
             },
-            book: { update: updateBook },
+            book: { findUnique: vi.fn().mockResolvedValue({ status: statusWhenDeleting }), update: updateBook },
           } as unknown as PrismaClient),
         );
 
@@ -847,6 +872,12 @@ describe("readingProgressRouter", () => {
           code: "CONFLICT",
           message: expect.stringMatching(/DNF/),
         });
+      });
+
+      it("refuses to delete the latest Abandonment of a book that turned DNF before the deletion ran", async () => {
+        const { caller, deleted } = setUp("READING", latestAbandonmentAt, "DNF");
+
+        await expect(caller.deleteReadingProgressInstance(deleted.id)).rejects.toMatchObject({ code: "CONFLICT" });
       });
 
       it("keeps the latest Abandonment of a DNF book when refusing", async () => {
@@ -920,7 +951,7 @@ describe("readingProgressRouter", () => {
               findFirst: findFirstIn(bookHistory),
               findMany: vi.fn().mockResolvedValue(bookHistory),
             },
-            book: { update: updateBook },
+            book: { findUnique: vi.fn().mockResolvedValue({ status: restartedBook.status }), update: updateBook },
           } as unknown as PrismaClient),
         );
 
