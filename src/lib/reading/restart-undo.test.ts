@@ -22,6 +22,18 @@ describe("stateBeforeRestart", () => {
     expect(stateBeforeRestart(restart, [laterProgress, firstProgress, restart]).progress).toBe(45);
   });
 
+  it("restores the progress of the latest progress entry when an Abandonment comes between it and the Restart", () => {
+    const abandonedLater = entry("abandoned", "2025-03-01T12:00:00Z", 70, "ABANDONMENT");
+
+    expect(stateBeforeRestart(restart, [firstProgress, laterProgress, abandonedLater, restart]).progress).toBe(45);
+  });
+
+  it("restores zero progress when the Restart directly follows an earlier Restart", () => {
+    const previousRestart = entry("previous-restart", "2025-04-01T12:00:00Z", 0, "RESTART");
+
+    expect(stateBeforeRestart(restart, [laterProgress, previousRestart, restart]).progress).toBe(0);
+  });
+
   it("returns the book to Reading when the Restart recorded it was restarted from Reading after an Abandonment", () => {
     const restartFromReading = entry("restart", "2025-05-01T12:00:00Z", 0, "RESTART", "READING");
 
