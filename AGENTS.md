@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Bookshelf agent docs
 
 - Writing or changing code: `docs/agents/conventions.md` (style, TDD, test structure, commits).
-- Starting in a fresh clone or worktree, or about to touch the database or run a script: `docs/agents/worktrees.md`.
+- Starting in a fresh clone or worktree, running tests or other checks, or about to touch the database or run a script: `docs/agents/worktrees.md`.
 - Dropping a column or table: `docs/agents/schema-changes.md`.
 - Changing the Calibre/CWA sync (`scripts/sync-calibre.ts`, `scripts/lib/calibre-*`): `docs/agents/calibre-sync.md`.
 - Filing or reading issues: `docs/agents/issue-tracker.md`; triage labels: `docs/agents/triage-labels.md`.
