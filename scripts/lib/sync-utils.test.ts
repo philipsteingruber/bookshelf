@@ -5,7 +5,6 @@ import type { ReadStatus } from "@/generated/prisma/enums";
 import {
   deriveAbsStatus,
   deriveStatus,
-  latestOverride,
   normalizeProgressPercent,
   shouldLogProgress,
   shouldUpdateStatus,
@@ -44,19 +43,6 @@ const progressed = (
   resetAt: null,
   restartedAt: null,
   ...overrides,
-});
-
-describe("latestOverride", () => {
-  it("returns the newest of the abandonment, reset and Restart moments", () => {
-    const restartedAt = new Date("2026-08-30");
-    expect(
-      latestOverride({ abandonedAt: new Date("2026-08-01"), resetAt: new Date("2026-08-10"), restartedAt }),
-    ).toEqual(restartedAt);
-  });
-
-  it("returns null when the reader never overrode the sources", () => {
-    expect(latestOverride({ abandonedAt: null, resetAt: null, restartedAt: null })).toBeNull();
-  });
 });
 
 describe("statusPriority", () => {
@@ -219,6 +205,16 @@ describe("shouldUpdateStatus", () => {
           signal(AFTER_RESTART, 20),
         ),
       ).toBe(false);
+    });
+
+    it("ignores a source signal newer than the Restart when a later DNF was resumed by hand", () => {
+      const resumed = book("READING", 10, { abandonedAt: new Date("2026-09-01"), restartedAt: RESTART_AT });
+      expect(shouldUpdateStatus(resumed, "READ", signal(AFTER_RESTART))).toBe(false);
+    });
+
+    it("finishes a restarted, abandoned and resumed book from a source signal newer than the DNF", () => {
+      const resumed = book("READING", 10, { abandonedAt: new Date("2026-09-01"), restartedAt: RESTART_AT });
+      expect(shouldUpdateStatus(resumed, "READ", signal(new Date("2026-09-15")))).toBe(true);
     });
   });
 

@@ -27,8 +27,11 @@ export function deriveStatus(
 }
 
 /**
- * The moments the reader deliberately overrode what the sync sources say. None touches Calibre/CWA or ABS, so a
- * source signal from before the newest of them is stale.
+ * The moments the reader deliberately overrode what the sync sources say. None touches Calibre/CWA or ABS.
+ *
+ * The rule: the newest override of any kind wins. A source signal counts only if it is newer than every one of these
+ * moments, whichever kind the newest is. A Restart on Aug 1, a DNF on Sep 1 and a manual resume leave a source signal
+ * dated Aug 15 ignored, even though it postdates the Restart.
  */
 export interface SyncOverrides {
   // The date of the book's latest Abandonment entry (ADR 0006), null if it was never abandoned.
@@ -39,11 +42,6 @@ export interface SyncOverrides {
   restartedAt: Date | null;
 }
 
-/** The newest moment the reader overrode the sync sources, null if they never did. */
-export function latestOverride({ abandonedAt, resetAt, restartedAt }: SyncOverrides): Date | null {
-  return newestDate(abandonedAt, resetAt, restartedAt);
-}
-
 /** What a sync source reports for a book: its progress percentage and when it last changed, either unknown. */
 export interface SourceSignal {
   progress: number | null;
@@ -51,11 +49,11 @@ export interface SourceSignal {
 }
 
 /**
- * Whether the source's signal is newer than the reader's latest override. Trivially true when there is no override;
- * false when there is one and the source timestamp is unknown, since then it can't be shown to be newer.
+ * Whether the source's signal is newer than the reader's newest override of any kind. Trivially true when there is no
+ * override; false when there is one and the source timestamp is unknown, since then it can't be shown to be newer.
  */
-function postdatesLatestOverride(source: SourceSignal, overrides: SyncOverrides): boolean {
-  const overriddenAt = latestOverride(overrides);
+function postdatesLatestOverride(source: SourceSignal, { abandonedAt, resetAt, restartedAt }: SyncOverrides): boolean {
+  const overriddenAt = newestDate(abandonedAt, resetAt, restartedAt);
   return overriddenAt === null || (source.updatedAt !== null && source.updatedAt > overriddenAt);
 }
 
@@ -71,8 +69,9 @@ export function shouldUpdateStatus(
 
   // A Restart (ADR 0006) brings Bookshelf's progress back to 0 and the book
   // back to READING, but leaves Calibre/CWA and ABS holding the old position
-  // until the reader opens the book again. A source signal that predates it
-  // can't finish, abandon or otherwise move the book.
+  // until the reader opens the book again. A restarted book moves only on a
+  // source signal newer than its newest override, which may be a later DNF or
+  // reset rather than the Restart itself.
   if (book.restartedAt !== null && !sourceIsNewer) {
     return false;
   }
@@ -129,7 +128,7 @@ export function normalizeProgressPercent(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
-// Gates against the same latest override as shouldUpdateStatus, so a reset
+// Gates against the same newest override of any kind as shouldUpdateStatus, so a reset
 // book's progress isn't reinflated from a source row that predates the reset.
 //
 // A drop (sourceProgress below currentProgress) is never logged. That
