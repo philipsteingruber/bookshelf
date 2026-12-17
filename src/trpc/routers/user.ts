@@ -1,6 +1,6 @@
 import z from "zod";
 
-import type { PrismaClient } from "@/generated/prisma/client";
+import type { PrismaClient, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, notPrivateBookWhere, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { importFromCSV, importFromJSON } from "@/lib/import";
@@ -13,7 +13,7 @@ import {
   getYearPositionInTimezone,
   READING_STATS_BOOK_SELECT,
 } from "@/lib/reading";
-import type { ReadingCalendarBook, ReadingCalendarProgress } from "@/lib/reading";
+import type { ReadingCalendarBook } from "@/lib/reading";
 import { bookCSVSchema, goalCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 
@@ -26,18 +26,15 @@ import { authedProcedure, createTRPCRouter } from "../init";
 const findCountedBooksWithProgress = async (
   db: PrismaClient,
   userId: string,
-): Promise<{ books: CountedBook[]; progress: ReadingCalendarProgress[] }> => {
+): Promise<{ books: CountedBook[]; progress: ReadingProgress[] }> => {
   const books = await db.book.findMany({
     // Only narrows the rows fetched: isBookPrivate below is the source of truth
     where: { userId, AND: [notPrivateBookWhere] },
     select: {
-      id: true,
-      title: true,
-      status: true,
-      pageCount: true,
-      finishedAt: true,
+      ...READING_STATS_BOOK_SELECT,
       ...PRIVACY_SELECT,
-      readingProgresses: { select: { bookId: true, progress: true, kind: true, createdAt: true } },
+      // Whole rows, oldest first: the dashboard stats read them as they are
+      readingProgresses: { orderBy: { createdAt: "asc" } },
     },
   });
   // Private Books count toward no reading stat (ADR 0003)
@@ -46,7 +43,7 @@ const findCountedBooksWithProgress = async (
   return { books: countedBooks, progress: countedBooks.flatMap((book) => book.readingProgresses) };
 };
 
-type CountedBook = ReadingCalendarBook & { title: string };
+type CountedBook = ReadingCalendarBook & { title: string; readingProgresses: ReadingProgress[] };
 
 export const userRouter = createTRPCRouter({
   setReadingGoal: authedProcedure.input(z.number().int().positive()).mutation(async ({ ctx, input: newGoal }) => {
@@ -164,22 +161,12 @@ export const userRouter = createTRPCRouter({
 
     const { minimumPagesForStreak, timezone } = ctx.currentUser;
 
-    const progress = await ctx.db.readingProgress.findMany({
-      where: { userId: ctx.currentUser.id },
-      include: { book: { select: { ...READING_STATS_BOOK_SELECT, ...PRIVACY_SELECT } } },
-      orderBy: { createdAt: "asc" },
-    });
-    // Progress on Private Books counts toward none of the reading stats (ADR 0003).
-    const countedProgress = progress.filter((entry) => !isBookPrivate(entry.book));
-
     // Every counted book, with or without progress: a Read book with none still counts toward the total, as in the
-    // Year in Review
-    const books = await ctx.db.book.findMany({
-      // Only narrows the rows fetched: isBookPrivate below is the source of truth
-      where: { userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
-      select: { id: true, status: true, pageCount: true, finishedAt: true, ...PRIVACY_SELECT },
-    });
-    const countedBooks = books.filter((book) => !isBookPrivate(book));
+    // Year in Review. Progress on Private Books counts toward none of the reading stats (ADR 0003).
+    const { books: countedBooks } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id);
+    const countedProgress = countedBooks
+      .flatMap(({ readingProgresses, ...book }) => readingProgresses.map((entry) => ({ ...entry, book })))
+      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
     const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, new Date(), countedBooks);
 

@@ -1,22 +1,14 @@
 import { startOfDay, subDays, subYears } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
+import { DEFAULT_TIMEZONE, READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { createFakeBook, createFakeReadingProgress, createFakeReadingProgressWithBook } from "@/lib/test-utils";
-import type {
-  DailyStats,
-  OverallStats,
-  ReadingProgressWithBook,
-  ReadingStats,
-  StreakDetails,
-  WeeklyStats,
-} from "@/lib/types";
+import type { DailyStats, OverallStats, ReadingProgressWithBook, StreakDetails, WeeklyStats } from "@/lib/types";
 
 import { buildReadingCalendarDays, sumPagesRead } from "./reading-calendar";
 import {
   calculateDailyStats,
   calculateOverallStats,
-  calculateReadingStats,
   calculateStreakDetails,
   calculateWeeklyStats,
   calculateYearlyStats,
@@ -939,7 +931,7 @@ describe("reading-stats-utils", () => {
     });
 
     it("returns zero stats when given empty array", () => {
-      const result = calculateOverallStats([]);
+      const result = calculateOverallStats([], DEFAULT_TIMEZONE, []);
 
       expect(result).toEqual({
         activeDays: 0,
@@ -958,19 +950,19 @@ describe("reading-stats-utils", () => {
     };
 
     it("does not count a day with only an Abandonment entry as an active day", () => {
-      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).activeDays).toBe(1);
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater(), DEFAULT_TIMEZONE, []).activeDays).toBe(1);
     });
 
     it("does not count a week with only an Abandonment entry as an active week", () => {
-      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).weeksActive).toBe(1);
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater(), DEFAULT_TIMEZONE, []).weeksActive).toBe(1);
     });
 
     it("counts pages read again after a Restart toward the total pages read", () => {
-      expect(calculateOverallStats(readRestartedAndReadAgain(), "UTC").totalPagesRead).toBe(70);
+      expect(calculateOverallStats(readRestartedAndReadAgain(), "UTC", []).totalPagesRead).toBe(70);
     });
 
     it("does not count the day of a Restart as an active day", () => {
-      expect(calculateOverallStats(readRestartedAndReadAgain(), "UTC").activeDays).toBe(2);
+      expect(calculateOverallStats(readRestartedAndReadAgain(), "UTC", []).activeDays).toBe(2);
     });
 
     it("totals the same pages read as the Reading Calendar for a restarted book", () => {
@@ -979,7 +971,7 @@ describe("reading-stats-utils", () => {
         buildReadingCalendarDays({ year: 2026, timezone: "UTC", books: [restartedBook], progress }),
       );
 
-      expect(calculateOverallStats(progress, "UTC").totalPagesRead).toBe(calendarTotal);
+      expect(calculateOverallStats(progress, "UTC", []).totalPagesRead).toBe(calendarTotal);
     });
 
     it("calculates total pages read across all books", () => {
@@ -999,7 +991,7 @@ describe("reading-stats-utils", () => {
       const totalPagesRead =
         (newProgress / 100) * (firstBook.pageCount ?? 0) + (newProgress / 100) * (secondBook.pageCount ?? 0);
 
-      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress]);
+      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress], DEFAULT_TIMEZONE, []);
       expect(result.totalPagesRead).toEqual(totalPagesRead);
     });
 
@@ -1014,7 +1006,11 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress, thirdReadingProgress]);
+      const result = calculateOverallStats(
+        [firstReadingProgress, secondReadingProgress, thirdReadingProgress],
+        DEFAULT_TIMEZONE,
+        [],
+      );
 
       expect(result.activeDays).toEqual(2);
     });
@@ -1034,7 +1030,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date(),
       });
 
-      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress]);
+      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress], DEFAULT_TIMEZONE, []);
 
       expect(result.weeksActive).toEqual(2);
     });
@@ -1054,7 +1050,7 @@ describe("reading-stats-utils", () => {
         progress: 50,
       });
 
-      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress]);
+      const result = calculateOverallStats([firstReadingProgress, secondReadingProgress], DEFAULT_TIMEZONE, []);
 
       expect(result.averagePagesPerWeek).toEqual(75);
     });
@@ -1072,47 +1068,20 @@ describe("reading-stats-utils", () => {
         progress: 100,
       });
 
-      const result = calculateOverallStats([noPagesProgress, pageProgress]);
+      const result = calculateOverallStats([noPagesProgress, pageProgress], DEFAULT_TIMEZONE, []);
 
       expect(result.totalPagesRead).toEqual(pagesBook.pageCount);
     });
-  });
-  describe("calculateReadingStats", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(mockDate);
-      vi.clearAllMocks();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
 
-    it("returns combined stats from all calculation functions", () => {
-      const result = calculateReadingStats([], 0, "UTC", mockDate);
+    it("credits a counted Read book with no progress entries its full length toward total pages read", () => {
+      const readWithoutProgress = createFakeBook({
+        id: 1,
+        pageCount: 150,
+        status: "READ",
+        finishedAt: new Date("2026-01-10T12:00:00Z"),
+      });
 
-      expect(result).toMatchObject({
-        daily: {
-          pagesToday: expect.any(Number),
-          averagePagesPerDay: expect.any(Number),
-          pagesYesterday: expect.any(Number),
-        } satisfies DailyStats,
-        weekly: {
-          pagesLastWeek: expect.any(Number),
-          pagesThisWeek: expect.any(Number),
-        } satisfies WeeklyStats,
-        overall: {
-          activeDays: expect.any(Number),
-          averagePagesPerWeek: expect.any(Number),
-          totalPagesRead: expect.any(Number),
-          weeksActive: expect.any(Number),
-        } satisfies OverallStats,
-        streak: {
-          currentStreak: expect.any(Number),
-          isActiveToday: expect.any(Boolean),
-          longestStreak: expect.any(Number),
-          streakStart: expect.toSatisfy((val) => val === null || val instanceof Date),
-        } satisfies StreakDetails,
-      } satisfies ReadingStats);
+      expect(calculateOverallStats([], "UTC", [readWithoutProgress]).totalPagesRead).toBe(150);
     });
   });
   describe("transformProgressHistory", () => {

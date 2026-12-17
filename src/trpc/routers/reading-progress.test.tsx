@@ -550,7 +550,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockDelete = vi.fn().mockResolvedValue(fakeReadingProgress);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -558,9 +557,10 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: mockDelete,
             findFirst: vi.fn().mockResolvedValue(null),
-            findMany: vi.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: vi.fn().mockResolvedValue(fakeBook),
           },
         } as unknown as PrismaClient;
@@ -571,6 +571,26 @@ describe("readingProgressRouter", () => {
 
       expect(mockDelete).toHaveBeenCalledWith({
         where: { id: fakeReadingProgress.id },
+      });
+    });
+
+    it("throws NOT_FOUND when the entry is gone by the time the deletion runs", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const fakeBook = createFakeBook();
+      const fakeReadingProgress = createFakeReadingProgressWithBook({ bookId: fakeBook.id, book: fakeBook });
+      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
+
+      const mockDelete = vi.fn();
+      vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
+        callback({
+          readingProgress: { delete: mockDelete, findMany: vi.fn().mockResolvedValue([]) },
+          book: { findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }), update: vi.fn() },
+        } as unknown as PrismaClient),
+      );
+
+      await expect(caller.deleteReadingProgressInstance(fakeReadingProgress.id)).rejects.toMatchObject({
+        code: "NOT_FOUND",
       });
     });
 
@@ -594,7 +614,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(secondReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([firstReadingProgress, secondReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 25 });
       vi.mocked(mockDb.$transaction).mockImplementation((callback) => {
@@ -602,9 +621,10 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: vi.fn().mockResolvedValue(secondReadingProgress),
             findFirst: vi.fn().mockResolvedValue(firstReadingProgress),
-            findMany: vi.fn().mockResolvedValue([firstReadingProgress]),
+            findMany: vi.fn().mockResolvedValue([firstReadingProgress, secondReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: mockUpdate,
           },
         } as unknown as PrismaClient;
@@ -644,13 +664,15 @@ describe("readingProgressRouter", () => {
         createdAt: new Date("2025-03-01T12:00:00Z"),
       });
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(deleted);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([earlier, deleted, abandonment]);
 
       const update = vi.fn();
       vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
         callback({
-          readingProgress: { delete: vi.fn().mockResolvedValue(deleted) },
-          book: { update },
+          readingProgress: {
+            delete: vi.fn().mockResolvedValue(deleted),
+            findMany: vi.fn().mockResolvedValue([earlier, deleted, abandonment]),
+          },
+          book: { findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }), update },
         } as unknown as PrismaClient),
       );
 
@@ -670,7 +692,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 0 });
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -678,9 +699,10 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: vi.fn().mockResolvedValue(fakeReadingProgress),
             findFirst: vi.fn().mockResolvedValue(null), // No remaining entries
-            findMany: vi.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: mockUpdate,
           },
         } as unknown as PrismaClient;
@@ -706,7 +728,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 0, status: "TO_READ" });
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -714,9 +735,10 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: vi.fn().mockResolvedValue(fakeReadingProgress),
             findFirst: vi.fn().mockResolvedValue(null), // No remaining entries
-            findMany: vi.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
+            findUnique: vi.fn().mockResolvedValue({ status: fakeBook.status }),
             update: mockUpdate,
           },
         } as unknown as PrismaClient;
@@ -758,12 +780,15 @@ describe("readingProgressRouter", () => {
       const deleteAfterRestart = async (remaining: ReadingProgress[]): Promise<ReturnType<typeof vi.fn>> => {
         const { mockDb, caller } = createMockCaller(readingProgressRouter);
         vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(afterRestart);
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([...remaining, afterRestart]);
         const update = vi.fn();
         vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
           callback({
-            readingProgress: { delete: vi.fn().mockResolvedValue(afterRestart), findFirst: findFirstIn(remaining) },
-            book: { update },
+            readingProgress: {
+              delete: vi.fn().mockResolvedValue(afterRestart),
+              findFirst: findFirstIn(remaining),
+              findMany: vi.fn().mockResolvedValue([...remaining, afterRestart]),
+            },
+            book: { findUnique: vi.fn().mockResolvedValue({ status: restartedBook.status }), update },
           } as unknown as PrismaClient),
         );
 
@@ -791,6 +816,7 @@ describe("readingProgressRouter", () => {
       const setUp = (
         status: "DNF" | "READING",
         deletedAt: Date,
+        statusWhenDeleting: "DNF" | "READING" = status,
       ): {
         caller: ReturnType<typeof readingProgressRouter.createCaller>;
         deleted: ReadingProgress;
@@ -807,14 +833,16 @@ describe("readingProgressRouter", () => {
         vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
           createFakeReadingProgressWithBook({ ...deleted, book: fakeBook }),
         );
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(history);
-
         const deleteEntry = vi.fn().mockResolvedValue(deleted);
         const updateBook = vi.fn();
         vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
           callback({
-            readingProgress: { delete: deleteEntry, findFirst: vi.fn().mockResolvedValue(null) },
-            book: { update: updateBook },
+            readingProgress: {
+              delete: deleteEntry,
+              findFirst: vi.fn().mockResolvedValue(null),
+              findMany: vi.fn().mockResolvedValue(history),
+            },
+            book: { findUnique: vi.fn().mockResolvedValue({ status: statusWhenDeleting }), update: updateBook },
           } as unknown as PrismaClient),
         );
 
@@ -844,6 +872,12 @@ describe("readingProgressRouter", () => {
           code: "CONFLICT",
           message: expect.stringMatching(/DNF/),
         });
+      });
+
+      it("refuses to delete the latest Abandonment of a book that turned DNF before the deletion ran", async () => {
+        const { caller, deleted } = setUp("READING", latestAbandonmentAt, "DNF");
+
+        await expect(caller.deleteReadingProgressInstance(deleted.id)).rejects.toMatchObject({ code: "CONFLICT" });
       });
 
       it("keeps the latest Abandonment of a DNF book when refusing", async () => {
@@ -876,7 +910,7 @@ describe("readingProgressRouter", () => {
       });
       const abandonment = createFakeReadingProgress({
         id: "abandoned",
-        progress: 45,
+        progress: 60,
         kind: "ABANDONMENT",
         createdAt: abandonedAt,
       });
@@ -906,15 +940,18 @@ describe("readingProgressRouter", () => {
             book: restartedBook,
           }),
         );
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(bookHistory);
-
         const createEntry = vi.fn();
         const deleteEntry = vi.fn().mockResolvedValue(restart);
         const updateBook = vi.fn();
         vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
           callback({
-            readingProgress: { create: createEntry, delete: deleteEntry, findFirst: findFirstIn(bookHistory) },
-            book: { update: updateBook },
+            readingProgress: {
+              create: createEntry,
+              delete: deleteEntry,
+              findFirst: findFirstIn(bookHistory),
+              findMany: vi.fn().mockResolvedValue(bookHistory),
+            },
+            book: { findUnique: vi.fn().mockResolvedValue({ status: restartedBook.status }), update: updateBook },
           } as unknown as PrismaClient),
         );
 
@@ -945,24 +982,45 @@ describe("readingProgressRouter", () => {
         expect(updateBook.mock.calls[0][0].data.status).toBe("READING");
       });
 
-      it("makes the book DNF again when the Restart directly follows an Abandonment", async () => {
+      it("leaves a book restarted from DNF Reading", async () => {
         const { caller, updateBook } = setUp([firstProgress, laterProgress, abandonment, restart]);
-
-        await caller.deleteReadingProgressInstance(restart.id);
-
-        expect(updateBook.mock.calls[0][0].data.status).toBe("DNF");
-      });
-
-      it("makes the book Reading again when it was restarted from Reading after being resumed from DNF", async () => {
-        const restartFromReading = { ...restart, restartedFrom: "READING" as const };
-        const { caller, updateBook } = setUp([firstProgress, abandonment, restartFromReading]);
 
         await caller.deleteReadingProgressInstance(restart.id);
 
         expect(updateBook.mock.calls[0][0].data.status).toBe("READING");
       });
 
-      it("records no new Abandonment when the book returns to DNF", async () => {
+      it("restores a book restarted from DNF to the progress of its last progress entry before the Restart", async () => {
+        const { caller, updateBook } = setUp([firstProgress, laterProgress, abandonment, restart]);
+
+        await caller.deleteReadingProgressInstance(restart.id);
+
+        expect(updateBook.mock.calls[0][0].data.progress).toBe(laterProgress.progress);
+      });
+
+      it("restores zero progress when the Restart directly follows an earlier Restart", async () => {
+        const previousRestart = createFakeReadingProgress({
+          id: "previous-restart",
+          progress: 0,
+          kind: "RESTART",
+          createdAt: new Date("2025-04-01T12:00:00Z"),
+        });
+        const { caller, updateBook } = setUp([firstProgress, laterProgress, previousRestart, restart]);
+
+        await caller.deleteReadingProgressInstance(restart.id);
+
+        expect(updateBook.mock.calls[0][0].data.progress).toBe(0);
+      });
+
+      it("keeps the Abandonments before the Restart", async () => {
+        const { caller, deleteEntry } = setUp([firstProgress, laterProgress, abandonment, restart]);
+
+        await caller.deleteReadingProgressInstance(restart.id);
+
+        expect(deleteEntry.mock.calls).toEqual([[{ where: { id: restart.id } }]]);
+      });
+
+      it("records no new Abandonment when a book restarted from DNF is undone", async () => {
         const { caller, createEntry } = setUp([firstProgress, laterProgress, abandonment, restart]);
 
         await caller.deleteReadingProgressInstance(restart.id);

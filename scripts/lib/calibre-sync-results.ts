@@ -36,11 +36,9 @@ export interface BookUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
-  // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run (ADR 0006).
+  // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run, carrying the book's
+  // progress as written (ADR 0006).
   recordAbandonment: boolean;
-  // The progress that Abandonment carries: the progress this run logs for the book, if any, which is applied
-  // before the Abandonment is recorded (as in `newBookHistory`), or else the book's own progress.
-  abandonmentProgress: number;
 }
 
 /**
@@ -163,7 +161,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
     const derived = deriveStatus(calibreBook.readStatus, calibreBook.readPercent, calibreDnf, calibreBook.isReadNext);
 
     const source = { progress: calibreBook.readPercent, updatedAt: calibreBook.progressUpdatedAt };
-    const newStatus = shouldUpdateStatus(bookshelfBook, derived, source, bookshelfBook) ? derived : null;
+    const newStatus = shouldUpdateStatus(bookshelfBook, derived, source) ? derived : null;
     const effectiveStatus = newStatus ?? bookshelfBook.status;
 
     const newStartedAt =
@@ -171,7 +169,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     const newFinishedAt = bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? new Date() : null;
 
-    const loggedProgress = shouldLogProgress(source, bookshelfBook.progress, bookshelfBook) ? source.progress : null;
+    const loggedProgress = shouldLogProgress(source, bookshelfBook) ? source.progress : null;
 
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({
@@ -181,7 +179,6 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newStartedAt,
         newFinishedAt,
         recordAbandonment: isAbandonment(bookshelfBook.status, newStatus),
-        abandonmentProgress: loggedProgress ?? bookshelfBook.progress,
       });
     }
 

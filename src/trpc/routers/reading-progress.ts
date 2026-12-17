@@ -5,9 +5,8 @@ import z from "zod";
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
-import { bookUpdateForDeletion, historyDeletionEffect } from "@/lib/reading/history-deletion-effect";
-import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
-import { CREDIT_BASELINE_WHERE, isReadingRow } from "@/lib/reading/progress-kind";
+import { bookUpdateForDeletion, type HistoryDeletionPlan, planHistoryDeletion } from "@/lib/reading/history-deletion";
+import { CREDIT_BASELINE_WHERE, isReadingRow, isRestartEntry } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -188,29 +187,6 @@ export const readingProgressRouter = createTRPCRouter({
 
       const readingProgressToDelete = await requireOwnedReadingProgress(ctx, readingProgressId);
 
-      const bookHistory = await ctx.db.readingProgress.findMany({
-        where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
-        select: { id: true, kind: true, progress: true, restartedFrom: true, createdAt: true },
-      });
-      const refusal = historyEntryDeletionRefusal(readingProgressToDelete, {
-        bookStatus: readingProgressToDelete.book.status,
-        history: bookHistory,
-      });
-      if (refusal) {
-        ctx.logger.warn(
-          { readingProgressId, kind: readingProgressToDelete.kind, bookStatus: readingProgressToDelete.book.status },
-          "Refused to delete reading history entry",
-        );
-        throw new TRPCError({ code: "CONFLICT", message: refusal });
-      }
-
-      const bookUpdate = bookUpdateForDeletion(
-        historyDeletionEffect(readingProgressToDelete, {
-          bookStatus: readingProgressToDelete.book.status,
-          history: bookHistory,
-        }),
-      );
-
       const deleteReadingProgressTransactionTimer = performanceLogger(
         "DB: Transaction - Delete ReadingProgress / Update Book Progress",
         1000,
@@ -218,29 +194,62 @@ export const readingProgressRouter = createTRPCRouter({
       );
 
       deleteReadingProgressTransactionTimer.start();
+      let plan: HistoryDeletionPlan;
       try {
-        await ctx.db.$transaction(async (tx) => {
+        plan = await ctx.db.$transaction(async (tx) => {
+          // The entry, the book's status and its history are all read here, so the plan sees one consistent state
+          const [bookHistory, book] = await Promise.all([
+            tx.readingProgress.findMany({
+              where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
+              select: { id: true, kind: true, progress: true, createdAt: true },
+            }),
+            tx.book.findUnique({ where: { id: readingProgressToDelete.bookId }, select: { status: true } }),
+          ]);
+          const entry = bookHistory.find((other) => other.id === readingProgressId);
+          if (!entry || !book) {
+            throw new TRPCError({ code: "NOT_FOUND", message: "Reading progress not found" });
+          }
+          // Whether the entry may go and what that does to the book are decided in one place, shared with the
+          // history table (ADR 0006)
+          const deletionPlan = planHistoryDeletion(entry, { bookStatus: book.status, history: bookHistory });
+          if ("refused" in deletionPlan) {
+            return deletionPlan;
+          }
+
           await tx.readingProgress.delete({
             where: { id: readingProgressId },
           });
 
-          // What deleting does to the book is decided in one place, shared with the delete dialog (ADR 0006)
+          const bookUpdate = bookUpdateForDeletion(deletionPlan.effect);
           if (bookUpdate) {
             await tx.book.update({
               where: { id: readingProgressToDelete.bookId },
               data: bookUpdate,
             });
           }
+          return deletionPlan;
         });
         deleteReadingProgressTransactionTimer.end({ success: true });
       } catch (error) {
         deleteReadingProgressTransactionTimer.end({ success: false });
+        if (error instanceof TRPCError) {
+          ctx.logger.warn({ readingProgressId }, "Reading progress was gone by the time it was deleted");
+          throw error;
+        }
         ctx.logger.error({ error, readingProgressId: readingProgressToDelete.id }, "Failed to delete reading progress");
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
           message: "Failed to delete reading progress",
           cause: error,
         });
+      }
+
+      if ("refused" in plan) {
+        ctx.logger.warn(
+          { readingProgressId, kind: readingProgressToDelete.kind, bookStatus: readingProgressToDelete.book.status },
+          "Refused to delete reading history entry",
+        );
+        throw new TRPCError({ code: "CONFLICT", message: plan.refused });
       }
 
       ctx.logger.info(
@@ -336,7 +345,7 @@ export const readingProgressRouter = createTRPCRouter({
       // A Restart after the entry drops to 0 whatever the entry says, so it sets no upper bound
       if (
         nextReadingProgressInstance &&
-        nextReadingProgressInstance.kind !== "RESTART" &&
+        !isRestartEntry(nextReadingProgressInstance) &&
         input.newProgress >= nextReadingProgressInstance.progress
       ) {
         ctx.logger.warn(

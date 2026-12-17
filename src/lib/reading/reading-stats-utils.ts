@@ -12,7 +12,6 @@ import type {
   OverallStats,
   ReadingProgressWithBook,
   ReadingProgressWithProgressSinceLast,
-  ReadingStats,
   StreakDetails,
   WeeklyStats,
   YearlyStats,
@@ -250,12 +249,12 @@ export const calculateYearlyStats = (
 
 export const calculateOverallStats = (
   progress: ReadingProgressWithBook[],
-  timezone: string = DEFAULT_TIMEZONE,
+  timezone: string,
   /**
    * The reader's counted books, with or without progress entries. A Read book with no progress is still credited its
    * pages on its finish date, as in Pages Read, so the total agrees with the Year in Review.
    */
-  countedBooks: PageCreditBook[] = [],
+  countedBooks: PageCreditBook[],
 ): OverallStats => {
   const validProgress = countedReadingRows(progress);
 
@@ -408,18 +407,4 @@ export const calculateStreakDetails = (
   }
 
   return { currentStreak, longestStreak, isActiveToday, streakStart };
-};
-
-export const calculateReadingStats = (
-  progress: ReadingProgressWithBook[],
-  threshold: number | undefined,
-  timezone: string,
-  now: Date,
-): ReadingStats => {
-  return {
-    daily: calculateDailyStats(progress, timezone, now),
-    weekly: calculateWeeklyStats(progress, timezone),
-    overall: calculateOverallStats(progress, timezone),
-    streak: calculateStreakDetails(progress, threshold ?? 0, timezone, now),
-  };
 };

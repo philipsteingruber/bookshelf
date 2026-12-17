@@ -18,7 +18,7 @@ import {
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
 import { abandonmentEntry } from "@/lib/reading/abandonment";
-import { HISTORY_MARKER_DATES_QUERY, latestMarkerDate } from "@/lib/reading/progress-kind";
+import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -307,28 +307,22 @@ async function applyCreates(
 
 async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, abandonedAt: Date): Promise<string[]> {
   const errors: string[] = [];
-  for (const {
-    bookshelfBook,
-    newStatus,
-    newStartedAt,
-    newFinishedAt,
-    recordAbandonment,
-    abandonmentProgress,
-  } of bookUpdates) {
+  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, recordAbandonment } of bookUpdates) {
     try {
       const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
       if (newStatus !== null) data.status = newStatus;
       if (newStartedAt !== null) data.startedAt = newStartedAt;
       if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
 
-      // Leaving DNF never deletes the book's Abandonment entries (ADR 0006); only marking it DNF adds one.
+      // Leaving DNF never deletes the book's Abandonment entries (ADR 0006); only marking it DNF adds one, carrying
+      // the book's progress as written.
       await prisma.$transaction(async (tx) => {
+        const updated = await tx.book.update({ where: { id: bookshelfBook.id }, data });
         if (recordAbandonment) {
           await tx.readingProgress.create({
-            data: abandonmentEntry({ id: bookshelfBook.id, userId, progress: abandonmentProgress }, abandonedAt),
+            data: abandonmentEntry({ id: updated.id, userId, progress: updated.progress }, abandonedAt),
           });
         }
-        await tx.book.update({ where: { id: bookshelfBook.id }, data });
       });
     } catch (err) {
       errors.push(`Failed to update "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
@@ -548,8 +542,8 @@ async function main(): Promise<void> {
       calibreBooks,
       bookshelfBooks.map(({ readingProgresses, ...b }) => ({
         ...b,
-        abandonedAt: latestMarkerDate(readingProgresses, "ABANDONMENT"),
-        restartedAt: latestMarkerDate(readingProgresses, "RESTART"),
+        abandonedAt: latestAbandonmentDate(readingProgresses),
+        restartedAt: latestRestartDate(readingProgresses),
         genres: b.genres.map((g) => g.name),
       })),
     );
@@ -560,8 +554,8 @@ async function main(): Promise<void> {
       // Calibre has no DNF date, so a book this run marks DNF is dated to the run (ADR 0006).
       const syncedAt = new Date();
       const createErrors = await applyCreates(results.toCreate, user.id, pageCountMap, syncedAt);
-      // Progress first: a book this run marks DNF after reading further gets its progress row, then the
-      // Abandonment carrying that progress, dated after it (ADR 0006).
+      // Progress before status changes keeps the history in reading order: a book this run marks DNF after
+      // reading further shows its progress row, then the Abandonment that ends that reading, dated after it.
       const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
       const updateErrors = await applyBookUpdates(results.bookUpdates, user.id, new Date());
       const metadataErrors = await applyMetadataUpdates(results.metadataUpdates, user.id);

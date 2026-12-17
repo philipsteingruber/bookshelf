@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "@/generated/prisma/client";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 import { createFakeBook, createFakeReadingProgressWithBook, createFakeUser, createMockDb } from "@/lib/test-utils";
 
 import { GET } from "./route";
@@ -88,7 +89,7 @@ describe("GET /api/automations/reading-status", () => {
 
     const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
     expect(bookQuery?.where?.OR).toContainEqual({
-      readingProgresses: { some: expect.objectContaining({ kind: "PROGRESS" }) },
+      readingProgresses: { some: expect.objectContaining(READING_ROW_WHERE) },
     });
   });
 
@@ -96,7 +97,7 @@ describe("GET /api/automations/reading-status", () => {
     await GET(request());
 
     const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
-    expect(bookQuery?.select?.readingProgresses).toMatchObject({ where: { kind: "PROGRESS" } });
+    expect(bookQuery?.select?.readingProgresses).toMatchObject({ where: READING_ROW_WHERE });
   });
 
   it("bounds a book's progressBefore by its latest Restart", async () => {

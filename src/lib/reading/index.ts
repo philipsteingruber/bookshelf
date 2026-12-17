@@ -16,19 +16,16 @@ export {
   getDashboardMaxReadNextBooksCount,
   getDashboardRecentlyReadBooksCount,
 } from "./dashboard-utils";
-export { bookUpdateForDeletion, describeHistoryDeletion, historyDeletionEffect } from "./history-deletion-effect";
-export type { HistoryDeletionEffect, HistoryDeletionEntry } from "./history-deletion-effect";
-export { historyEntryDeletionRefusal } from "./history-entry-deletion";
-export type { DeletableHistoryEntry, HistoryDeletionContext } from "./history-entry-deletion";
+export { bookUpdateForDeletion, describeHistoryDeletion, planHistoryDeletion } from "./history-deletion";
+export type {
+  HistoryDeletionContext,
+  HistoryDeletionEffect,
+  HistoryDeletionEntry,
+  HistoryDeletionPlan,
+} from "./history-deletion";
 export { buildProgressHistoryRows } from "./progress-history-rows";
 export type { ProgressHistoryRow } from "./progress-history-rows";
-export {
-  currentAttemptReadingRows,
-  isHistoryMarker,
-  isReadingRow,
-  READING_ROW_WHERE,
-  readingRows,
-} from "./progress-kind";
+export { currentAttemptReadingRows, isReadingRow, READING_ROW_WHERE, readingRows } from "./progress-kind";
 export type { HistoryMarkerKind } from "./progress-kind";
 export { validateProgress } from "./progress-validation-utils";
 export {
@@ -62,7 +59,6 @@ export {
 export {
   calculateDailyStats,
   calculateOverallStats,
-  calculateReadingStats,
   calculateStreakDetails,
   calculateWeeklyStats,
   calculateYearlyStats,
