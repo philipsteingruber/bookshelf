@@ -97,6 +97,16 @@ export const readingRows = <TEntry extends KindEntry>(entries: TEntry[]): TEntry
 /** Prisma filter for entries that record reading: the database side of `isReadingRow`. */
 export const READING_ROW_WHERE = kindWhere("isReading") satisfies ReadingProgressWhereInput;
 
+/**
+ * Prisma relation query for a book's latest reading row, the one that dates its latest reading activity. Spread it
+ * into a `readingProgresses` include or select and add the fields to read.
+ */
+export const LATEST_READING_ROW_QUERY = {
+  where: READING_ROW_WHERE,
+  orderBy: { createdAt: "desc" },
+  take: 1,
+} as const satisfies { where: ReadingProgressWhereInput; orderBy: { createdAt: "desc" }; take: 1 };
+
 /** Whether a reading-progress entry sets the progress the book's next reading is credited from. */
 const isCreditBaseline = hasTrait("isCreditBaseline");
 

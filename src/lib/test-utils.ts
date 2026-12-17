@@ -4,6 +4,7 @@ import { vi } from "vitest";
 
 import type { PrismaClient, ReadingGoal, ReadingProgress, User } from "@/generated/prisma/client";
 import type { PrivacyMode } from "@/generated/prisma/enums";
+import type { ReadingProgressWhereInput } from "@/generated/prisma/models/ReadingProgress";
 import type { PrivacyGenre, PrivacyInput } from "@/lib/book";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { formatRelativeDateCompact } from "@/lib/reading";
@@ -175,6 +176,85 @@ export function createFakeReadingProgress(overrides: Partial<ReadingProgress> = 
     ...overrides,
   } as ReadingProgress;
 }
+
+/** The columns a fake reading-progress query can filter and sort on. */
+const QUERYABLE_PROGRESS_FIELDS = ["id", "userId", "bookId", "progress", "kind", "createdAt"] as const;
+type QueryableProgressField = (typeof QUERYABLE_PROGRESS_FIELDS)[number];
+type ScalarValue = string | number | Date;
+
+const isQueryableProgressField = (field: string): field is QueryableProgressField =>
+  (QUERYABLE_PROGRESS_FIELDS as readonly string[]).includes(field);
+
+const comparable = (value: ScalarValue): string | number => (value instanceof Date ? value.getTime() : value);
+
+const isScalarValue = (value: unknown): value is ScalarValue =>
+  typeof value === "string" || typeof value === "number" || value instanceof Date;
+
+/** Whether `value` passes one Prisma scalar filter: a plain value, or an object of `equals`/`in`/`lt`/`lte`/`gt`/`gte`. */
+const matchesScalarFilter = (value: ScalarValue, filter: unknown): boolean => {
+  if (isScalarValue(filter)) return comparable(value) === comparable(filter);
+  if (typeof filter !== "object" || filter === null) {
+    throw new Error(`Fake reading-progress query: unsupported filter ${String(filter)}`);
+  }
+  const actual = comparable(value);
+  return Object.entries(filter).every(([operator, operand]: [string, unknown]) => {
+    if (operator === "in" && Array.isArray(operand)) {
+      return operand.some((option: unknown) => isScalarValue(option) && comparable(option) === actual);
+    }
+    if (!isScalarValue(operand)) {
+      throw new Error(`Fake reading-progress query: unsupported operand for "${operator}"`);
+    }
+    const expected = comparable(operand);
+    switch (operator) {
+      case "equals":
+        return actual === expected;
+      case "lt":
+        return actual < expected;
+      case "lte":
+        return actual <= expected;
+      case "gt":
+        return actual > expected;
+      case "gte":
+        return actual >= expected;
+      default:
+        throw new Error(`Fake reading-progress query: unsupported operator "${operator}"`);
+    }
+  });
+};
+
+/**
+ * Whether a reading-progress entry matches a Prisma `where`, as the database would decide it. Covers the scalar
+ * filters the app uses on reading progress and throws on anything else, so a query the fake can't answer fails
+ * loudly rather than matching by accident.
+ */
+export const matchesReadingProgressWhere = (entry: ReadingProgress, where: ReadingProgressWhereInput = {}): boolean =>
+  Object.entries(where).every(([field, filter]: [string, unknown]) => {
+    if (filter === undefined) return true;
+    if (!isQueryableProgressField(field)) {
+      throw new Error(`Fake reading-progress query: unsupported field "${field}"`);
+    }
+    return matchesScalarFilter(entry[field], filter);
+  });
+
+/** The parts of a `readingProgress.findFirst` (or a `take: 1` relation query) a fake can answer. */
+export interface ReadingProgressLookup {
+  where?: ReadingProgressWhereInput;
+  orderBy?: Partial<Record<"createdAt" | "progress", "asc" | "desc">>;
+}
+
+/** A `readingProgress.findFirst` that answers each lookup like the database would, over `history`. */
+export const findFirstIn =
+  (history: ReadingProgress[]) =>
+  ({ where, orderBy }: ReadingProgressLookup): Promise<ReadingProgress | null> => {
+    const matches = history.filter((entry) => matchesReadingProgressWhere(entry, where));
+    const direction = (order: "asc" | "desc"): number => (order === "asc" ? 1 : -1);
+    const sorted = matches.toSorted((a, b) =>
+      orderBy?.progress
+        ? (a.progress - b.progress) * direction(orderBy.progress)
+        : (a.createdAt.getTime() - b.createdAt.getTime()) * direction(orderBy?.createdAt ?? "asc"),
+    );
+    return Promise.resolve(sorted[0] ?? null);
+  };
 
 export function createFakeReadingProgressWithProgressSinceLast(
   overrides: Partial<ReadingProgressWithProgressSinceLast> = {},

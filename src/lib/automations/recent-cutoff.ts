@@ -1,5 +1,8 @@
 import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
+import type { ReadingProgressWhereInput } from "@/generated/prisma/models/ReadingProgress";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+
 export const RECENT_WINDOWS = ["24h", "today"] as const;
 export type RecentWindow = (typeof RECENT_WINDOWS)[number];
 
@@ -17,3 +20,12 @@ export const getRecentCutoff = (window: RecentWindow, timeZone: string, now: Dat
   const today = formatInTimeZone(now, timeZone, "yyyy-MM-dd");
   return fromZonedTime(`${today}T00:00:00`, timeZone);
 };
+
+/**
+ * Prisma filter for the entries that make a book recently active: reading logged since `cutoff`. A history marker
+ * (an Abandonment or a Restart) is no reading activity, however recent.
+ */
+export const recentActivityWhere = (cutoff: Date): ReadingProgressWhereInput => ({
+  createdAt: { gte: cutoff },
+  ...READING_ROW_WHERE,
+});

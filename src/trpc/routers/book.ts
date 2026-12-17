@@ -26,7 +26,7 @@ import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
-import { READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
+import { LATEST_READING_ROW_QUERY, READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 
@@ -655,12 +655,7 @@ export const bookRouter = createTRPCRouter({
             take: 10,
             include: {
               ...BOOK_WITH_PRIVACY_INCLUDE,
-              readingProgresses: {
-                where: READING_ROW_WHERE,
-                take: 1,
-                orderBy: { createdAt: "desc" },
-                select: { createdAt: true },
-              },
+              readingProgresses: { ...LATEST_READING_ROW_QUERY, select: { createdAt: true } },
             },
           }),
           // The counts never include Private Books, whatever the lists show.
