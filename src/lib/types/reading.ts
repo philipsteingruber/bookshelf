@@ -32,12 +32,6 @@ export interface StreakDetails {
   isActiveToday: boolean;
   streakStart: Date | null;
 }
-export interface ReadingStats {
-  daily: DailyStats;
-  weekly: WeeklyStats;
-  overall: OverallStats;
-  streak: StreakDetails;
-}
 export interface ChartDataPoint {
   date: Date;
   displayDate: string;
