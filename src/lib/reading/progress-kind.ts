@@ -3,20 +3,14 @@ import type { ReadingProgressKind } from "@/generated/prisma/enums";
 import type { ReadingProgressWhereInput } from "@/generated/prisma/models/ReadingProgress";
 import { newestDate } from "@/lib/common/newest-date";
 
-/** What an entry of one kind means for its book (ADR 0006). Every predicate and filter below is read from these. */
+/** What an entry of one kind means for its book (ADR 0006). The shared predicates and filters are read from these. */
 interface KindTraits {
   /** Records reading: it makes a reading day, credits pages and dates "last read". Every other kind is a marker. */
   isReading: boolean;
-  /** Sets the progress the book's next reading is credited from. */
+  /** Sets the progress the book's next reading is credited from. A question about page credit, not about resets. */
   isCreditBaseline: boolean;
-  /** Erased when the book is reset to To Read or Read Next. */
+  /** Erased when the book is reset to To Read or Read Next. A question about what a reset keeps, not about credit. */
   erasedByReset: boolean;
-  /** An override moment for the syncs and the automations, like the To Read reset. */
-  isOverrideMoment: boolean;
-  /** Starts a new attempt at the book: the reading rows before it belong to an earlier attempt. */
-  startsAttempt: boolean;
-  /** Records that the book was abandoned. */
-  recordsAbandonment: boolean;
 }
 
 /**
@@ -30,30 +24,9 @@ interface KindTraits {
  *   after it count again, but no reading activity itself: it credits nothing (a drop) and makes no reading day.
  */
 const KIND_TRAITS = {
-  PROGRESS: {
-    isReading: true,
-    isCreditBaseline: true,
-    erasedByReset: true,
-    isOverrideMoment: false,
-    startsAttempt: false,
-    recordsAbandonment: false,
-  },
-  ABANDONMENT: {
-    isReading: false,
-    isCreditBaseline: false,
-    erasedByReset: false,
-    isOverrideMoment: true,
-    startsAttempt: false,
-    recordsAbandonment: true,
-  },
-  RESTART: {
-    isReading: false,
-    isCreditBaseline: true,
-    erasedByReset: true,
-    isOverrideMoment: true,
-    startsAttempt: true,
-    recordsAbandonment: false,
-  },
+  PROGRESS: { isReading: true, isCreditBaseline: true, erasedByReset: true },
+  ABANDONMENT: { isReading: false, isCreditBaseline: false, erasedByReset: false },
+  RESTART: { isReading: false, isCreditBaseline: true, erasedByReset: true },
 } as const satisfies Record<ReadingProgressKind, KindTraits>;
 
 type Trait = keyof KindTraits;
@@ -71,10 +44,8 @@ const kindsWith = (trait: Trait): ReadingProgressKind[] =>
 /** Prisma filter for the entries whose kind has `trait`: the database side of the in-memory predicates. */
 const kindWhere = (trait: Trait): { kind: { in: ReadingProgressKind[] } } => ({ kind: { in: kindsWith(trait) } });
 
-/** The kinds of entry that mark an event in a book's history rather than record reading. */
-export type HistoryMarkerKind = {
-  [Kind in keyof typeof KIND_TRAITS]: (typeof KIND_TRAITS)[Kind]["isReading"] extends true ? never : Kind;
-}[keyof typeof KIND_TRAITS];
+/** The kinds of entry that mark an event in a book's history rather than record reading: those that aren't reading. */
+export type HistoryMarkerKind = "ABANDONMENT" | "RESTART";
 
 /**
  * Whether a reading-progress entry marks an event in the book's history (an Abandonment or a Restart) rather than
@@ -124,13 +95,13 @@ export const CREDIT_BASELINE_WHERE = kindWhere("isCreditBaseline") satisfies Rea
 export const RESET_ERASED_WHERE = kindWhere("erasedByReset") satisfies ReadingProgressWhereInput;
 
 /** Whether a reading-progress entry is a Restart: the start of a new attempt at the book. */
-export const isRestartEntry = hasTrait("startsAttempt");
+export const isRestartEntry = (entry: KindEntry): boolean => entry.kind === "RESTART";
 
 /** Prisma filter for Restarts: the database side of `isRestartEntry`. */
-export const RESTART_WHERE = kindWhere("startsAttempt") satisfies ReadingProgressWhereInput;
+export const RESTART_WHERE = { kind: "RESTART" } satisfies ReadingProgressWhereInput;
 
 /** Whether a reading-progress entry is an Abandonment. */
-export const isAbandonmentEntry = hasTrait("recordsAbandonment");
+export const isAbandonmentEntry = (entry: KindEntry): boolean => entry.kind === "ABANDONMENT";
 
 type DatedEntry = Pick<ReadingProgress, "kind" | "createdAt">;
 
@@ -160,10 +131,10 @@ export const currentAttemptReadingRows = <TEntry extends DatedEntry>(entries: TE
 };
 
 /**
- * Prisma relation query for a book's override moments (Abandonments and Restarts), as the syncs' override gates
- * need them; read the result with `latestAbandonmentDate` and `latestRestartDate`.
+ * Prisma relation query for the dates of a book's history markers (Abandonments and Restarts), the override moments
+ * the syncs' gates need; read the result with `latestAbandonmentDate` and `latestRestartDate`.
  */
 export const HISTORY_MARKER_DATES_QUERY = {
-  where: kindWhere("isOverrideMoment"),
+  where: { kind: { in: ["ABANDONMENT", "RESTART"] satisfies HistoryMarkerKind[] } },
   select: { kind: true, createdAt: true },
 } satisfies { where: ReadingProgressWhereInput; select: { kind: true; createdAt: true } };

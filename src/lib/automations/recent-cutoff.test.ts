@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ReadingProgress } from "@/generated/prisma/client";
-import { createFakeReadingProgress, matchesReadingProgressWhere } from "@/lib/test-utils";
-
-import { getRecentCutoff, isRecentWindow, recentActivityWhere } from "./recent-cutoff";
+import { getRecentCutoff, isRecentWindow } from "./recent-cutoff";
 
 describe("getRecentCutoff", () => {
   // eslint-disable-next-line vitest/valid-title -- "24h" is the window's identifier, not a magic number
@@ -38,25 +35,5 @@ describe("getRecentCutoff", () => {
 describe("isRecentWindow", () => {
   it("rejects values outside the supported windows", () => {
     expect(isRecentWindow("week")).toBe(false);
-  });
-});
-
-describe("recentActivityWhere", () => {
-  const cutoff = new Date("2026-10-25T15:30:00Z");
-  const isRecentActivity = (entry: ReadingProgress): boolean =>
-    matchesReadingProgressWhere(entry, recentActivityWhere(cutoff));
-
-  it("counts progress logged at the cutoff as recent activity", () => {
-    expect(isRecentActivity(createFakeReadingProgress({ createdAt: cutoff }))).toBe(true);
-  });
-
-  it("leaves out progress logged before the cutoff", () => {
-    expect(isRecentActivity(createFakeReadingProgress({ createdAt: new Date("2026-10-25T15:29:59Z") }))).toBe(false);
-  });
-
-  it.each(["ABANDONMENT", "RESTART"] as const)("never counts a %s entry as recent activity", (kind) => {
-    expect(isRecentActivity(createFakeReadingProgress({ kind, createdAt: new Date("2026-10-26T08:00:00Z") }))).toBe(
-      false,
-    );
   });
 });

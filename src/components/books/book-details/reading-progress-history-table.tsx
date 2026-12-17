@@ -48,22 +48,24 @@ const ReadingProgressHistory = ({
 }): React.ReactElement => {
   const bookHistory = readingProgressHistory.filter((entry) => entry.bookId === book.id);
   const historyRows = buildProgressHistoryRows(bookHistory, timezone);
-  // Whether an entry may be deleted and what that does to the book, planned as the server plans it (ADR 0006)
-  const deletionPlan = (entryId: string): HistoryDeletionPlan | null => {
-    const entry = bookHistory.find((other) => other.id === entryId);
-    return entry ? planHistoryDeletion(entry, { bookStatus: book.status, history: bookHistory }) : null;
-  };
+  // Whether each entry may be deleted and what that does to the book, planned once per entry as the server plans it
+  // (ADR 0006)
+  const deletionPlans = new Map<string, HistoryDeletionPlan>(
+    bookHistory.map((entry) => [
+      entry.id,
+      planHistoryDeletion(entry, { bookStatus: book.status, history: bookHistory }),
+    ]),
+  );
   const canDelete = (entryId: string): boolean => {
-    const plan = deletionPlan(entryId);
-    return plan !== null && "effect" in plan;
-  };
-  const deletionDescription = (entryId: string): string | null => {
-    const plan = deletionPlan(entryId);
-    return plan && "effect" in plan ? describeHistoryDeletion(plan.effect) : null;
+    const plan = deletionPlans.get(entryId);
+    return plan !== undefined && "effect" in plan;
   };
 
   // markerKind is set when the entry is a history marker, whose deletion follows its own rules
   const [entryToDelete, setEntryToDelete] = useState<{ id: string; markerKind?: HistoryMarkerKind } | null>(null);
+  const planToDelete = entryToDelete ? deletionPlans.get(entryToDelete.id) : undefined;
+  const deletionDescription =
+    planToDelete && "effect" in planToDelete ? describeHistoryDeletion(planToDelete.effect) : null;
 
   const trpcUtils = trpc.useUtils();
   const { mutate: deleteReadingProgress, isPending: isDeleting } =
@@ -107,9 +109,7 @@ const ReadingProgressHistory = ({
                   : "Delete progress?"}
               </DialogTitle>
               <DialogDescription className="flex flex-col gap-y-1">
-                {entryToDelete && deletionDescription(entryToDelete.id) && (
-                  <span>{deletionDescription(entryToDelete.id)}</span>
-                )}
+                {deletionDescription && <span>{deletionDescription}</span>}
                 <span className="text-destructive">This cannot be undone.</span>
               </DialogDescription>
             </DialogHeader>

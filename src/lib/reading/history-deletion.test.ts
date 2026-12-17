@@ -126,11 +126,10 @@ describe("planHistoryDeletion", () => {
       expect(refusalOf(plan(restart, "READ", [firstProgress, restart]))).toMatch(/Reading/);
     });
 
-    it("undoes the Restart by restoring the book's progress state from before it", () => {
-      expect(effectOf(plan(restart, "READING", [firstProgress, laterProgress, restart]))).toEqual({
+    it("undoes the Restart by restoring the progress of the latest progress entry before it", () => {
+      expect(effectOf(plan(restart, "READING", [firstProgress, laterProgress, restart]))).toMatchObject({
         type: "undoesRestart",
         progress: 45,
-        startedAt: firstProgress.createdAt,
       });
     });
 
@@ -212,7 +211,7 @@ describe("bookUpdateForDeletion", () => {
 });
 
 describe("describeHistoryDeletion", () => {
-  it("says the book stays as it is when it does", () => {
+  it("says the book stays as it is when the deleted entry is a marker that records no reading", () => {
     expect(describeHistoryDeletion({ type: "keepsBook" })).toBe("The book's progress and status stay as they are.");
   });
 

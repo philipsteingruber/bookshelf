@@ -3,12 +3,12 @@ import type { NextRequest } from "next/server";
 
 import { resolveAutomationUser } from "@/lib/automations/auth";
 import { getProgressBefore } from "@/lib/automations/progress-before";
-import { getRecentCutoff, isRecentWindow, RECENT_WINDOWS, recentActivityWhere } from "@/lib/automations/recent-cutoff";
+import { getRecentCutoff, isRecentWindow, RECENT_WINDOWS } from "@/lib/automations/recent-cutoff";
 import { computeAutomationStreak } from "@/lib/automations/streak";
 import { logger, performanceLogger } from "@/lib/common/logger";
 import prisma from "@/lib/prisma";
 import { READING_STATS_BOOK_SELECT } from "@/lib/reading";
-import { LATEST_READING_ROW_QUERY, RESTART_WHERE } from "@/lib/reading/progress-kind";
+import { LATEST_READING_ROW_QUERY, READING_ROW_WHERE, RESTART_WHERE } from "@/lib/reading/progress-kind";
 
 /**
  * Read-only status for external personal-app widgets — currently just
@@ -72,7 +72,11 @@ export async function GET(req: NextRequest): Promise<Response> {
     prisma.book.findMany({
       where: {
         userId: user.id,
-        OR: [{ status: "READING" }, { readingProgresses: { some: recentActivityWhere(recentCutoff) } }],
+        // A history marker (an Abandonment or a Restart) is no reading activity, however recent
+        OR: [
+          { status: "READING" },
+          { readingProgresses: { some: { createdAt: { gte: recentCutoff }, ...READING_ROW_WHERE } } },
+        ],
       },
       take: 50,
       select: {
