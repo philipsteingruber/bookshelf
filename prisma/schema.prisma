@@ -204,9 +204,10 @@ model Book {
     @@index([userId, updatedAt])
 }
 
-// What a reading-progress entry records (ADR 0006). Every entry carries a progress value, so per-entry page
-// credit needs no special case: an ABANDONMENT entry carries the book's progress when it was abandoned
-// (no gain, no pages), and a RESTART entry carries 0 (a drop, so no pages; reading on from it credits again).
+// What a reading-progress entry records (ADR 0006). Page credit treats the kinds differently: PROGRESS entries
+// credit the gain over the previous credit baseline. A RESTART entry carries 0 and is a baseline (it credits
+// nothing, and reading on from it credits again). An ABANDONMENT entry carries the book's progress when it was
+// abandoned but is no baseline and credits nothing.
 enum ReadingProgressKind {
     PROGRESS
     ABANDONMENT

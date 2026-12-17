@@ -129,10 +129,8 @@ export function normalizeProgressPercent(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
-// Gates against the same latest override as shouldUpdateStatus. When the two
-// diverged, a reset book had its status correctly held at TO_READ while its
-// progress was silently reinflated from a source row that predated the reset
-// (see docs/kb/bookshelf.md, 2026-08-31).
+// Gates against the same latest override as shouldUpdateStatus, so a reset
+// book's progress isn't reinflated from a source row that predates the reset.
 //
 // A drop (sourceProgress below currentProgress) is never logged. That
 // includes a READ book whose source reports lower progress: rereads aren't
