@@ -39,7 +39,10 @@ export interface SyncOverrides {
   restartedAt: Date | null;
 }
 
-export const NO_OVERRIDES: SyncOverrides = { abandonedAt: null, resetAt: null, restartedAt: null };
+/** The newest moment the reader overrode the sync sources, null if they never did. */
+export function latestOverride({ abandonedAt, resetAt, restartedAt }: SyncOverrides): Date | null {
+  return newestDate(abandonedAt, resetAt, restartedAt);
+}
 
 /** What a sync source reports for a book: its progress percentage and when it last changed, either unknown. */
 export interface SourceSignal {
@@ -47,25 +50,30 @@ export interface SourceSignal {
   updatedAt: Date | null;
 }
 
+/**
+ * Whether the source's signal is newer than the reader's latest override. Trivially true when there is no override;
+ * false when there is one and the source timestamp is unknown, since then it can't be shown to be newer.
+ */
+function postdatesLatestOverride(source: SourceSignal, overrides: SyncOverrides): boolean {
+  const overriddenAt = latestOverride(overrides);
+  return overriddenAt === null || (source.updatedAt !== null && source.updatedAt > overriddenAt);
+}
+
 export function shouldUpdateStatus(
-  book: { status: ReadStatus; progress: number | null },
+  book: { status: ReadStatus; progress: number | null } & SyncOverrides,
   derived: ReadStatus,
   source: SourceSignal,
-  { abandonedAt, resetAt, restartedAt }: SyncOverrides,
 ): boolean {
   const current = book.status;
   const currentProgress = book.progress;
   const sourceProgress = source.progress;
-  const sourceUpdatedAt = source.updatedAt;
+  const sourceIsNewer = postdatesLatestOverride(source, book);
 
   // A Restart (ADR 0006) brings Bookshelf's progress back to 0 and the book
   // back to READING, but leaves Calibre/CWA and ABS holding the old position
-  // until the reader opens the book again. A source signal that isn't newer
-  // than the latest Restart predates it, so it can't finish, abandon or
-  // otherwise move the book. With a Restart set and no source timestamp,
-  // don't risk it. The DNF and reset gates below still apply on top, so the
-  // newest of the three overrides is the one that decides.
-  if (restartedAt !== null && (sourceUpdatedAt === null || sourceUpdatedAt <= restartedAt)) {
+  // until the reader opens the book again. A source signal that predates it
+  // can't finish, abandon or otherwise move the book.
+  if (book.restartedAt !== null && !sourceIsNewer) {
     return false;
   }
   // DNF and READ share a priority tier so neither sync source can silently
@@ -75,10 +83,11 @@ export function shouldUpdateStatus(
   // priority tie instead of folded into STATUS_PRIORITY.
   //
   // That resume is only genuine if the source's own progress signal is newer
-  // than the DNF decision. Without that check, a signal that already existed
-  // before the DNF (e.g. CWA's read_status left at "Read" from months ago)
-  // would silently clear a DNF that was never actually resumed. If either
-  // timestamp is unknown, don't risk a silent clear.
+  // than the DNF decision (and any later override). Without that check, a
+  // signal that already existed before the DNF (e.g. CWA's read_status left at
+  // "Read" from months ago) would silently clear a DNF that was never actually
+  // resumed. With no Abandonment entry or no source timestamp, don't risk a
+  // silent clear.
   //
   // A newer timestamp alone isn't enough either: an ABS client re-saving an
   // unchanged position bumps mediaProgress.lastUpdate with no reading at all,
@@ -87,7 +96,7 @@ export function shouldUpdateStatus(
   // along than Bookshelf. With no source percentage (CWA's "Read" checkbox
   // alone), the timestamp is the only signal there is, so it still decides.
   if (current === "DNF" && (derived === "READING" || derived === "READ")) {
-    const timestampNewer = abandonedAt !== null && sourceUpdatedAt !== null && sourceUpdatedAt > abandonedAt;
+    const timestampNewer = book.abandonedAt !== null && sourceIsNewer;
     if (sourceProgress === null || currentProgress === null) {
       return timestampNewer;
     }
@@ -105,8 +114,8 @@ export function shouldUpdateStatus(
   // and that ordinary "starting a new book" case must keep working. So this
   // only gates when a reset actually happened (resetAt !== null); otherwise
   // it falls through to the same unconditional promotion as before.
-  if (current === "TO_READ" && (derived === "READING" || derived === "READ") && resetAt !== null) {
-    return sourceUpdatedAt !== null && sourceUpdatedAt > resetAt;
+  if (current === "TO_READ" && (derived === "READING" || derived === "READ") && book.resetAt !== null) {
+    return sourceIsNewer;
   }
   return statusPriority(derived) > statusPriority(current);
 }
@@ -120,38 +129,21 @@ export function normalizeProgressPercent(value: number): number {
   return Math.round(value * 10_000) / 10_000;
 }
 
-// Takes the same SyncOverrides as shouldUpdateStatus. The two functions
-// gate the same stale-source-signal problem against the same markers; when
-// they diverged, a reset book had its status correctly held at TO_READ while
-// its progress was silently reinflated from a source row that predated the
-// reset (see docs/kb/bookshelf.md, 2026-08-31).
+// Gates against the same latest override as shouldUpdateStatus. When the two
+// diverged, a reset book had its status correctly held at TO_READ while its
+// progress was silently reinflated from a source row that predated the reset
+// (see docs/kb/bookshelf.md, 2026-08-31).
 //
 // A drop (sourceProgress below currentProgress) is never logged. That
 // includes a READ book whose source reports lower progress: rereads aren't
 // supported (docs/adr/0002-remove-rereads.md), so the drop is ignored.
-export function shouldLogProgress(
-  source: SourceSignal,
-  currentProgress: number,
-  { abandonedAt, resetAt, restartedAt }: SyncOverrides = NO_OVERRIDES,
-): boolean {
-  if (source.progress === null || source.progress <= currentProgress) return false;
-  // Each of these markers records a moment the user deliberately overrode
-  // what the sync sources say: abandoned a book (its latest Abandonment
-  // entry, which outlives the DNF status per ADR 0006), reset it to TO_READ (which
-  // WIPES progress to 0, reopening the bare `source.progress >
-  // currentProgress` comparison above), or Restarted it (which brings
-  // progress back to 0 the same way, ADR 0006). None touches Calibre/CWA or ABS,
-  // so the source keeps reporting whatever it held beforehand — and that
-  // stale value must not be replayed as new progress.
-  //
-  // The newest marker wins: the source's own signal has to postdate every
-  // override, not just the most recently added one. If any marker is set and
-  // the source timestamp is unknown, don't risk it.
-  const overriddenAt = newestDate(abandonedAt, resetAt, restartedAt);
-  if (overriddenAt !== null) {
-    return source.updatedAt !== null && source.updatedAt > overriddenAt;
-  }
-  return true;
+export function shouldLogProgress(source: SourceSignal, book: { progress: number } & SyncOverrides): boolean {
+  if (source.progress === null || source.progress <= book.progress) return false;
+  // A reset or Restart wipes Bookshelf's progress to 0, reopening the bare
+  // comparison above, while the source keeps reporting whatever it held
+  // beforehand. That stale value must not be replayed as new progress, so the
+  // source's signal has to postdate every override.
+  return postdatesLatestOverride(source, book);
 }
 
 export function deriveAbsStatus(progressPercent: number, isFinished: boolean): ReadStatus {
