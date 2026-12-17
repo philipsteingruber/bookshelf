@@ -24,12 +24,11 @@ import { calculatePagesFromProgress, roundToTwoDecimals } from "@/lib/book";
 import { handleTRPCError } from "@/lib/common";
 import {
   buildProgressHistoryRows,
-  type DeletableHistoryEntry,
   describeHistoryDeletion,
   formatRelativeDatePrecise,
-  historyDeletionEffect,
+  type HistoryDeletionPlan,
   type HistoryMarkerKind,
-  historyEntryDeletionRefusal,
+  planHistoryDeletion,
 } from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -49,15 +48,18 @@ const ReadingProgressHistory = ({
 }): React.ReactElement => {
   const bookHistory = readingProgressHistory.filter((entry) => entry.bookId === book.id);
   const historyRows = buildProgressHistoryRows(bookHistory, timezone);
-  const canDeleteMarker = (marker: DeletableHistoryEntry): boolean =>
-    historyEntryDeletionRefusal(marker, { bookStatus: book.status, history: bookHistory }) === null;
-
-  // What deleting an entry does to the book, decided by the same rules the server applies (ADR 0006)
-  const deletionDescription = (entryId: string): string | null => {
+  // Whether an entry may be deleted and what that does to the book, planned as the server plans it (ADR 0006)
+  const deletionPlan = (entryId: string): HistoryDeletionPlan | null => {
     const entry = bookHistory.find((other) => other.id === entryId);
-    return entry
-      ? describeHistoryDeletion(historyDeletionEffect(entry, { bookStatus: book.status, history: bookHistory }))
-      : null;
+    return entry ? planHistoryDeletion(entry, { bookStatus: book.status, history: bookHistory }) : null;
+  };
+  const canDelete = (entryId: string): boolean => {
+    const plan = deletionPlan(entryId);
+    return plan !== null && "effect" in plan;
+  };
+  const deletionDescription = (entryId: string): string | null => {
+    const plan = deletionPlan(entryId);
+    return plan && "effect" in plan ? describeHistoryDeletion(plan.effect) : null;
   };
 
   // markerKind is set when the entry is a history marker, whose deletion follows its own rules
@@ -151,7 +153,7 @@ const ReadingProgressHistory = ({
                     <TableCell className="w-20 py-0.5" />
                     <TableCell className="hidden py-0.5 md:table-cell" />
                     <TableCell className="py-0.5">
-                      {canDeleteMarker(row) && (
+                      {canDelete(row.id) && (
                         <Button
                           variant={"destructive"}
                           size={"icon"}

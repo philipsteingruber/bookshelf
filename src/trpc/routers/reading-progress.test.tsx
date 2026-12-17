@@ -550,7 +550,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockDelete = vi.fn().mockResolvedValue(fakeReadingProgress);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -558,7 +557,7 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: mockDelete,
             findFirst: vi.fn().mockResolvedValue(null),
-            findMany: vi.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
             update: vi.fn().mockResolvedValue(fakeBook),
@@ -594,7 +593,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(secondReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([firstReadingProgress, secondReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 25 });
       vi.mocked(mockDb.$transaction).mockImplementation((callback) => {
@@ -602,7 +600,7 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: vi.fn().mockResolvedValue(secondReadingProgress),
             findFirst: vi.fn().mockResolvedValue(firstReadingProgress),
-            findMany: vi.fn().mockResolvedValue([firstReadingProgress]),
+            findMany: vi.fn().mockResolvedValue([firstReadingProgress, secondReadingProgress]),
           },
           book: {
             update: mockUpdate,
@@ -644,12 +642,14 @@ describe("readingProgressRouter", () => {
         createdAt: new Date("2025-03-01T12:00:00Z"),
       });
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(deleted);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([earlier, deleted, abandonment]);
 
       const update = vi.fn();
       vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
         callback({
-          readingProgress: { delete: vi.fn().mockResolvedValue(deleted) },
+          readingProgress: {
+            delete: vi.fn().mockResolvedValue(deleted),
+            findMany: vi.fn().mockResolvedValue([earlier, deleted, abandonment]),
+          },
           book: { update },
         } as unknown as PrismaClient),
       );
@@ -670,7 +670,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 0 });
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -678,7 +677,7 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: vi.fn().mockResolvedValue(fakeReadingProgress),
             findFirst: vi.fn().mockResolvedValue(null), // No remaining entries
-            findMany: vi.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
             update: mockUpdate,
@@ -706,7 +705,6 @@ describe("readingProgressRouter", () => {
       });
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(fakeReadingProgress);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgress]);
 
       const mockUpdate = vi.fn().mockResolvedValue({ ...fakeBook, progress: 0, status: "TO_READ" });
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
@@ -714,7 +712,7 @@ describe("readingProgressRouter", () => {
           readingProgress: {
             delete: vi.fn().mockResolvedValue(fakeReadingProgress),
             findFirst: vi.fn().mockResolvedValue(null), // No remaining entries
-            findMany: vi.fn().mockResolvedValue([]),
+            findMany: vi.fn().mockResolvedValue([fakeReadingProgress]),
           },
           book: {
             update: mockUpdate,
@@ -758,11 +756,14 @@ describe("readingProgressRouter", () => {
       const deleteAfterRestart = async (remaining: ReadingProgress[]): Promise<ReturnType<typeof vi.fn>> => {
         const { mockDb, caller } = createMockCaller(readingProgressRouter);
         vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(afterRestart);
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([...remaining, afterRestart]);
         const update = vi.fn();
         vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
           callback({
-            readingProgress: { delete: vi.fn().mockResolvedValue(afterRestart), findFirst: findFirstIn(remaining) },
+            readingProgress: {
+              delete: vi.fn().mockResolvedValue(afterRestart),
+              findFirst: findFirstIn(remaining),
+              findMany: vi.fn().mockResolvedValue([...remaining, afterRestart]),
+            },
             book: { update },
           } as unknown as PrismaClient),
         );
@@ -807,13 +808,15 @@ describe("readingProgressRouter", () => {
         vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(
           createFakeReadingProgressWithBook({ ...deleted, book: fakeBook }),
         );
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(history);
-
         const deleteEntry = vi.fn().mockResolvedValue(deleted);
         const updateBook = vi.fn();
         vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
           callback({
-            readingProgress: { delete: deleteEntry, findFirst: vi.fn().mockResolvedValue(null) },
+            readingProgress: {
+              delete: deleteEntry,
+              findFirst: vi.fn().mockResolvedValue(null),
+              findMany: vi.fn().mockResolvedValue(history),
+            },
             book: { update: updateBook },
           } as unknown as PrismaClient),
         );
@@ -906,14 +909,17 @@ describe("readingProgressRouter", () => {
             book: restartedBook,
           }),
         );
-        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(bookHistory);
-
         const createEntry = vi.fn();
         const deleteEntry = vi.fn().mockResolvedValue(restart);
         const updateBook = vi.fn();
         vi.mocked(mockDb.$transaction).mockImplementation((callback) =>
           callback({
-            readingProgress: { create: createEntry, delete: deleteEntry, findFirst: findFirstIn(bookHistory) },
+            readingProgress: {
+              create: createEntry,
+              delete: deleteEntry,
+              findFirst: findFirstIn(bookHistory),
+              findMany: vi.fn().mockResolvedValue(bookHistory),
+            },
             book: { update: updateBook },
           } as unknown as PrismaClient),
         );
