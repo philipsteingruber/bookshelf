@@ -36,11 +36,9 @@ export interface BookUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
-  // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run (ADR 0006).
+  // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run, carrying the book's
+  // progress as written (ADR 0006).
   recordAbandonment: boolean;
-  // The progress that Abandonment carries: the progress this run logs for the book, if any, which is applied
-  // before the Abandonment is recorded (as in `newBookHistory`), or else the book's own progress.
-  abandonmentProgress: number;
 }
 
 /**
@@ -181,7 +179,6 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newStartedAt,
         newFinishedAt,
         recordAbandonment: isAbandonment(bookshelfBook.status, newStatus),
-        abandonmentProgress: loggedProgress ?? bookshelfBook.progress,
       });
     }
 
