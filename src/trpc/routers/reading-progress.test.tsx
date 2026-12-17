@@ -876,7 +876,7 @@ describe("readingProgressRouter", () => {
       });
       const abandonment = createFakeReadingProgress({
         id: "abandoned",
-        progress: 45,
+        progress: 60,
         kind: "ABANDONMENT",
         createdAt: abandonedAt,
       });
@@ -945,24 +945,45 @@ describe("readingProgressRouter", () => {
         expect(updateBook.mock.calls[0][0].data.status).toBe("READING");
       });
 
-      it("makes the book DNF again when the Restart directly follows an Abandonment", async () => {
+      it("leaves a book restarted from DNF Reading", async () => {
         const { caller, updateBook } = setUp([firstProgress, laterProgress, abandonment, restart]);
-
-        await caller.deleteReadingProgressInstance(restart.id);
-
-        expect(updateBook.mock.calls[0][0].data.status).toBe("DNF");
-      });
-
-      it("makes the book Reading again when it was restarted from Reading after being resumed from DNF", async () => {
-        const restartFromReading = { ...restart, restartedFrom: "READING" as const };
-        const { caller, updateBook } = setUp([firstProgress, abandonment, restartFromReading]);
 
         await caller.deleteReadingProgressInstance(restart.id);
 
         expect(updateBook.mock.calls[0][0].data.status).toBe("READING");
       });
 
-      it("records no new Abandonment when the book returns to DNF", async () => {
+      it("restores a book restarted from DNF to the progress of its last progress entry before the Restart", async () => {
+        const { caller, updateBook } = setUp([firstProgress, laterProgress, abandonment, restart]);
+
+        await caller.deleteReadingProgressInstance(restart.id);
+
+        expect(updateBook.mock.calls[0][0].data.progress).toBe(laterProgress.progress);
+      });
+
+      it("restores zero progress when the Restart directly follows an earlier Restart", async () => {
+        const previousRestart = createFakeReadingProgress({
+          id: "previous-restart",
+          progress: 0,
+          kind: "RESTART",
+          createdAt: new Date("2025-04-01T12:00:00Z"),
+        });
+        const { caller, updateBook } = setUp([firstProgress, laterProgress, previousRestart, restart]);
+
+        await caller.deleteReadingProgressInstance(restart.id);
+
+        expect(updateBook.mock.calls[0][0].data.progress).toBe(0);
+      });
+
+      it("keeps the Abandonments before the Restart", async () => {
+        const { caller, deleteEntry } = setUp([firstProgress, laterProgress, abandonment, restart]);
+
+        await caller.deleteReadingProgressInstance(restart.id);
+
+        expect(deleteEntry.mock.calls).toEqual([[{ where: { id: restart.id } }]]);
+      });
+
+      it("records no new Abandonment when a book restarted from DNF is undone", async () => {
         const { caller, createEntry } = setUp([firstProgress, laterProgress, abandonment, restart]);
 
         await caller.deleteReadingProgressInstance(restart.id);

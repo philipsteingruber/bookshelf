@@ -190,7 +190,7 @@ export const readingProgressRouter = createTRPCRouter({
 
       const bookHistory = await ctx.db.readingProgress.findMany({
         where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
-        select: { id: true, kind: true, progress: true, restartedFrom: true, createdAt: true },
+        select: { id: true, kind: true, progress: true, createdAt: true },
       });
       const refusal = historyEntryDeletionRefusal(readingProgressToDelete, {
         bookStatus: readingProgressToDelete.book.status,
