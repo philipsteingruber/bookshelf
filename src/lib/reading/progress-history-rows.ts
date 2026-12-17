@@ -1,7 +1,7 @@
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types/reading";
 
 import { aggregateByDay } from "./chart-utils";
-import { type HistoryMarkerKind, readingRows } from "./progress-kind";
+import { type HistoryMarkerKind, historyMarkers, isRestartEntry, readingRows } from "./progress-kind";
 
 /** One row of a book's reading-history table: a day's progress, or a marker (its kind says which event). */
 export type ProgressHistoryRow =
@@ -21,7 +21,7 @@ export const buildProgressHistoryRows = (
   timezone: string,
 ): ProgressHistoryRow[] => {
   const progressDays = aggregateByDay(readingRows(history), timezone);
-  const restartTimes = history.filter((entry) => entry.kind === "RESTART").map((entry) => entry.createdAt.getTime());
+  const restartTimes = history.filter(isRestartEntry).map((entry) => entry.createdAt.getTime());
 
   const progressRows = progressDays.flatMap((entry, index): ProgressHistoryRow[] => {
     if (entry.progress === 0) return [];
@@ -35,8 +35,8 @@ export const buildProgressHistoryRows = (
     return [{ type: "progress", id: entry.id, entry: { ...entry, progressSinceLast: entry.progress - baseline } }];
   });
 
-  const markerRows = history.flatMap(({ kind, id, createdAt }): ProgressHistoryRow[] =>
-    kind === "PROGRESS" ? [] : [{ type: "marker", kind, id, createdAt }],
+  const markerRows = historyMarkers(history).map(
+    ({ kind, id, createdAt }): ProgressHistoryRow => ({ type: "marker", kind, id, createdAt }),
   );
 
   return [...progressRows, ...markerRows].sort((a, b) => createdAtOf(a).getTime() - createdAtOf(b).getTime());

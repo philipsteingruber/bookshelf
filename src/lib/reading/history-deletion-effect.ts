@@ -1,7 +1,7 @@
 import type { ReadingProgress } from "@/generated/prisma/client";
 import type { ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
 
-import { currentAttemptReadingRows, latestMarkerDate } from "./progress-kind";
+import { currentAttemptReadingRows, latestRestartDate } from "./progress-kind";
 import { stateBeforeRestart } from "./restart-undo";
 
 /** The fields of a reading-history entry that deciding what its deletion does looks at. */
@@ -35,8 +35,7 @@ const DELETION_EFFECTS: Record<ReadingProgressKind, DeletionEffectRule> = {
       return { type: "updatesProgress", progress: Math.max(...attemptRows.map((row) => row.progress)) };
     }
     // A restarted book stays Reading at the Restart's 0; a DNF or Read book keeps its status
-    const backToToRead =
-      latestMarkerDate(remaining, "RESTART") === null && bookStatus !== "DNF" && bookStatus !== "READ";
+    const backToToRead = latestRestartDate(remaining) === null && bookStatus !== "DNF" && bookStatus !== "READ";
     return backToToRead ? { type: "resetsBook", progress: 0, status: "TO_READ" } : { type: "resetsBook", progress: 0 };
   },
   ABANDONMENT: () => ({ type: "keepsBook" }),

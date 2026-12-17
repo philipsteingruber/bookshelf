@@ -18,7 +18,7 @@ import {
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
 import { abandonmentEntry } from "@/lib/reading/abandonment";
-import { HISTORY_MARKER_DATES_QUERY, latestMarkerDate } from "@/lib/reading/progress-kind";
+import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -548,8 +548,8 @@ async function main(): Promise<void> {
       calibreBooks,
       bookshelfBooks.map(({ readingProgresses, ...b }) => ({
         ...b,
-        abandonedAt: latestMarkerDate(readingProgresses, "ABANDONMENT"),
-        restartedAt: latestMarkerDate(readingProgresses, "RESTART"),
+        abandonedAt: latestAbandonmentDate(readingProgresses),
+        restartedAt: latestRestartDate(readingProgresses),
         genres: b.genres.map((g) => g.name),
       })),
     );

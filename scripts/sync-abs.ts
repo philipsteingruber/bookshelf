@@ -13,7 +13,7 @@ import {
   type AbsSyncResults,
 } from "./lib/abs-sync-results";
 import prisma from "@/lib/prisma";
-import { HISTORY_MARKER_DATES_QUERY, latestMarkerDate } from "@/lib/reading/progress-kind";
+import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
 // ─── Output ───────────────────────────────────────────────────────────────────
 
@@ -193,8 +193,8 @@ async function main(): Promise<void> {
     absBooks,
     bookshelfBooks.map(({ readingProgresses, ...b }) => ({
       ...b,
-      abandonedAt: latestMarkerDate(readingProgresses, "ABANDONMENT"),
-      restartedAt: latestMarkerDate(readingProgresses, "RESTART"),
+      abandonedAt: latestAbandonmentDate(readingProgresses),
+      restartedAt: latestRestartDate(readingProgresses),
     })),
   );
   printResults(results, apply);

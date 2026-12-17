@@ -7,7 +7,7 @@ import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { bookUpdateForDeletion, historyDeletionEffect } from "@/lib/reading/history-deletion-effect";
 import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
-import { CREDIT_BASELINE_WHERE, isReadingRow } from "@/lib/reading/progress-kind";
+import { CREDIT_BASELINE_WHERE, isReadingRow, isRestartEntry } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -336,7 +336,7 @@ export const readingProgressRouter = createTRPCRouter({
       // A Restart after the entry drops to 0 whatever the entry says, so it sets no upper bound
       if (
         nextReadingProgressInstance &&
-        nextReadingProgressInstance.kind !== "RESTART" &&
+        !isRestartEntry(nextReadingProgressInstance) &&
         input.newProgress >= nextReadingProgressInstance.progress
       ) {
         ctx.logger.warn(
