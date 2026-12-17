@@ -115,24 +115,27 @@ export async function GET(req: NextRequest): Promise<Response> {
   // "Vengeful Spirit" showed one despite its last log being 4 days old).
   // One small query per recently active book, usually a handful.
   const books = await Promise.all(
-    booksRaw.map(async ({ id, title, author, progress, status, isbn, resetAt, readingProgresses }) => ({
-      id,
-      title,
-      author,
-      progress,
-      status,
-      isbn,
-      progressBefore: await getProgressBefore(
-        prisma,
-        {
-          id,
-          resetAt,
-          restartedAt: restartedAtByBook.get(id) ?? null,
-          latestProgressAt: readingProgresses[0]?.createdAt,
-        },
-        recentCutoff,
-      ),
-    })),
+    booksRaw.map(async ({ id, title, author, progress, status, isbn, resetAt, readingProgresses }) => {
+      const restartedAt = restartedAtByBook.get(id) ?? null;
+      return {
+        id,
+        title,
+        author,
+        progress,
+        status,
+        isbn,
+        progressBefore: await getProgressBefore(
+          prisma,
+          { id, resetAt, restartedAt, latestProgressAt: readingProgresses[0]?.createdAt },
+          recentCutoff,
+        ),
+        // For Concordance: after a Restart, CWA and ABS keep the old position
+        // until the book is opened again, so a position write whose leading
+        // side is no newer than this would carry the old attempt into the new
+        // one. Serialised as an ISO string.
+        restartedAt,
+      };
+    }),
   );
 
   timer.end({ window: recentWindow, bookCount: books.length });
