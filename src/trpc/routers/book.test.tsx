@@ -296,6 +296,25 @@ describe("bookRouter", () => {
       });
     });
 
+    it("looks for an existing 0% baseline among logged progress only, never among Abandonment entries", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      const fakeBook = createFakeBook({ status: "DNF", progress: 0 });
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
+
+      const findFirst = vi.fn().mockResolvedValue(null);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+        callback({
+          readingProgress: { findFirst, create: vi.fn() },
+          book: { update: vi.fn().mockResolvedValue({ ...fakeBook, status: "READING" }) },
+        } as unknown as typeof mockDb),
+      );
+
+      await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READING" });
+
+      expect(findFirst).toHaveBeenCalledWith({ where: { bookId: fakeBook.id, progress: 0, kind: "PROGRESS" } });
+    });
+
     it("does not create duplicate 0% ReadingProgress entry if one already exists", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -371,67 +390,36 @@ describe("bookRouter", () => {
       expect(result.updatedBook.progress).toEqual(0);
     });
 
-    it("deletes all ReadingProgress entries when status changes to TO_READ", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
+    it.each(["TO_READ", "READ_NEXT"] as const)(
+      "erases every history entry except its Abandonments when a book moves to %s",
+      async (newStatus) => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
 
-      const fakeBook = createFakeBook({ status: "READING", progress: 50 });
-      const updatedBook = createFakeBook({ status: "TO_READ", progress: 0 });
+        const fakeBook = createFakeBook({ status: "READING", progress: 50 });
+        const updatedBook = createFakeBook({ status: newStatus, progress: 0 });
 
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
+        vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
 
-      const mockDeleteMany = vi.fn().mockResolvedValue({ count: 3 });
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            deleteMany: mockDeleteMany,
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as typeof mockDb;
-        return callback(fakeTxClient);
-      });
+        const mockDeleteMany = vi.fn().mockResolvedValue({ count: 3 });
+        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
+          const fakeTxClient = {
+            readingProgress: {
+              deleteMany: mockDeleteMany,
+            },
+            book: {
+              update: vi.fn().mockResolvedValue(updatedBook),
+            },
+          } as unknown as typeof mockDb;
+          return callback(fakeTxClient);
+        });
 
-      await caller.updateReadingStatus({
-        bookId: fakeBook.id,
-        newStatus: "TO_READ",
-      });
+        await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus });
 
-      expect(mockDeleteMany).toHaveBeenCalledWith({
-        where: { bookId: fakeBook.id },
-      });
-    });
-
-    it("deletes all ReadingProgress entries when status changes to READ_NEXT", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook = createFakeBook({ status: "READING", progress: 50 });
-      const updatedBook = createFakeBook({ status: "READ_NEXT", progress: 0 });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-
-      const mockDeleteMany = vi.fn().mockResolvedValue({ count: 3 });
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            deleteMany: mockDeleteMany,
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as typeof mockDb;
-        return callback(fakeTxClient);
-      });
-
-      await caller.updateReadingStatus({
-        bookId: fakeBook.id,
-        newStatus: "READ_NEXT",
-      });
-
-      expect(mockDeleteMany).toHaveBeenCalledWith({
-        where: { bookId: fakeBook.id },
-      });
-    });
+        expect(mockDeleteMany).toHaveBeenCalledWith({
+          where: { bookId: fakeBook.id, kind: { in: ["PROGRESS", "RESTART"] } },
+        });
+      },
+    );
 
     it("throws error when book not found", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
@@ -464,7 +452,6 @@ describe("bookRouter", () => {
 
     describe("status dates", () => {
       const finishedAt = new Date("2025-09-12T19:00:00Z");
-      const dnfAt = new Date("2025-10-03T08:00:00Z");
 
       function mockStatusTransaction(
         mockDb: ReturnType<typeof createMockCaller>["mockDb"],
@@ -522,28 +509,165 @@ describe("bookRouter", () => {
 
         expect(update.mock.calls[0][0].data).not.toHaveProperty("finishedAt");
       });
+    });
 
-      it("keeps the existing dnfAt when DNF is re-submitted for a DNF book", async () => {
+    describe("abandonment history", () => {
+      function mockAbandonmentTransaction(
+        mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+        book: ReturnType<typeof createFakeBook>,
+      ): { update: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> } {
+        const update = vi.fn().mockResolvedValue(book);
+        const create = vi.fn();
+        vi.mocked(mockDb.book.findUnique).mockResolvedValue(book);
+        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+          callback({
+            book: { update },
+            readingProgress: {
+              findFirst: vi.fn().mockResolvedValue(null),
+              create,
+              deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+            },
+          } as unknown as typeof mockDb),
+        );
+        return { update, create };
+      }
+
+      it("records one Abandonment entry carrying the book's progress when a Reading book is marked DNF", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "DNF", dnfAt, progress: 30 }));
+        const { create } = mockAbandonmentTransaction(mockDb, createFakeBook({ status: "READING", progress: 30 }));
 
         await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
 
-        expect(update.mock.calls[0][0].data).not.toHaveProperty("dnfAt");
+        expect(create.mock.calls).toEqual([
+          [{ data: expect.objectContaining({ bookId: 1, progress: 30, kind: "ABANDONMENT" }) }],
+        ]);
       });
 
-      it("clears dnfAt when a DNF book moves to READING", async () => {
+      it("dates the Abandonment entry to the moment the book is marked DNF", async () => {
+        const markedAt = new Date("2026-12-16T09:30:00Z");
+        vi.useFakeTimers({ now: markedAt, toFake: ["Date"] });
+        try {
+          const { mockDb, caller } = createMockCaller(bookRouter);
+          const { create } = mockAbandonmentTransaction(mockDb, createFakeBook({ status: "READING", progress: 30 }));
+
+          await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
+
+          expect(create.mock.calls[0][0].data.createdAt).toEqual(markedAt);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("records no Abandonment entry when DNF is re-submitted for a DNF book", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
-        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "DNF", dnfAt, progress: 30 }));
+        const { create } = mockAbandonmentTransaction(mockDb, createFakeBook({ status: "DNF", progress: 30 }));
 
-        await caller.updateReadingStatus({ bookId: 1, newStatus: "READING" });
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "DNF" });
 
-        expect(update).toHaveBeenCalledWith(
-          expect.objectContaining({ data: expect.objectContaining({ dnfAt: null }) }),
-        );
+        expect(create).not.toHaveBeenCalled();
       });
     });
   });
+
+  describe("restartBook", () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    function mockRestartTransaction(
+      mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+      book: ReturnType<typeof createFakeBook>,
+    ): {
+      update: ReturnType<typeof vi.fn>;
+      create: ReturnType<typeof vi.fn>;
+      deleteMany: ReturnType<typeof vi.fn>;
+      deleteOne: ReturnType<typeof vi.fn>;
+    } {
+      const update = vi.fn().mockImplementation(({ data }) => Promise.resolve({ ...book, ...data }));
+      const create = vi.fn();
+      const deleteMany = vi.fn();
+      const deleteOne = vi.fn();
+      vi.mocked(mockDb.book.findUnique).mockResolvedValue(book);
+      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+        callback({
+          book: { update },
+          readingProgress: { create, deleteMany, delete: deleteOne },
+        } as unknown as typeof mockDb),
+      );
+      return { update, create, deleteMany, deleteOne };
+    }
+
+    it.each(["DNF", "READING"] as const)("makes a %s book Reading at 0%%", async (status) => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      mockRestartTransaction(mockDb, createFakeBook({ status, progress: 60 }));
+
+      const { updatedBook } = await caller.restartBook({ bookId: 1 });
+
+      expect({ status: updatedBook.status, progress: updatedBook.progress }).toEqual({
+        status: "READING",
+        progress: 0,
+      });
+    });
+
+    it("records a Restart entry carrying 0 progress", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      const { create } = mockRestartTransaction(mockDb, createFakeBook({ status: "DNF", progress: 60 }));
+
+      await caller.restartBook({ bookId: 1 });
+
+      expect(create.mock.calls).toEqual([
+        [{ data: expect.objectContaining({ bookId: 1, progress: 0, kind: "RESTART" }) }],
+      ]);
+    });
+
+    it.each(["DNF", "READING"] as const)(
+      "records on the Restart entry that the book was restarted from %s",
+      async (status) => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const { create } = mockRestartTransaction(mockDb, createFakeBook({ status, progress: 60 }));
+
+        await caller.restartBook({ bookId: 1 });
+
+        expect(create.mock.calls[0][0].data.restartedFrom).toBe(status);
+      },
+    );
+
+    it("dates the book's start to the Restart", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      const { update, create } = mockRestartTransaction(
+        mockDb,
+        createFakeBook({ status: "READING", progress: 60, startedAt: new Date("2024-01-01T12:00:00Z") }),
+      );
+
+      await caller.restartBook({ bookId: 1 });
+
+      expect(update.mock.calls[0][0].data.startedAt).toEqual(create.mock.calls[0][0].data.createdAt);
+    });
+
+    it.each(["DNF", "READING"] as const)("keeps every earlier entry of a %s book", async (status) => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      const { deleteMany, deleteOne } = mockRestartTransaction(mockDb, createFakeBook({ status, progress: 60 }));
+
+      await caller.restartBook({ bookId: 1 });
+
+      expect([...deleteMany.mock.calls, ...deleteOne.mock.calls]).toEqual([]);
+    });
+
+    it.each(["READ", "TO_READ", "READ_NEXT"] as const)("refuses to restart a %s book", async (status) => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      mockRestartTransaction(mockDb, createFakeBook({ status, progress: status === "READ" ? 100 : 0 }));
+
+      await expect(caller.restartBook({ bookId: 1 })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    });
+
+    it("records nothing when the restart is refused", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      const { create, update } = mockRestartTransaction(mockDb, createFakeBook({ status: "READ", progress: 100 }));
+
+      await caller.restartBook({ bookId: 1 }).catch(() => undefined);
+
+      expect([...create.mock.calls, ...update.mock.calls]).toEqual([]);
+    });
+  });
+
   describe("updatePageCount", () => {
     beforeEach(() => vi.clearAllMocks());
 
@@ -1194,6 +1318,23 @@ describe("bookRouter", () => {
               take: 1,
               orderBy: { createdAt: "desc" },
             }),
+          }),
+        }),
+      );
+    });
+
+    it("sorts reading books by their latest logged progress, never by an Abandonment entry", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks();
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ status: "READING" }),
+          include: expect.objectContaining({
+            readingProgresses: expect.objectContaining({ where: { kind: "PROGRESS" } }),
           }),
         }),
       );

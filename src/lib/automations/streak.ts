@@ -1,4 +1,5 @@
 import type { User } from "@/generated/prisma/client";
+import { readingRows } from "@/lib/reading/progress-kind";
 import { calculateStreakDetails } from "@/lib/reading/reading-stats-utils";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
@@ -29,7 +30,7 @@ export const computeAutomationStreak = (
     user.timezone,
     now,
   );
-  const lastReadingDate = progress.at(-1)?.createdAt.toISOString() ?? null;
+  const lastReadingDate = readingRows(progress).at(-1)?.createdAt.toISOString() ?? null;
 
   return { current: currentStreak, longest: longestStreak, lastReadingDate };
 };

@@ -1,4 +1,6 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
+import type { ReadingProgressUncheckedCreateInput } from "@/generated/prisma/models/ReadingProgress";
+import { type AbandonedBook, abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 
 import { toGenreNames } from "./genre-allowlist";
 import { buildCompositeKey } from "./normalizer";
@@ -13,8 +15,11 @@ export interface BookshelfBook {
   progress: number;
   startedAt: Date | null;
   finishedAt: Date | null;
-  dnfAt: Date | null;
+  // The date of the book's latest Abandonment entry (ADR 0006), null if it was never abandoned.
+  abandonedAt: Date | null;
   resetAt: Date | null;
+  // Date of the book's latest Restart entry (ADR 0006): an override like abandonedAt and resetAt.
+  restartedAt: Date | null;
   series: { id: string; name: string } | null;
   seriesIndex: number | null;
   isbn: string | null;
@@ -31,8 +36,30 @@ export interface BookUpdate {
   newStatus: ReadStatus | null;
   newStartedAt: Date | null;
   newFinishedAt: Date | null;
-  // True when the sync moves a book out of DNF (DNF-resume): dnfAt only exists while DNF (ADR 0001).
-  clearDnfAt: boolean;
+  // True when the sync marks the book DNF: it gets an Abandonment entry dated to the sync run (ADR 0006).
+  recordAbandonment: boolean;
+  // The progress that Abandonment carries: the progress this run logs for the book, if any, which is applied
+  // before the Abandonment is recorded (as in `newBookHistory`), or else the book's own progress.
+  abandonmentProgress: number;
+}
+
+/**
+ * The reading-history entries a book the sync creates starts with, dated to the sync run. Imported progress
+ * gets a progress entry, mirroring the web UI's log-progress action, so it counts toward page and streak
+ * stats. A book Calibre marks DNF also gets its Abandonment entry, after that progress (ADR 0006).
+ */
+export function newBookHistory(
+  book: AbandonedBook & { status: ReadStatus },
+  syncedAt: Date,
+): ReadingProgressUncheckedCreateInput[] {
+  const history: ReadingProgressUncheckedCreateInput[] = [];
+  if (book.progress > 0) {
+    history.push({ bookId: book.id, userId: book.userId, progress: book.progress, createdAt: syncedAt });
+  }
+  if (book.status === "DNF") {
+    history.push(abandonmentEntry(book, syncedAt));
+  }
+  return history;
 }
 
 export interface ProgressUpdate {
@@ -129,24 +156,14 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     matchedIds.add(bookshelfBook.id);
 
-    const derived = deriveStatus(
-      calibreBook.readStatus,
-      calibreBook.readPercent,
-      calibreBook.dnf,
-      calibreBook.isReadNext,
-    );
+    // Bookshelf owns DNF once a book has an Abandonment entry (ADR 0006): Calibre's flag is ignored from then
+    // on, so it can neither abandon the book again nor record another Abandonment. Abandoning it again happens in
+    // Bookshelf.
+    const calibreDnf = calibreBook.dnf && bookshelfBook.abandonedAt === null;
+    const derived = deriveStatus(calibreBook.readStatus, calibreBook.readPercent, calibreDnf, calibreBook.isReadNext);
 
-    const newStatus = shouldUpdateStatus(
-      bookshelfBook.status,
-      derived,
-      bookshelfBook.dnfAt,
-      bookshelfBook.resetAt,
-      calibreBook.progressUpdatedAt,
-      calibreBook.readPercent,
-      bookshelfBook.progress,
-    )
-      ? derived
-      : null;
+    const source = { progress: calibreBook.readPercent, updatedAt: calibreBook.progressUpdatedAt };
+    const newStatus = shouldUpdateStatus(bookshelfBook, derived, source, bookshelfBook) ? derived : null;
     const effectiveStatus = newStatus ?? bookshelfBook.status;
 
     const newStartedAt =
@@ -154,7 +171,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
 
     const newFinishedAt = bookshelfBook.finishedAt === null && effectiveStatus === "READ" ? new Date() : null;
 
-    const clearDnfAt = bookshelfBook.status === "DNF" && newStatus !== null && newStatus !== "DNF";
+    const loggedProgress = shouldLogProgress(source, bookshelfBook.progress, bookshelfBook) ? source.progress : null;
 
     if (newStatus !== null || newStartedAt !== null || newFinishedAt !== null) {
       results.bookUpdates.push({
@@ -163,23 +180,16 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newStatus,
         newStartedAt,
         newFinishedAt,
-        clearDnfAt,
+        recordAbandonment: isAbandonment(bookshelfBook.status, newStatus),
+        abandonmentProgress: loggedProgress ?? bookshelfBook.progress,
       });
     }
 
-    if (
-      shouldLogProgress(
-        calibreBook.readPercent,
-        bookshelfBook.progress,
-        bookshelfBook.dnfAt,
-        bookshelfBook.resetAt,
-        calibreBook.progressUpdatedAt,
-      )
-    ) {
+    if (loggedProgress !== null) {
       results.progressUpdates.push({
         calibreBook,
         bookshelfBook,
-        newProgress: calibreBook.readPercent!,
+        newProgress: loggedProgress,
       });
     } else if (calibreBook.readPercent !== null && calibreBook.readPercent > 0 && bookshelfBook.progress < 100) {
       results.progressSkips.push({ calibreBook, bookshelfBook });

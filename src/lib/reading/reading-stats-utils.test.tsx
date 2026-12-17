@@ -3,12 +3,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { createFakeBook, createFakeReadingProgress, createFakeReadingProgressWithBook } from "@/lib/test-utils";
-import type { DailyStats, OverallStats, ReadingStats, StreakDetails, WeeklyStats } from "@/lib/types";
+import type {
+  DailyStats,
+  OverallStats,
+  ReadingProgressWithBook,
+  ReadingStats,
+  StreakDetails,
+  WeeklyStats,
+} from "@/lib/types";
 
+import { buildReadingCalendarDays, sumPagesRead } from "./reading-calendar";
 import {
   calculateDailyStats,
   calculateOverallStats,
-  calculatePagesForBook,
   calculateReadingStats,
   calculateStreakDetails,
   calculateWeeklyStats,
@@ -19,6 +26,24 @@ import {
 } from "./reading-stats-utils";
 
 const mockDate = new Date("2026-01-15T12:00:00");
+
+const restartedBook = createFakeBook({ id: 1, pageCount: 100, status: "READING", finishedAt: null });
+
+/** Entries on a 100-page book (one page per percent), as [ISO date, progress, kind]. */
+const restartedBookProgress = (
+  entries: [string, number, ReadingProgressWithBook["kind"]?][],
+): ReadingProgressWithBook[] =>
+  entries.map(([createdAt, progress, kind = "PROGRESS"]) =>
+    createFakeReadingProgressWithBook({ book: restartedBook, progress, kind, createdAt: new Date(createdAt) }),
+  );
+
+/** Read to 60%, restarted five days later, then read to 10% two days after that. */
+const readRestartedAndReadAgain = (): ReadingProgressWithBook[] =>
+  restartedBookProgress([
+    ["2026-01-05T12:00:00Z", 60],
+    ["2026-01-10T12:00:00Z", 0, "RESTART"],
+    ["2026-01-12T12:00:00Z", 10],
+  ]);
 
 describe("reading-stats-utils", () => {
   describe("calculateStreakDetails", () => {
@@ -278,6 +303,25 @@ describe("reading-stats-utils", () => {
       expect(result.length).toEqual(2);
     });
 
+    it("does not make a day with only an Abandonment entry a reading day", () => {
+      const fakeBook = createFakeBook({ pageCount: 100 });
+      const reading = createFakeReadingProgressWithBook({
+        book: fakeBook,
+        progress: 30,
+        createdAt: subDays(new Date(), 1),
+      });
+      const abandonment = createFakeReadingProgressWithBook({
+        book: fakeBook,
+        progress: 30,
+        kind: "ABANDONMENT",
+        createdAt: new Date(),
+      });
+
+      const result = getQualifyingDays([reading, abandonment], 0);
+
+      expect(result).toEqual(["2026-01-14"]);
+    });
+
     it("filters out days below threshold", () => {
       const fakeBook = createFakeBook({ pageCount: 100 });
 
@@ -341,6 +385,35 @@ describe("reading-stats-utils", () => {
 
       const resultParis = getQualifyingDays([progress], 0, "Europe/Paris");
       expect(resultParis[0]).toEqual("2026-01-15");
+    });
+
+    it("qualifies a day of reading after a Restart by the pages read from zero", () => {
+      const result = getQualifyingDays(readRestartedAndReadAgain(), 10, "UTC");
+
+      expect(result).toEqual(["2026-01-05", "2026-01-12"]);
+    });
+
+    it("qualifies reading logged on the day of a Restart by the pages read from zero", () => {
+      const progress = restartedBookProgress([
+        ["2026-01-05T12:00:00Z", 60],
+        ["2026-01-12T08:00:00Z", 0, "RESTART"],
+        ["2026-01-12T10:00:00Z", 10],
+      ]);
+
+      const result = getQualifyingDays(progress, 10, "UTC");
+
+      expect(result).toEqual(["2026-01-05", "2026-01-12"]);
+    });
+
+    it("does not make a day with only a Restart entry a reading day", () => {
+      const progress = restartedBookProgress([
+        ["2026-01-05T12:00:00Z", 60],
+        ["2026-01-10T12:00:00Z", 0, "RESTART"],
+      ]);
+
+      const result = getQualifyingDays(progress, 0, "UTC");
+
+      expect(result).toEqual(["2026-01-05"]);
     });
   });
   describe("calculateDailyStats", () => {
@@ -533,6 +606,28 @@ describe("reading-stats-utils", () => {
       expect(result.pagesToday).toEqual(100);
     });
 
+    it("averages the pages credited per entry over the active days, counting pages read again after a Restart", () => {
+      // 60 pages before the Restart and 10 after it, over two reading days
+      expect(calculateDailyStats(readRestartedAndReadAgain(), "UTC", mockDate).averagePagesPerDay).toBe(35);
+    });
+
+    it("credits a book finished on an active day its pages left unlogged", () => {
+      // CWA marks a book read without forcing its progress to 100%: the last logged 95% still finishes all 300 pages
+      const finishedBook = createFakeBook({
+        id: 1,
+        pageCount: 300,
+        status: "READ",
+        finishedAt: new Date("2026-01-10T13:00:00Z"),
+      });
+      const progress = createFakeReadingProgressWithBook({
+        book: finishedBook,
+        progress: 95,
+        createdAt: new Date("2026-01-10T12:00:00Z"),
+      });
+
+      expect(calculateDailyStats([progress], "UTC", mockDate).averagePagesPerDay).toBe(300);
+    });
+
     it("clamps a negative day to zero pages when progress drops below an old baseline", () => {
       const fakeBook = createFakeBook({ id: 1, pageCount: 300 });
       const firstProgress = createFakeReadingProgressWithBook({
@@ -692,6 +787,20 @@ describe("reading-stats-utils", () => {
       expect(result.pagesLastWeek).toEqual(sundayBook.pageCount);
       expect(result.pagesThisWeek).toEqual(mondayBook.pageCount);
     });
+
+    it("credits pages read again after a Restart in an earlier week from zero", () => {
+      expect(calculateWeeklyStats(readRestartedAndReadAgain(), "UTC").pagesThisWeek).toBe(10);
+    });
+
+    it("credits pages read again after a Restart in the same week from zero", () => {
+      const progress = restartedBookProgress([
+        ["2026-01-05T12:00:00Z", 60],
+        ["2026-01-12T12:00:00Z", 0, "RESTART"],
+        ["2026-01-13T12:00:00Z", 10],
+      ]);
+
+      expect(calculateWeeklyStats(progress, "UTC").pagesThisWeek).toBe(10);
+    });
   });
   describe("calculateYearlyStats", () => {
     beforeEach(() => {
@@ -838,6 +947,39 @@ describe("reading-stats-utils", () => {
         totalPagesRead: 0,
         weeksActive: 0,
       } satisfies OverallStats);
+    });
+
+    const readingThenAbandonmentTenDaysLater = (): ReturnType<typeof createFakeReadingProgressWithBook>[] => {
+      const fakeBook = createFakeBook({ pageCount: 100 });
+      return [
+        createFakeReadingProgressWithBook({ book: fakeBook, progress: 30, createdAt: subDays(new Date(), 10) }),
+        createFakeReadingProgressWithBook({ book: fakeBook, progress: 30, kind: "ABANDONMENT", createdAt: new Date() }),
+      ];
+    };
+
+    it("does not count a day with only an Abandonment entry as an active day", () => {
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).activeDays).toBe(1);
+    });
+
+    it("does not count a week with only an Abandonment entry as an active week", () => {
+      expect(calculateOverallStats(readingThenAbandonmentTenDaysLater()).weeksActive).toBe(1);
+    });
+
+    it("counts pages read again after a Restart toward the total pages read", () => {
+      expect(calculateOverallStats(readRestartedAndReadAgain(), "UTC").totalPagesRead).toBe(70);
+    });
+
+    it("does not count the day of a Restart as an active day", () => {
+      expect(calculateOverallStats(readRestartedAndReadAgain(), "UTC").activeDays).toBe(2);
+    });
+
+    it("totals the same pages read as the Reading Calendar for a restarted book", () => {
+      const progress = readRestartedAndReadAgain();
+      const calendarTotal = sumPagesRead(
+        buildReadingCalendarDays({ year: 2026, timezone: "UTC", books: [restartedBook], progress }),
+      );
+
+      expect(calculateOverallStats(progress, "UTC").totalPagesRead).toBe(calendarTotal);
     });
 
     it("calculates total pages read across all books", () => {
@@ -1006,43 +1148,6 @@ describe("reading-stats-utils", () => {
       expect(result[0].progressSinceLast).toEqual(25);
       expect(result[1].progressSinceLast).toEqual(25);
       expect(result[2].progressSinceLast).toEqual(25);
-    });
-  });
-
-  describe("calculatePagesForBook", () => {
-    const book = (overrides: { finishedAt?: Date | null } = {}): { pageCount: number; finishedAt: Date | null } => ({
-      pageCount: 300,
-      finishedAt: null as Date | null,
-      ...overrides,
-    });
-
-    it("credits an unfinished book pages in proportion to its logged progress", () => {
-      const entries = [{ progress: 40, createdAt: new Date("2026-01-01") }];
-      expect(calculatePagesForBook(entries as never, book())).toBe(120); // 40% of 300
-    });
-
-    it("credits the full page count for a finished book", () => {
-      expect(calculatePagesForBook([], book({ finishedAt: new Date("2026-01-01") }))).toBe(300);
-    });
-
-    it("credits an unfinished book its highest logged progress when a later entry is lower", () => {
-      const entries = [
-        { progress: 100, createdAt: new Date("2026-06-01") },
-        { progress: 20, createdAt: new Date("2026-07-15") },
-      ];
-      const result = calculatePagesForBook(entries as never, book({ finishedAt: null }));
-      expect(result).toBe(300);
-    });
-
-    it("credits the full page count for a finished book whose logged progress never reached 100%", () => {
-      // Pins the reviewed, intentional divergence from the old max-progress
-      // formula: a finished book is credited its full pageCount the moment
-      // finishedAt is set, NOT the max logged progress (95% here) — CWA sync
-      // doesn't force progress to 100 when marking a book read, so this is a
-      // real, live case. See design spec's Progress-history invariant
-      // section for the reviewed decision to keep this behavior.
-      const entries = [{ progress: 95, createdAt: new Date("2026-01-01") }];
-      expect(calculatePagesForBook(entries as never, book({ finishedAt: new Date("2026-01-02") }))).toBe(300); // full pageCount, not 95% of it (285)
     });
   });
 });

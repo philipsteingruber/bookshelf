@@ -20,6 +20,7 @@ const makeBook = (overrides: Partial<ReadingCalendarBook> = {}): ReadingCalendar
 const makeProgress = (createdAt: string, progress: number, bookId = 1): ReadingCalendarProgress => ({
   bookId,
   progress,
+  kind: "PROGRESS",
   createdAt: new Date(createdAt),
 });
 
@@ -61,6 +62,24 @@ describe("buildReadingCalendarDays", () => {
     const result = buildReadingCalendarDays(makeInput({ progress }));
 
     expect(result.find((day) => day.date === "2025-03-08")?.pages).toBe(40);
+  });
+
+  const restartedProgress = (): ReadingCalendarProgress[] => [
+    makeProgress("2025-03-01T12:00:00Z", 60),
+    { ...makeProgress("2025-04-01T12:00:00Z", 0), kind: "RESTART" },
+    makeProgress("2025-04-03T12:00:00Z", 10),
+  ];
+
+  it("credits pages read again after a Restart from zero", () => {
+    const result = buildReadingCalendarDays(makeInput({ progress: restartedProgress() }));
+
+    expect(result.find((day) => day.date === "2025-04-03")?.pages).toBe(40);
+  });
+
+  it("leaves out the day of a Restart", () => {
+    const result = buildReadingCalendarDays(makeInput({ progress: restartedProgress() }));
+
+    expect(result.map((day) => day.date)).toEqual(["2025-03-01", "2025-04-03"]);
   });
 
   it("credits a READ book's unlogged pages on its finish day", () => {
@@ -265,6 +284,40 @@ describe("calculatePagesReadByYear", () => {
     const result = calculatePagesReadByYear({ now, timezone: "UTC", books, progress: [] });
 
     expect(result).toContainEqual({ year: 2024, pages: 100 });
+  });
+
+  it("leaves out a year whose only entry is an Abandonment", () => {
+    const progress = [
+      makeProgress("2024-11-01T12:00:00Z", 10),
+      { ...makeProgress("2025-02-01T12:00:00Z", 10), kind: "ABANDONMENT" as const },
+    ];
+
+    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
+
+    expect(result.map(({ year }) => year)).toEqual([2026, 2024]);
+  });
+
+  it("leaves out a year whose only entry is a Restart", () => {
+    const progress = [
+      makeProgress("2024-11-01T12:00:00Z", 10),
+      { ...makeProgress("2025-02-01T12:00:00Z", 0), kind: "RESTART" as const },
+    ];
+
+    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
+
+    expect(result.map(({ year }) => year)).toEqual([2026, 2024]);
+  });
+
+  it("credits a year with the pages read again after a Restart in it", () => {
+    const progress = [
+      makeProgress("2024-11-01T12:00:00Z", 60),
+      { ...makeProgress("2025-02-01T12:00:00Z", 0), kind: "RESTART" as const },
+      makeProgress("2025-02-03T12:00:00Z", 20),
+    ];
+
+    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
+
+    expect(result).toContainEqual({ year: 2025, pages: 20 });
   });
 
   it("reports the current year with no Pages Read before any reading in it", () => {

@@ -7,9 +7,25 @@ import {
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
 import { computeReadingStats } from "./compute-reading-stats";
+import { calculatePagesReadByYear } from "./reading-calendar";
 
 const UTC = { minimumPagesForStreak: 0, timezone: "UTC" };
 const NOW = new Date("2026-03-10T12:00:00Z");
+
+const HUNDRED_PAGE_FINISHED_BOOK: ReadingProgressWithBook["book"] = {
+  id: 1,
+  pageCount: 100,
+  title: "A Finished Book",
+  finishedAt: new Date("2026-03-01T12:00:00Z"),
+  status: "READ",
+};
+
+const progressOn = (
+  book: ReadingProgressWithBook["book"],
+  createdAt: string,
+  progress: number,
+): ReadingProgressWithBook =>
+  createFakeReadingProgressWithBook({ bookId: book.id, book, createdAt: new Date(createdAt), progress });
 
 /** Three consecutive reading days ending on the given day of March 2026. */
 const threeDayRunEndingOn = (lastDay: number): ReadingProgressWithBook[] => [
@@ -100,7 +116,13 @@ describe("computeReadingStats", () => {
   });
 
   it("counts a finished book at its full length toward total pages read", () => {
-    const finishedBook = { id: 2, pageCount: 300, title: "Finished", finishedAt: new Date("2026-03-05T12:00:00Z") };
+    const finishedBook = {
+      id: 2,
+      pageCount: 300,
+      title: "Finished",
+      finishedAt: new Date("2026-03-05T12:00:00Z"),
+      status: "READ" as const,
+    };
     const progress = [
       progressOnHundredPageBook("2026-03-01T12:00:00Z", 20),
       createFakeReadingProgressWithBook({
@@ -112,6 +134,65 @@ describe("computeReadingStats", () => {
     ];
 
     expect(computeReadingStats(progress, UTC, NOW).totalPagesRead).toBe(320);
+  });
+
+  it("counts a Read book with no progress entries at its full length toward total pages read", () => {
+    const progress = [progressOnHundredPageBook("2026-03-01T12:00:00Z", 20)];
+    const readWithoutProgress = { ...HUNDRED_PAGE_FINISHED_BOOK, id: 2 };
+
+    expect(computeReadingStats(progress, UTC, NOW, [readWithoutProgress]).totalPagesRead).toBe(120);
+  });
+
+  it("counts a Read book's full length toward total pages read when the reader has logged no progress at all", () => {
+    expect(computeReadingStats([], UTC, NOW, [HUNDRED_PAGE_FINISHED_BOOK]).totalPagesRead).toBe(100);
+  });
+
+  it("counts pages read again after a drop in progress toward total pages read", () => {
+    const progress = [
+      progressOnHundredPageBook("2026-03-01T12:00:00Z", 50),
+      progressOnHundredPageBook("2026-03-02T12:00:00Z", 0),
+      progressOnHundredPageBook("2026-03-03T12:00:00Z", 30),
+    ];
+
+    expect(computeReadingStats(progress, UTC, NOW).totalPagesRead).toBe(80);
+  });
+
+  it("credits no pages for a drop in progress", () => {
+    const progress = [
+      progressOnHundredPageBook("2026-03-01T12:00:00Z", 50),
+      progressOnHundredPageBook("2026-03-02T12:00:00Z", 20),
+    ];
+
+    expect(computeReadingStats(progress, UTC, NOW).totalPagesRead).toBe(50);
+  });
+
+  it("credits a finished book's unlogged remainder on top of pages read before a drop", () => {
+    const finishedBook = { ...HUNDRED_PAGE_FINISHED_BOOK, finishedAt: new Date("2026-03-04T12:00:00Z") };
+    const progress = [
+      progressOn(finishedBook, "2026-03-01T12:00:00Z", 80),
+      progressOn(finishedBook, "2026-03-02T12:00:00Z", 0),
+      progressOn(finishedBook, "2026-03-03T12:00:00Z", 30),
+    ];
+
+    expect(computeReadingStats(progress, UTC, NOW).totalPagesRead).toBe(180);
+  });
+
+  it("totals the same pages as the Reading Calendar's days across every year", () => {
+    const finishedBook = { ...HUNDRED_PAGE_FINISHED_BOOK, id: 2, finishedAt: new Date("2026-01-10T12:00:00Z") };
+    const progress = [
+      progressOnHundredPageBook("2025-11-01T12:00:00Z", 60),
+      progressOnHundredPageBook("2025-12-31T23:30:00Z", 0),
+      progressOnHundredPageBook("2026-02-01T12:00:00Z", 45),
+      progressOn(finishedBook, "2025-12-20T12:00:00Z", 30),
+      progressOn(finishedBook, "2026-01-05T12:00:00Z", 10),
+    ];
+    const books = [...new Map(progress.map((entry) => [entry.book.id, entry.book])).values()];
+    const calendarTotal = calculatePagesReadByYear({ now: NOW, timezone: "UTC", books, progress }).reduce(
+      (sum, year) => sum + year.pages,
+      0,
+    );
+
+    expect(computeReadingStats(progress, UTC, NOW).totalPagesRead).toBe(calendarTotal);
   });
 
   it("counts every day with logged progress as an active day, whatever the Streak Minimum", () => {
@@ -138,6 +219,15 @@ describe("computeReadingStats", () => {
     expect(computeReadingStats(threeDayRunEndingOn(9), UTC, NOW).lastReadingDate).toEqual(
       new Date("2026-03-09T12:00:00Z"),
     );
+  });
+
+  it("leaves an Abandonment entry out of the latest reading date", () => {
+    const progress = [
+      ...threeDayRunEndingOn(9),
+      { ...progressOnHundredPageBook("2026-03-10T08:00:00Z", 30), kind: "ABANDONMENT" as const },
+    ];
+
+    expect(computeReadingStats(progress, UTC, NOW).lastReadingDate).toEqual(new Date("2026-03-09T12:00:00Z"));
   });
 
   it("reports zeroed stats for a reader with no counted progress", () => {

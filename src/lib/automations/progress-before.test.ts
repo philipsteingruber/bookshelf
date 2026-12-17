@@ -11,7 +11,11 @@ describe("getProgressBefore", () => {
   it("returns null when the book has no progress rows", async () => {
     const db = createMockDb();
 
-    const result = await getProgressBefore(db, { id: 1, resetAt: null, latestProgressAt: undefined }, cutoff);
+    const result = await getProgressBefore(
+      db,
+      { id: 1, resetAt: null, restartedAt: null, latestProgressAt: undefined },
+      cutoff,
+    );
 
     expect(result).toBeNull();
   });
@@ -21,7 +25,7 @@ describe("getProgressBefore", () => {
 
     const result = await getProgressBefore(
       db,
-      { id: 1, resetAt: null, latestProgressAt: new Date("2026-10-01T20:00:00Z") },
+      { id: 1, resetAt: null, restartedAt: null, latestProgressAt: new Date("2026-10-01T20:00:00Z") },
       cutoff,
     );
 
@@ -32,7 +36,11 @@ describe("getProgressBefore", () => {
     const db = createMockDb();
     vi.mocked(db.readingProgress.findFirst).mockResolvedValue({ progress: 40 } as never);
 
-    const result = await getProgressBefore(db, { id: 1, resetAt: null, latestProgressAt: recent }, cutoff);
+    const result = await getProgressBefore(
+      db,
+      { id: 1, resetAt: null, restartedAt: null, latestProgressAt: recent },
+      cutoff,
+    );
 
     expect(result).toBe(40);
   });
@@ -41,7 +49,11 @@ describe("getProgressBefore", () => {
     const db = createMockDb();
     vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
 
-    const result = await getProgressBefore(db, { id: 1, resetAt: null, latestProgressAt: recent }, cutoff);
+    const result = await getProgressBefore(
+      db,
+      { id: 1, resetAt: null, restartedAt: null, latestProgressAt: recent },
+      cutoff,
+    );
 
     expect(result).toBe(0);
   });
@@ -51,10 +63,67 @@ describe("getProgressBefore", () => {
     vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
     const resetAt = new Date("2026-09-01T00:00:00Z");
 
-    await getProgressBefore(db, { id: 1, resetAt, latestProgressAt: recent }, cutoff);
+    await getProgressBefore(db, { id: 1, resetAt, restartedAt: null, latestProgressAt: recent }, cutoff);
 
     expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { bookId: 1, createdAt: { lt: cutoff, gte: resetAt } } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ bookId: 1, createdAt: { lt: cutoff, gte: resetAt } }),
+      }),
+    );
+  });
+
+  it("ignores rows from before the latest Restart", async () => {
+    const db = createMockDb();
+    vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
+    const restartedAt = new Date("2026-09-15T00:00:00Z");
+
+    await getProgressBefore(db, { id: 1, resetAt: null, restartedAt, latestProgressAt: recent }, cutoff);
+
+    expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: { lt: cutoff, gte: restartedAt } }),
+      }),
+    );
+  });
+
+  it("bounds the anchor by the Restart when it is newer than the reset", async () => {
+    const db = createMockDb();
+    vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
+    const resetAt = new Date("2026-09-01T00:00:00Z");
+    const restartedAt = new Date("2026-09-15T00:00:00Z");
+
+    await getProgressBefore(db, { id: 1, resetAt, restartedAt, latestProgressAt: recent }, cutoff);
+
+    expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: { lt: cutoff, gte: restartedAt } }),
+      }),
+    );
+  });
+
+  it("bounds the anchor by the reset when it is newer than the Restart", async () => {
+    const db = createMockDb();
+    vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
+    const restartedAt = new Date("2026-09-01T00:00:00Z");
+    const resetAt = new Date("2026-09-15T00:00:00Z");
+
+    await getProgressBefore(db, { id: 1, resetAt, restartedAt, latestProgressAt: recent }, cutoff);
+
+    expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: { lt: cutoff, gte: resetAt } }),
+      }),
+    );
+  });
+
+  it("anchors on logged progress only, never on an Abandonment entry", async () => {
+    const db = createMockDb();
+    vi.mocked(db.readingProgress.findFirst).mockResolvedValue(null);
+
+    await getProgressBefore(db, { id: 1, resetAt: null, restartedAt: null, latestProgressAt: recent }, cutoff);
+
+    expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ kind: "PROGRESS" }) }),
     );
   });
 });

@@ -2,16 +2,19 @@ import { subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type z from "zod";
 
+import type { PrismaClient } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingCalendarProgress } from "@/lib/reading";
-import type { bookCSVSchema } from "@/lib/schemas/import";
+import type { bookCSVSchema, progressCSVSchema } from "@/lib/schemas/import";
 import type { PagesReadByYear } from "@/lib/types";
 import {
   createFakeBook,
   createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
   createFakeReadingGoal,
+  createFakeReadingProgress,
   createFakeUser,
   createMockCaller,
+  createMockDb,
 } from "@/lib/test-utils";
 import { buildPagesReadStats } from "@/lib/year-in-review/pages-read";
 import { userRouter } from "@/trpc/routers/user";
@@ -32,6 +35,7 @@ const bookWithProgress = (
   readingProgresses: entries.map(({ createdAt, progress }) => ({
     bookId: id,
     progress,
+    kind: "PROGRESS",
     createdAt: new Date(createdAt),
   })),
 });
@@ -504,6 +508,13 @@ describe("userRouter", () => {
   });
 
   describe("getUserStats", () => {
+    /** A database holding no books beyond the ones the progress is on, unless a test loads some. */
+    const statsDb = (): PrismaClient => {
+      const db = createMockDb();
+      vi.mocked(db.book.findMany).mockResolvedValue([]);
+      return db;
+    };
+
     beforeEach(() => {
       vi.useFakeTimers();
       vi.setSystemTime(mockDate);
@@ -513,7 +524,7 @@ describe("userRouter", () => {
     });
 
     it("loads only the current reader's progress", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter, { mockDb: statsDb() });
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       await caller.getUserStats();
@@ -524,7 +535,7 @@ describe("userRouter", () => {
     });
 
     it("leaves progress on Private Books out of the stats", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
+      const { mockDb, caller } = createMockCaller(userRouter, { mockDb: statsDb() });
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
         progressOnHundredPageBook(subDays(mockDate, 1), 30),
         progressOnHundredPageBook(mockDate, 80, "PRIVATE"),
@@ -535,8 +546,36 @@ describe("userRouter", () => {
       expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1, isActiveToday: false });
     });
 
-    it("judges the current streak against the current time", async () => {
+    it("counts a Read book with no progress entries toward total pages read", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOnHundredPageBook(subDays(mockDate, 1), 30),
+      ]);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(2, [], { status: "READ", finishedAt: subDays(mockDate, 5) }),
+      ]);
+
+      const result = await caller.getUserStats();
+
+      expect(result.totalPagesRead).toBe(130);
+    });
+
+    it("leaves a Private Read book with no progress entries out of total pages read", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        progressOnHundredPageBook(subDays(mockDate, 1), 30),
+      ]);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(2, [], { status: "READ", finishedAt: subDays(mockDate, 5), privacyMode: "PRIVATE" }),
+      ]);
+
+      const result = await caller.getUserStats();
+
+      expect(result.totalPagesRead).toBe(30);
+    });
+
+    it("judges the current streak against the current time", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockDb: statsDb() });
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
         progressOnHundredPageBook(subDays(mockDate, 3), 10),
         progressOnHundredPageBook(subDays(mockDate, 2), 20),
@@ -549,7 +588,7 @@ describe("userRouter", () => {
 
     it("counts only days that meet the reader's current Streak Minimum toward the streak", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 10 });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser, mockDb: statsDb() });
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
         progressOnHundredPageBook(subDays(mockDate, 1), 30),
         progressOnHundredPageBook(mockDate, 35),
@@ -562,7 +601,7 @@ describe("userRouter", () => {
 
     it("returns streakThreshold from user", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 25 });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser, mockDb: statsDb() });
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
       const result = await caller.getUserStats();
@@ -928,13 +967,19 @@ describe("userRouter", () => {
       });
     });
 
-    async function importExportedBook(book: ReturnType<typeof createFakeBook>): Promise<MockDb> {
+    // Exports made before dnfAt was retired (ADR 0006) carry it on each book; `legacyDnfAt` writes it back in.
+    function withLegacyDnfAt(exported: { books: Record<string, unknown>[] }, legacyDnfAt?: Date): void {
+      if (legacyDnfAt) exported.books.forEach((book) => (book.dnfAt = legacyDnfAt.toISOString()));
+    }
+
+    async function importExportedBook(book: ReturnType<typeof createFakeBook>, legacyDnfAt?: Date): Promise<MockDb> {
       const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
       mockImportTransaction(mockDb);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([{ ...book, userId: mockUser.id }]);
 
       const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      withLegacyDnfAt(exported, legacyDnfAt);
       await caller.importData({ format: "json", data: { json: exported } });
       return mockDb;
     }
@@ -947,29 +992,16 @@ describe("userRouter", () => {
       });
     });
 
-    it("keeps dnfAt on a DNF book imported from CSV", async () => {
+    it("writes no dnfAt to a DNF book imported from a CSV export that has the column", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       mockImportTransaction(mockDb);
 
       await caller.importData({ format: "csv", data: { books: [csvBookRow("DNF")] } });
 
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "DNF", dnfAt }),
-      });
+      expect(vi.mocked(mockDb.book.create).mock.calls[0]![0].data).not.toHaveProperty("dnfAt");
     });
 
-    it("drops dnfAt from a non-DNF book imported from CSV", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
-      mockImportTransaction(mockDb);
-
-      await caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
-
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "READING", dnfAt: null }),
-      });
-    });
-
-    it("imports a CSV book from an export that predates the dnfAt column", async () => {
+    it("imports a CSV book from an export without a dnfAt column", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       mockImportTransaction(mockDb);
       const { dnfAt: _dnfAt, ...rowWithoutDnfAt } = csvBookRow("DNF");
@@ -977,24 +1009,138 @@ describe("userRouter", () => {
       await caller.importData({ format: "csv", data: { books: [rowWithoutDnfAt] } });
 
       expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "DNF", dnfAt: null }),
+        data: expect.objectContaining({ status: "DNF" }),
       });
     });
 
-    it("keeps dnfAt on a DNF book imported from JSON", async () => {
-      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", dnfAt }));
+    async function importExportedProgress(stripKind: boolean): Promise<MockDb> {
+      const mockUser = createFakeUser({ id: "cluser000000001", name: "Test User" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      mockImportTransaction(mockDb);
+      const book = createFakeBook({ id: 1, status: "DNF", userId: mockUser.id });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([book]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
+        {
+          ...createFakeReadingProgress({
+            id: "clprogress00001",
+            userId: mockUser.id,
+            bookId: book.id,
+            progress: 40,
+            kind: "ABANDONMENT",
+            createdAt: dnfAt,
+            updatedAt: dnfAt,
+          }),
+          book: { id: book.id, title: book.title, author: book.author },
+        } as never,
+      ]);
 
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "DNF", dnfAt }),
+      const exported = JSON.parse(JSON.stringify(await caller.getExportData()));
+      withLegacyDnfAt(exported, dnfAt);
+      if (stripKind) {
+        exported.readingProgress.forEach((entry: { kind?: string }) => delete entry.kind);
+      }
+      await caller.importData({ format: "json", data: { json: exported } });
+      return mockDb;
+    }
+
+    it("keeps the kind of each history entry imported from JSON", async () => {
+      const mockDb = await importExportedProgress(false);
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "ABANDONMENT" }),
       });
     });
 
-    it("drops dnfAt from a non-DNF book imported from JSON", async () => {
-      const mockDb = await importExportedBook(createFakeBook({ status: "READ", finishedAt, dnfAt }));
+    it("imports a JSON history entry without a kind as plain progress", async () => {
+      const mockDb = await importExportedProgress(true);
 
-      expect(mockDb.book.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ status: "READ", dnfAt: null }),
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "PROGRESS" }),
       });
+    });
+
+    it("records an Abandonment at dnfAt for a DNF book from a JSON export that predates entry kinds", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ status: "DNF", progress: 40 }), dnfAt);
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "ABANDONMENT", createdAt: dnfAt }),
+      });
+    });
+
+    it("records no second Abandonment when the JSON export already holds one at the book's dnfAt", async () => {
+      const mockDb = await importExportedProgress(false);
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledTimes(1);
+    });
+
+    function csvProgressRow(kind?: "PROGRESS" | "ABANDONMENT"): z.input<typeof progressCSVSchema> {
+      return {
+        id: "cjld2cjxh0000qzrmn831i7rn",
+        bookId: "1",
+        bookTitle: "The Left Hand of Darkness",
+        bookAuthor: "Ursula K. Le Guin",
+        progress: "40",
+        kind,
+        comments: "",
+        createdAt: dnfAt.toISOString(),
+      };
+    }
+
+    it("keeps the kind of each history entry imported from CSV", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({
+        format: "csv",
+        data: { books: [csvBookRow("DNF")], progress: [csvProgressRow("ABANDONMENT")] },
+      });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ kind: "ABANDONMENT", createdAt: dnfAt }),
+      });
+    });
+
+    it("imports a CSV history entry without a kind as plain progress", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({
+        format: "csv",
+        data: { books: [csvBookRow("READING")], progress: [csvProgressRow()] },
+      });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ kind: "PROGRESS" }),
+      });
+    });
+
+    it("records an Abandonment at dnfAt for a DNF book from a CSV export that predates entry kinds", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({ format: "csv", data: { books: [csvBookRow("DNF")] } });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ progress: 40, kind: "ABANDONMENT", createdAt: dnfAt }),
+      });
+    });
+
+    it("records no second Abandonment when the CSV history already holds one at the book's dnfAt", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+
+      await caller.importData({
+        format: "csv",
+        data: { books: [csvBookRow("DNF")], progress: [csvProgressRow("ABANDONMENT")] },
+      });
+
+      expect(mockDb.readingProgress.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("writes no dnfAt to a DNF book imported from a JSON export that carries one", async () => {
+      const mockDb = await importExportedBook(createFakeBook({ status: "DNF" }), dnfAt);
+
+      expect(vi.mocked(mockDb.book.create).mock.calls[0]![0].data).not.toHaveProperty("dnfAt");
     });
 
     it("keeps a CSV book's calibreId", async () => {

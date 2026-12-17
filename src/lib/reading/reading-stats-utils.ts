@@ -2,9 +2,11 @@ import { differenceInDays, getDayOfYear, getDaysInYear, startOfWeek, subDays } f
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
-import { calculatePagesFromProgress } from "@/lib/book";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import type { YearPosition } from "@/lib/types/goals";
+
+import type { PageCreditBook } from "./page-credits";
+import { calculateTotalPagesRead, creditLoggedPages, creditPagesRead } from "./page-credits";
 import type {
   DailyStats,
   OverallStats,
@@ -15,6 +17,47 @@ import type {
   WeeklyStats,
   YearlyStats,
 } from "@/lib/types/reading";
+
+import { creditBaselineRows, readingRows } from "./progress-kind";
+
+/**
+ * The entries the dashboard's page stats are measured along: reading rows and Restarts (a Restart is the baseline
+ * the reading after it is credited from, but never reading activity itself) on books with a page count. An
+ * Abandonment is neither.
+ */
+const countedBaselineRows = (progress: ReadingProgressWithBook[]): ReadingProgressWithBook[] =>
+  creditBaselineRows(progress).filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+
+/** The entries the dashboard stats count as reading activity: reading rows on books with a page count. */
+const countedReadingRows = (progress: ReadingProgressWithBook[]): ReadingProgressWithBook[] =>
+  readingRows(countedBaselineRows(progress));
+
+/** The distinct books the entries are on. */
+const booksOf = (progress: ReadingProgressWithBook[]): ReadingProgressWithBook["book"][] => [
+  ...new Map(progress.map((entry) => [entry.bookId, entry.book])).values(),
+];
+
+/**
+ * The logged pages credited in each period, keyed by `periodKey` of each credit's moment. Each entry credits its gain
+ * over the same book's previous entry, by the one rule in `page-credits.ts`: a drop credits nothing, and pages read
+ * again after a Restart count again.
+ */
+const loggedPagesByPeriod = (
+  progress: ReadingProgressWithBook[],
+  periodKey: (date: Date) => string,
+): Map<string, number> => {
+  const baselineProgress = countedBaselineRows(progress);
+  const pagesByPeriod = new Map<string, number>();
+  creditLoggedPages({ books: booksOf(baselineProgress), progress: baselineProgress }).forEach((credit) => {
+    const key = periodKey(credit.createdAt);
+    pagesByPeriod.set(key, (pagesByPeriod.get(key) ?? 0) + credit.pages);
+  });
+  return pagesByPeriod;
+};
+
+/** The Monday-based week (YYYY-MM-DD of its Monday) a moment falls in, in the reader's timezone. */
+const toWeekKey = (date: Date, timezone: string): string =>
+  formatInTimeZone(startOfWeek(toZonedTime(date, timezone), { weekStartsOn: 1 }), timezone, "yyyy-MM-dd");
 
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
@@ -110,93 +153,29 @@ const groupByWeek = (
 };
 
 /**
- * Calculates total pages read for each day across all books.
- * For each day, sums up pages read from all books by comparing max progress
- * that day against the baseline (last progress before that day).
+ * The logged pages read on each day with reading on it, across all books, in date order. A drop credits nothing
+ * rather than a negative count, which would fail the streak-qualifying threshold for that day.
  */
 const calculatePagesPerDay = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
 ): Map<string, number> => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
-  const progressByDay = groupByDay(validProgress, timezone);
-  const pagesPerDay = new Map<string, number>();
+  // Only reading makes a day: a day with nothing but a Restart is no reading day
+  const readingDays = [...groupByDay(countedReadingRows(progress), timezone).keys()].sort();
+  const pagesByDay = loggedPagesByPeriod(progress, (date) => toDateKey(date, timezone));
 
-  // Group all entries by book to find baselines
-  const allEntriesByBook = new Map<number, ReadingProgressWithBook[]>();
-  validProgress.forEach((entry) => {
-    const bookEntries = allEntriesByBook.get(entry.bookId) || [];
-    allEntriesByBook.set(entry.bookId, [...bookEntries, entry]);
-  });
-
-  // Sort dates chronologically
-  const sortedDates = Array.from(progressByDay.keys()).sort();
-
-  for (const dateKey of sortedDates) {
-    const dayEntries = progressByDay.get(dateKey) || [];
-
-    // Group day's entries by book
-    const dayByBook = new Map<number, ReadingProgressWithBook[]>();
-    dayEntries.forEach((entry) => {
-      const bookEntries = dayByBook.get(entry.bookId) || [];
-      dayByBook.set(entry.bookId, [...bookEntries, entry]);
-    });
-
-    let totalPagesForDay = 0;
-
-    dayByBook.forEach((entries, bookId) => {
-      const allBookEntries = allEntriesByBook.get(bookId) || [];
-
-      // Find the last entry before this day for this book
-      // Compare using the date key to ensure timezone consistency
-      const entriesBeforeDay = allBookEntries
-        .filter((e) => {
-          const entryDateKey = formatInTimeZone(e.createdAt, timezone, "yyyy-MM-dd");
-          return entryDateKey < dateKey;
-        })
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-
-      const baseline = entriesBeforeDay.length > 0 ? entriesBeforeDay[0].progress : 0;
-
-      // Find this day's max progress
-      const dayMaxProgress = Math.max(...entries.map((e) => e.progress));
-      // A reset drops progress below the old baseline. Without this clamp,
-      // the first row logged after it produces a large negative
-      // progressGain, which fails the streak-qualifying threshold for that
-      // day.
-      const progressGain = Math.max(0, dayMaxProgress - baseline);
-
-      totalPagesForDay += calculatePagesFromProgress(progressGain, entries[0].book.pageCount);
-    });
-
-    pagesPerDay.set(dateKey, totalPagesForDay);
-  }
-
-  return pagesPerDay;
-};
-
-// A finished book (finishedAt set) is credited its full page count once,
-// matching calculateYearlyStats. An unfinished book is credited its highest
-// logged progress.
-export const calculatePagesForBook = (
-  entries: ReadingProgressWithBook[],
-  book: Pick<Book, "pageCount" | "finishedAt">,
-): number => {
-  if (book.finishedAt !== null) return book.pageCount ?? 0;
-
-  const maxProgress = entries.length > 0 ? Math.max(...entries.map((e) => e.progress)) : 0;
-  return calculatePagesFromProgress(maxProgress, book.pageCount);
+  return new Map(readingDays.map((day) => [day, pagesByDay.get(day) ?? 0]));
 };
 
 export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezone: string, now: Date): DailyStats => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+  const validProgress = countedReadingRows(progress);
 
   if (validProgress.length === 0) {
     return { pagesToday: 0, pagesYesterday: 0, averagePagesPerDay: 0 };
   }
 
   const progressByDay = groupByDay(validProgress, timezone);
-  const pagesPerDay = calculatePagesPerDay(validProgress, timezone);
+  const pagesPerDay = calculatePagesPerDay(progress, timezone);
 
   const today = getTodayKey(timezone, now);
   const yesterday = getYesterdayKey(timezone, now);
@@ -204,15 +183,12 @@ export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezon
   const pagesToday = pagesPerDay.get(today) ?? 0;
   const pagesYesterday = pagesPerDay.get(yesterday) ?? 0;
 
-  let totalPages = 0;
-  const entriesByBook = new Map<number, ReadingProgressWithBook[]>();
-  validProgress.forEach((entry) => {
-    const existing = entriesByBook.get(entry.bookId) ?? [];
-    entriesByBook.set(entry.bookId, [...existing, entry]);
-  });
-  entriesByBook.forEach((entries) => {
-    totalPages += calculatePagesForBook(entries, entries[0]!.book);
-  });
+  // Each entry's page credit on the active days, by the Pages Read rule: pages read again after a Restart count
+  // again, and a book finished on an active day is credited its unlogged pages
+  const baselineProgress = countedBaselineRows(progress);
+  const totalPages = creditPagesRead({ books: booksOf(baselineProgress), progress: baselineProgress })
+    .filter((credit) => pagesPerDay.has(toDateKey(credit.createdAt, timezone)))
+    .reduce((sum, credit) => sum + credit.pages, 0);
 
   const activeDays = progressByDay.size;
   const averagePagesPerDay = activeDays > 0 ? totalPages / activeDays : 0;
@@ -224,7 +200,8 @@ export const calculateWeeklyStats = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
 ): WeeklyStats => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
+  // Restarts included: a week's pages are measured from the Restart's 0, though a Restart alone credits nothing
+  const validProgress = countedBaselineRows(progress);
 
   if (validProgress.length === 0) {
     return {
@@ -233,61 +210,13 @@ export const calculateWeeklyStats = (
     };
   }
 
-  const progressByWeek = groupByWeek(validProgress, timezone);
+  const now = new Date();
+  const thisWeekKey = toWeekKey(now, timezone);
+  const lastWeekKey = toWeekKey(subDays(now, 7), timezone);
 
-  // Get current time in timezone, then find week starts
-  const nowInTimezone = toZonedTime(new Date(), timezone);
-  const thisWeekStart = startOfWeek(nowInTimezone, { weekStartsOn: 1 });
-  const lastWeekStart = startOfWeek(subDays(nowInTimezone, 7), {
-    weekStartsOn: 1,
-  });
-
-  const thisWeekKey = formatInTimeZone(thisWeekStart, timezone, "yyyy-MM-dd");
-  const lastWeekKey = formatInTimeZone(lastWeekStart, timezone, "yyyy-MM-dd");
-
-  // Group all entries by book to find baselines
-  const allEntriesByBook = new Map<number, ReadingProgressWithBook[]>();
-  validProgress.forEach((entry) => {
-    const bookEntries = allEntriesByBook.get(entry.bookId) || [];
-    allEntriesByBook.set(entry.bookId, [...bookEntries, entry]);
-  });
-
-  const calculateWeekPages = (weekEntries: ReadingProgressWithBook[], weekStartKey: string): number => {
-    // Group week entries by book
-    const weekByBook = new Map<number, ReadingProgressWithBook[]>();
-    weekEntries.forEach((entry) => {
-      const bookEntries = weekByBook.get(entry.bookId) || [];
-      weekByBook.set(entry.bookId, [...bookEntries, entry]);
-    });
-
-    let weekPages = 0;
-    weekByBook.forEach((entries, bookId) => {
-      const allBookEntries = allEntriesByBook.get(bookId) || [];
-
-      // Find the last entry before this week started (compare week keys)
-      const entriesBeforeWeek = allBookEntries
-        .filter((e) => {
-          const entryZoned = toZonedTime(e.createdAt, timezone);
-          const entryWeekStart = startOfWeek(entryZoned, { weekStartsOn: 1 });
-          const entryWeekKey = formatInTimeZone(entryWeekStart, timezone, "yyyy-MM-dd");
-          return entryWeekKey < weekStartKey;
-        })
-        .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-
-      const baseline = entriesBeforeWeek.length > 0 ? entriesBeforeWeek[0].progress : 0;
-
-      // Find this week's max progress
-      const weekMaxProgress = Math.max(...entries.map((e) => e.progress));
-      const progressGain = Math.max(0, weekMaxProgress - baseline);
-
-      weekPages += calculatePagesFromProgress(progressGain, entries[0].book.pageCount);
-    });
-
-    return weekPages;
-  };
-
-  const pagesThisWeek = calculateWeekPages(progressByWeek.get(thisWeekKey) || [], thisWeekKey);
-  const pagesLastWeek = calculateWeekPages(progressByWeek.get(lastWeekKey) || [], lastWeekKey);
+  const pagesByWeek = loggedPagesByPeriod(validProgress, (date) => toWeekKey(date, timezone));
+  const pagesThisWeek = pagesByWeek.get(thisWeekKey) ?? 0;
+  const pagesLastWeek = pagesByWeek.get(lastWeekKey) ?? 0;
 
   return {
     pagesThisWeek,
@@ -322,17 +251,13 @@ export const calculateYearlyStats = (
 export const calculateOverallStats = (
   progress: ReadingProgressWithBook[],
   timezone: string = DEFAULT_TIMEZONE,
+  /**
+   * The reader's counted books, with or without progress entries. A Read book with no progress is still credited its
+   * pages on its finish date, as in Pages Read, so the total agrees with the Year in Review.
+   */
+  countedBooks: PageCreditBook[] = [],
 ): OverallStats => {
-  const validProgress = progress.filter((p) => p.book.pageCount != null && p.book.pageCount > 0);
-
-  if (validProgress.length === 0) {
-    return {
-      activeDays: 0,
-      totalPagesRead: 0,
-      averagePagesPerWeek: 0,
-      weeksActive: 0,
-    };
-  }
+  const validProgress = countedReadingRows(progress);
 
   const progressByDay = groupByDay(validProgress, timezone);
   const progressByWeek = groupByWeek(validProgress, timezone);
@@ -340,16 +265,18 @@ export const calculateOverallStats = (
   const activeDays = progressByDay.size;
   const weeksActive = progressByWeek.size;
 
-  const entriesByBook = new Map<number, ReadingProgressWithBook[]>();
-  validProgress.forEach((entry) => {
-    const existing = entriesByBook.get(entry.bookId) ?? [];
-    entriesByBook.set(entry.bookId, [...existing, entry]);
-  });
-
-  let totalPagesRead = 0;
-  entriesByBook.forEach((entries) => {
-    totalPagesRead += calculatePagesForBook(entries, entries[0]!.book);
-  });
+  // The same per-entry rule as the Reading Calendar, so the lifetime total equals the sum of every year's Pages Read
+  // Restarts included: pages read again after one count again
+  const baselineProgress = countedBaselineRows(progress);
+  const books = [
+    ...new Map<number, PageCreditBook>([
+      ...countedBooks
+        .filter((book) => book.pageCount != null && book.pageCount > 0)
+        .map((book) => [book.id, book] as const),
+      ...booksOf(baselineProgress).map((book) => [book.id, book] as const),
+    ]).values(),
+  ];
+  const totalPagesRead = calculateTotalPagesRead({ books, progress: baselineProgress });
 
   const averagePagesPerWeek = weeksActive > 0 ? Math.round(totalPagesRead / weeksActive) : 0;
 

@@ -1,6 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { ReadingProgressWithBook } from "@/lib/types/reading";
 
+import type { PageCreditBook } from "./page-credits";
+import { readingRows } from "./progress-kind";
 import { calculateOverallStats, calculateStreakDetails, toDateKey } from "./reading-stats-utils";
 
 /**
@@ -12,6 +14,7 @@ export const READING_STATS_BOOK_SELECT = {
   id: true,
   title: true,
   finishedAt: true,
+  status: true,
 } as const satisfies Prisma.BookSelect;
 
 export interface ReadingStatsSettings {
@@ -41,6 +44,11 @@ export const computeReadingStats = (
   countedProgress: ReadingProgressWithBook[],
   { minimumPagesForStreak, timezone }: ReadingStatsSettings,
   now: Date,
+  /**
+   * The reader's counted books, with or without progress: a Read book is credited its unlogged pages toward the
+   * total as in Pages Read, so the total agrees with the Year in Review even for a book with no progress entries.
+   */
+  countedBooks: PageCreditBook[] = [],
 ): ComputedReadingStats => {
   const { currentStreak, longestStreak } = calculateStreakDetails(
     countedProgress,
@@ -48,9 +56,9 @@ export const computeReadingStats = (
     timezone,
     now,
   );
-  const { totalPagesRead, activeDays } = calculateOverallStats(countedProgress, timezone);
+  const { totalPagesRead, activeDays } = calculateOverallStats(countedProgress, timezone, countedBooks);
 
-  const lastReadingDate = countedProgress.reduce<Date | null>(
+  const lastReadingDate = readingRows(countedProgress).reduce<Date | null>(
     (latest, entry) => (latest === null || entry.createdAt > latest ? entry.createdAt : latest),
     null,
   );

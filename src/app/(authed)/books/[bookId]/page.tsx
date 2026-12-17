@@ -15,6 +15,7 @@ import { ReadingProgressEstimateCard } from "@/components/books/book-details/rea
 import ReadingProgressHistoryGraph from "@/components/books/book-details/reading-progress-history-graph";
 import ReadingProgressHistory from "@/components/books/book-details/reading-progress-history-table";
 import ReadingStatusDialog from "@/components/books/book-details/reading-status-dialog";
+import RestartBookDialog from "@/components/books/book-details/restart-book-dialog";
 import UpdateReadingProgressCard from "@/components/books/book-details/update-reading-progress-card";
 import PrivateBadge from "@/components/books/private-badge";
 import ErrorState from "@/components/error-state";
@@ -33,11 +34,13 @@ import { trpc } from "@/trpc/client";
 const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
   const { bookId } = use(params);
   const { book, isPending, isForbidden, isNotFound, error, isReading } = useBook(bookId);
-  const { result: readingHistory } = useReadingHistory(parseInt(bookId));
+  const { result: readingHistory, attemptProgress } = useReadingHistory(parseInt(bookId));
   const timezone = useTimezone();
 
   // Calculate chart data and estimates
-  const aggregatedData = aggregateByDay(readingHistory, timezone);
+  // Estimates and the graph read the current attempt's logged progress only (since the latest Restart, ADR 0006):
+  // a marker is no reading, and an earlier attempt's progress isn't the reading going on now
+  const aggregatedData = aggregateByDay(attemptProgress, timezone);
   const chartData: ChartDataPoint[] = aggregatedData.map((entry) => ({
     date: entry.createdAt,
     displayDate: "", // Not needed for calculation
@@ -57,7 +60,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
 
   const { isSignedIn, isLoaded } = useAuth();
 
-  const averagePace = calculateAveragePace(readingHistory);
+  const averagePace = calculateAveragePace(attemptProgress);
 
   // undefined = user hasn't interacted yet; falls back to book.rating when displaying.
   // This avoids a stale-init bug: useState(book?.rating) would be null during the
@@ -108,6 +111,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
             <div className="flex flex-col gap-y-4">
               <BookDetailsCover book={book} />
               <ReadingStatusDialog book={book} />
+              <RestartBookDialog book={book} />
               <BookPrivacyControl book={book} />
             </div>
             <div className="flex w-full flex-col gap-y-2 lg:w-3/4">
@@ -169,7 +173,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
         {book.status !== "READ_NEXT" && book.status !== "TO_READ" && (isReading || readingHistory.length > 0) && (
           <div className="mt-4 flex w-full flex-col items-center justify-center gap-4 px-4 lg:flex-row">
             <ReadingProgressHistoryGraph
-              readingHistory={readingHistory}
+              readingHistory={attemptProgress}
               className="hidden md:flex"
               timezone={timezone}
             />

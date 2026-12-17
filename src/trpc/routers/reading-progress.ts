@@ -5,6 +5,9 @@ import z from "zod";
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
+import { bookUpdateForDeletion, historyDeletionEffect } from "@/lib/reading/history-deletion-effect";
+import { historyEntryDeletionRefusal } from "@/lib/reading/history-entry-deletion";
+import { CREDIT_BASELINE_WHERE, isReadingRow } from "@/lib/reading/progress-kind";
 
 import { requireOwnedBook, requireOwnedReadingProgress } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -93,7 +96,6 @@ export const readingProgressRouter = createTRPCRouter({
             progress: number;
             status?: "READ";
             finishedAt?: Date;
-            dnfAt?: null;
           } = {
             progress,
           };
@@ -103,10 +105,6 @@ export const readingProgressRouter = createTRPCRouter({
             // Re-finishing a READ book keeps its original finish date (#26).
             if (!(book.status === "READ" && book.finishedAt)) {
               updateData.finishedAt = new Date();
-            }
-            // Finishing a DNF book means it was resumed: dnfAt only exists while DNF (ADR 0001).
-            if (book.status === "DNF") {
-              updateData.dnfAt = null;
             }
           }
 
@@ -190,6 +188,29 @@ export const readingProgressRouter = createTRPCRouter({
 
       const readingProgressToDelete = await requireOwnedReadingProgress(ctx, readingProgressId);
 
+      const bookHistory = await ctx.db.readingProgress.findMany({
+        where: { bookId: readingProgressToDelete.bookId, userId: ctx.currentUser.id },
+        select: { id: true, kind: true, progress: true, restartedFrom: true, createdAt: true },
+      });
+      const refusal = historyEntryDeletionRefusal(readingProgressToDelete, {
+        bookStatus: readingProgressToDelete.book.status,
+        history: bookHistory,
+      });
+      if (refusal) {
+        ctx.logger.warn(
+          { readingProgressId, kind: readingProgressToDelete.kind, bookStatus: readingProgressToDelete.book.status },
+          "Refused to delete reading history entry",
+        );
+        throw new TRPCError({ code: "CONFLICT", message: refusal });
+      }
+
+      const bookUpdate = bookUpdateForDeletion(
+        historyDeletionEffect(readingProgressToDelete, {
+          bookStatus: readingProgressToDelete.book.status,
+          history: bookHistory,
+        }),
+      );
+
       const deleteReadingProgressTransactionTimer = performanceLogger(
         "DB: Transaction - Delete ReadingProgress / Update Book Progress",
         1000,
@@ -203,29 +224,13 @@ export const readingProgressRouter = createTRPCRouter({
             where: { id: readingProgressId },
           });
 
-          const latestReadingProgress = await tx.readingProgress.findFirst({
-            where: {
-              bookId: readingProgressToDelete.bookId,
-              userId: ctx.currentUser.id,
-            },
-            orderBy: { progress: "desc" },
-          });
-
-          const updateData: { progress: number; status?: "TO_READ" } = {
-            progress: latestReadingProgress?.progress ?? 0,
-          };
-          if (
-            !latestReadingProgress &&
-            readingProgressToDelete.book.status !== "DNF" &&
-            readingProgressToDelete.book.status !== "READ"
-          ) {
-            updateData.status = "TO_READ";
+          // What deleting does to the book is decided in one place, shared with the delete dialog (ADR 0006)
+          if (bookUpdate) {
+            await tx.book.update({
+              where: { id: readingProgressToDelete.bookId },
+              data: bookUpdate,
+            });
           }
-
-          await tx.book.update({
-            where: { id: readingProgressToDelete.bookId },
-            data: updateData,
-          });
         });
         deleteReadingProgressTransactionTimer.end({ success: true });
       } catch (error) {
@@ -266,6 +271,16 @@ export const readingProgressRouter = createTRPCRouter({
 
       const readingProgress = await requireOwnedReadingProgress(ctx, input.progressId);
 
+      // A marker (an Abandonment or a Restart) records an event, not reading: its progress isn't the reader's to
+      // edit (ADR 0006). Delete it instead, where its own rules allow.
+      if (!isReadingRow(readingProgress)) {
+        ctx.logger.warn(
+          { progressId: input.progressId, kind: readingProgress.kind },
+          "Refused to edit a reading history marker",
+        );
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Only logged progress can be edited." });
+      }
+
       ctx.logger.debug(
         {
           progressId: input.progressId,
@@ -283,10 +298,13 @@ export const readingProgressRouter = createTRPCRouter({
       );
 
       fetchConstraintsTimer.start();
+      // A Restart is a neighbour too: progress after it is measured from its 0, and an entry before it isn't the
+      // book's current progress. An Abandonment is neither.
       const previousReadingProgressInstance = await ctx.db.readingProgress.findFirst({
         where: {
           bookId: readingProgress.bookId,
           createdAt: { lt: readingProgress.createdAt },
+          ...CREDIT_BASELINE_WHERE,
         },
         orderBy: { createdAt: "desc" },
       });
@@ -294,6 +312,7 @@ export const readingProgressRouter = createTRPCRouter({
         where: {
           bookId: readingProgress.bookId,
           createdAt: { gt: readingProgress.createdAt },
+          ...CREDIT_BASELINE_WHERE,
         },
         orderBy: { createdAt: "asc" },
       });
@@ -314,7 +333,12 @@ export const readingProgressRouter = createTRPCRouter({
         );
         throw new TRPCError({ code: "BAD_REQUEST" });
       }
-      if (nextReadingProgressInstance && input.newProgress >= nextReadingProgressInstance.progress) {
+      // A Restart after the entry drops to 0 whatever the entry says, so it sets no upper bound
+      if (
+        nextReadingProgressInstance &&
+        nextReadingProgressInstance.kind !== "RESTART" &&
+        input.newProgress >= nextReadingProgressInstance.progress
+      ) {
         ctx.logger.warn(
           {
             progressId: input.progressId,
@@ -423,6 +447,7 @@ export const readingProgressRouter = createTRPCRouter({
               title: true,
               pageCount: true,
               finishedAt: true,
+              status: true,
               ...PRIVACY_SELECT,
             },
           },

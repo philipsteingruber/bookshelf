@@ -1,5 +1,5 @@
 import type { Book } from "@/generated/prisma/client";
-import type { ReadStatus } from "@/generated/prisma/enums";
+import type { ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 
 export const findConflictingBook = async (
@@ -46,6 +46,20 @@ export const findConflictingBook = async (
 export const importedFinishedAt = (status: ReadStatus, finishedAt: Date | null): Date | null =>
   status === "READ" ? finishedAt : null;
 
-/** dnfAt only exists while a book is DNF (ADR 0001); any other imported date is dropped. */
-export const importedDnfAt = (status: ReadStatus, dnfAt: Date | null | undefined): Date | null =>
-  status === "DNF" ? (dnfAt ?? null) : null;
+/**
+ * Exports from before entry kinds (ADR 0006) date a DNF book's abandonment only by its `dnfAt`. The imported book
+ * gets one Abandonment entry at that date, carrying its progress so it credits no pages, unless the export's entries
+ * for the book already hold one there.
+ */
+export const missingAbandonment = (
+  book: { status: ReadStatus; progress: number; dnfAt?: Date | null },
+  entries: { kind: ReadingProgressKind; createdAt: Date }[],
+): { progress: number; kind: "ABANDONMENT"; createdAt: Date } | null => {
+  const { dnfAt } = book;
+  if (book.status !== "DNF" || !dnfAt) return null;
+
+  const alreadyRecorded = entries.some(
+    (entry) => entry.kind === "ABANDONMENT" && entry.createdAt.getTime() === dnfAt.getTime(),
+  );
+  return alreadyRecorded ? null : { progress: book.progress, kind: "ABANDONMENT", createdAt: dnfAt };
+};

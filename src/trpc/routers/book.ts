@@ -3,7 +3,7 @@ import { subWeeks } from "date-fns";
 import { del } from "@vercel/blob";
 import z from "zod";
 
-import { Prisma } from "@/generated/prisma/client";
+import { type Book, Prisma } from "@/generated/prisma/client";
 import { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
 import { type BookWhereInput } from "@/generated/prisma/internal/prismaNamespace";
 import {
@@ -12,6 +12,7 @@ import {
   computeAuthorFields,
   createTitleSort,
   getEffectivePrivacy,
+  isRestartable,
   isStatusTransitionAllowed,
   notPrivateBookWhere,
   parseAuthorString,
@@ -24,6 +25,8 @@ import {
 import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
+import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
+import { READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 
@@ -231,16 +234,12 @@ export const bookRouter = createTRPCRouter({
         progress?: number;
         startedAt?: Date | null;
         finishedAt?: Date | null;
-        dnfAt?: Date | null;
         resetAt?: Date;
       } = { status: newStatus };
 
-      // finishedAt only exists while a book is READ (#26), dnfAt only while it is DNF (ADR 0001).
+      // finishedAt only exists while a book is READ (#26).
       if (newStatus !== "READ") {
         updateData.finishedAt = null;
-      }
-      if (newStatus !== "DNF") {
-        updateData.dnfAt = null;
       }
 
       if (newStatus === "READ") {
@@ -259,23 +258,24 @@ export const bookRouter = createTRPCRouter({
         updateData.resetAt = new Date();
       } else if (newStatus === "READING") {
         updateData.startedAt = new Date();
-      } else if (newStatus === "DNF" && book.status !== "DNF") {
-        // Re-submitting DNF keeps the original abandonment date.
-        updateData.dnfAt = new Date();
       }
+
+      // Re-submitting DNF keeps the original abandonment date and records no new abandonment.
+      const abandonedAt = isAbandonment(book.status, newStatus) ? new Date() : null;
 
       const transactionTimer = performanceLogger("DB: Update reading status transaction", 1000, ctx.logger);
 
       transactionTimer.start();
       const updatedBook = await ctx.db.$transaction(async (tx) => {
         if (newStatus === "TO_READ" || newStatus === "READ_NEXT") {
+          // The book's Abandonments stay in their years (ADR 0006); the rest of its reading is erased.
           const deleted = await tx.readingProgress.deleteMany({
-            where: { bookId },
+            where: { bookId, ...RESET_ERASED_WHERE },
           });
           ctx.logger.debug({ bookId, deletedCount: deleted.count }, "Deleted reading progress entries");
         } else if (newStatus === "READING") {
           const existing = await tx.readingProgress.findFirst({
-            where: { bookId, progress: 0 },
+            where: { bookId, progress: 0, ...READING_ROW_WHERE },
           });
           if (!existing) {
             await tx.readingProgress.create({
@@ -283,6 +283,11 @@ export const bookRouter = createTRPCRouter({
             });
             ctx.logger.debug({ bookId }, "Created initial 0% reading progress");
           }
+        } else if (abandonedAt) {
+          await tx.readingProgress.create({
+            data: abandonmentEntry({ id: bookId, userId: ctx.currentUser.id, progress: book.progress }, abandonedAt),
+          });
+          ctx.logger.debug({ bookId }, "Recorded abandonment");
         }
 
         return tx.book.update({ where: { id: bookId }, data: updateData });
@@ -302,6 +307,59 @@ export const bookRouter = createTRPCRouter({
 
       return { updatedBook };
     }),
+
+  restartBook: authedProcedure.input(z.object({ bookId: z.int().min(1) })).mutation(async ({ ctx, input }) => {
+    const { bookId } = input;
+
+    ctx.logger.debug({ bookId }, "Restarting book");
+    const book = await requireOwnedBook(ctx, bookId);
+
+    if (!isRestartable(book.status)) {
+      ctx.logger.warn({ bookId, status: book.status }, "Rejected restart of a book that isn't DNF or Reading");
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "Only a DNF or Reading book can be restarted.",
+      });
+    }
+
+    const restartedAt = new Date();
+    const transactionTimer = performanceLogger("DB: Restart book transaction", 1000, ctx.logger);
+
+    transactionTimer.start();
+    let updatedBook: Book;
+    try {
+      updatedBook = await ctx.db.$transaction(async (tx) => {
+        // A dated event in the book's history (ADR 0006). It carries 0, so it credits no pages and progress
+        // logged after it is credited from zero again. Every earlier entry is kept. It records the status the book
+        // was restarted from, which undoing the Restart puts back.
+        await tx.readingProgress.create({
+          data: {
+            bookId,
+            userId: ctx.currentUser.id,
+            progress: 0,
+            kind: "RESTART",
+            restartedFrom: book.status,
+            createdAt: restartedAt,
+          },
+        });
+
+        // A restarted DNF book keeps its abandonment in the history as an Abandonment entry.
+        return tx.book.update({
+          where: { id: bookId },
+          data: { status: "READING", progress: 0, startedAt: restartedAt, finishedAt: null },
+        });
+      });
+      transactionTimer.end({ success: true });
+    } catch (error) {
+      transactionTimer.end({ success: false });
+      ctx.logger.error({ bookId, error }, "Failed to restart book");
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Failed to restart book", cause: error });
+    }
+
+    ctx.logger.info({ bookId, oldStatus: book.status, oldProgress: book.progress }, "Book restarted");
+
+    return { updatedBook };
+  }),
 
   updatePageCount: authedProcedure
     .input(z.object({ bookId: z.number(), newPageCount: z.int().positive() }))
@@ -599,7 +657,12 @@ export const bookRouter = createTRPCRouter({
             take: 10,
             include: {
               ...BOOK_WITH_PRIVACY_INCLUDE,
-              readingProgresses: { take: 1, orderBy: { createdAt: "desc" }, select: { createdAt: true } },
+              readingProgresses: {
+                where: READING_ROW_WHERE,
+                take: 1,
+                orderBy: { createdAt: "desc" },
+                select: { createdAt: true },
+              },
             },
           }),
           // The counts never include Private Books, whatever the lists show.

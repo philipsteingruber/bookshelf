@@ -17,6 +17,8 @@ import {
   upsertSeries,
 } from "@/lib/book";
 import prisma from "@/lib/prisma";
+import { abandonmentEntry } from "@/lib/reading/abandonment";
+import { HISTORY_MARKER_DATES_QUERY, latestMarkerDate } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
@@ -24,6 +26,7 @@ import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
 import {
   computeResults,
+  newBookHistory,
   type BookUpdate,
   type GenreUpdate,
   type MetadataUpdate,
@@ -235,6 +238,7 @@ async function applyCreates(
   toCreate: CalibreBookSync[],
   userId: string,
   pageCountMap: Map<number, number>,
+  syncedAt: Date,
 ): Promise<string[]> {
   const errors: string[] = [];
   for (const b of toCreate) {
@@ -266,7 +270,6 @@ async function applyCreates(
             progress: initialProgress,
             startedAt: b.datestarted,
             finishedAt: derived === "READ" ? new Date() : null,
-            dnfAt: derived === "DNF" ? new Date() : null,
             rating: b.rating !== null ? b.rating / 2 : null,
             userId,
           },
@@ -275,15 +278,14 @@ async function applyCreates(
         await syncBookAuthors(tx, authorNames, created.id, userId);
         await syncBookGenres(tx, toGenreNames(b.tags), created.id, userId);
 
-        // Mirror the web UI's "log progress" action (createReadingProgressInstance):
-        // a book imported with real reading progress gets a ReadingProgress row,
-        // dated now exactly as the UI does, so it counts toward page/streak stats.
-        // Without it, an imported in-progress/finished book would be invisible to
-        // the ReadingProgress-derived stats.
-        if (initialProgress > 0) {
-          await tx.readingProgress.create({
-            data: { userId, bookId: created.id, progress: initialProgress },
-          });
+        // Without a progress entry an imported in-progress/finished book would be
+        // invisible to the ReadingProgress-derived stats; a DNF one also gets its
+        // Abandonment entry. Created one by one to keep their order.
+        for (const entry of newBookHistory(
+          { id: created.id, userId, status: derived, progress: initialProgress },
+          syncedAt,
+        )) {
+          await tx.readingProgress.create({ data: entry });
         }
       });
     } catch (err) {
@@ -303,18 +305,31 @@ async function applyCreates(
   return errors;
 }
 
-async function applyBookUpdates(bookUpdates: BookUpdate[]): Promise<string[]> {
+async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, abandonedAt: Date): Promise<string[]> {
   const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, clearDnfAt } of bookUpdates) {
+  for (const {
+    bookshelfBook,
+    newStatus,
+    newStartedAt,
+    newFinishedAt,
+    recordAbandonment,
+    abandonmentProgress,
+  } of bookUpdates) {
     try {
-      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date; dnfAt?: Date | null } = {};
+      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
       if (newStatus !== null) data.status = newStatus;
       if (newStartedAt !== null) data.startedAt = newStartedAt;
       if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
-      if (newStatus === "DNF") data.dnfAt = new Date();
-      if (clearDnfAt) data.dnfAt = null;
 
-      await prisma.book.update({ where: { id: bookshelfBook.id }, data });
+      // Leaving DNF never deletes the book's Abandonment entries (ADR 0006); only marking it DNF adds one.
+      await prisma.$transaction(async (tx) => {
+        if (recordAbandonment) {
+          await tx.readingProgress.create({
+            data: abandonmentEntry({ id: bookshelfBook.id, userId, progress: abandonmentProgress }, abandonedAt),
+          });
+        }
+        await tx.book.update({ where: { id: bookshelfBook.id }, data });
+      });
     } catch (err) {
       errors.push(`Failed to update "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
     }
@@ -514,8 +529,9 @@ async function main(): Promise<void> {
         progress: true,
         startedAt: true,
         finishedAt: true,
-        dnfAt: true,
         resetAt: true,
+        // The latest Abandonment and Restart gate stale source signals, like resetAt (ADR 0006).
+        readingProgresses: HISTORY_MARKER_DATES_QUERY,
         series: { select: { id: true, name: true } },
         seriesIndex: true,
         isbn: true,
@@ -530,18 +546,27 @@ async function main(): Promise<void> {
 
     const results = computeResults(
       calibreBooks,
-      bookshelfBooks.map((b) => ({ ...b, genres: b.genres.map((g) => g.name) })),
+      bookshelfBooks.map(({ readingProgresses, ...b }) => ({
+        ...b,
+        abandonedAt: latestMarkerDate(readingProgresses, "ABANDONMENT"),
+        restartedAt: latestMarkerDate(readingProgresses, "RESTART"),
+        genres: b.genres.map((g) => g.name),
+      })),
     );
     const pageCountMap = await computePageCounts(results.toCreate);
     printResults(results, apply, pageCountMap);
 
     if (apply) {
-      const createErrors = await applyCreates(results.toCreate, user.id, pageCountMap);
-      const updateErrors = await applyBookUpdates(results.bookUpdates);
+      // Calibre has no DNF date, so a book this run marks DNF is dated to the run (ADR 0006).
+      const syncedAt = new Date();
+      const createErrors = await applyCreates(results.toCreate, user.id, pageCountMap, syncedAt);
+      // Progress first: a book this run marks DNF after reading further gets its progress row, then the
+      // Abandonment carrying that progress, dated after it (ADR 0006).
+      const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
+      const updateErrors = await applyBookUpdates(results.bookUpdates, user.id, new Date());
       const metadataErrors = await applyMetadataUpdates(results.metadataUpdates, user.id);
       const ratingErrors = await applyRatingUpdates(results.ratingUpdates);
       const genreErrors = await applyGenreUpdates(results.genreUpdates, user.id);
-      const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
 
       printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, genreErrors, progressErrors);
 

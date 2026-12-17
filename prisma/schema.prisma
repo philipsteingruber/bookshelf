@@ -181,14 +181,11 @@ model Book {
 
     startedAt         DateTime?
     finishedAt        DateTime?
-    // When status last became DNF. Gates whether a sync's own progress signal is
-    // newer than the DNF decision — see shouldUpdateStatus in scripts/lib/sync-utils.ts.
-    dnfAt             DateTime?
     // When status was last reset to TO_READ by mark-abandoned-books.ts's reset-below
     // branch or the UI's updateReadingStatus TO_READ/READ_NEXT branch (both wipe
     // progress/startedAt/finishedAt). Gates whether a sync's own progress signal is
-    // newer than the reset — same mechanism as dnfAt, see shouldUpdateStatus in
-    // scripts/lib/sync-utils.ts.
+    // newer than the reset — the same mechanism as the latest Abandonment entry
+    // (ADR 0006), see shouldUpdateStatus in scripts/lib/sync-utils.ts.
     resetAt           DateTime?
     createdAt         DateTime          @default(now())
     updatedAt         DateTime          @updatedAt
@@ -207,6 +204,15 @@ model Book {
     @@index([userId, updatedAt])
 }
 
+// What a reading-progress entry records (ADR 0006). Every entry carries a progress value, so per-entry page
+// credit needs no special case: an ABANDONMENT entry carries the book's progress when it was abandoned
+// (no gain, no pages), and a RESTART entry carries 0 (a drop, so no pages; reading on from it credits again).
+enum ReadingProgressKind {
+    PROGRESS
+    ABANDONMENT
+    RESTART
+}
+
 model ReadingProgress {
     id String @id @default(cuid())
 
@@ -216,6 +222,10 @@ model ReadingProgress {
     bookId Int
 
     progress Float
+    kind     ReadingProgressKind @default(PROGRESS)
+    // Set on RESTART entries only: the status the book was restarted from (DNF or READING), which undoing the
+    // Restart puts back (ADR 0006). Null on every other kind, and on Restarts recorded before it existed.
+    restartedFrom ReadStatus?
 
     comments String? @db.Text
 

@@ -30,6 +30,7 @@ export function createMockDb(): PrismaClient {
       groupBy: vi.fn(),
     },
     readingProgress: {
+      groupBy: vi.fn(),
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       findMany: vi.fn(),
@@ -168,6 +169,8 @@ export function createFakeReadingProgress(overrides: Partial<ReadingProgress> = 
     userId: "test-user-123",
     bookId: 1,
     progress: 50,
+    kind: "PROGRESS",
+    restartedFrom: null,
     comments: null,
     createdAt: new Date(),
     ...overrides,
@@ -202,12 +205,13 @@ export const createFakeReadingProgressWithBook = (
       id: fakeBook.id,
       title: fakeBook.title,
       finishedAt: fakeBook.finishedAt,
+      status: fakeBook.status,
     },
     ...overrides,
   };
 };
 
-const HUNDRED_PAGE_BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null };
+const HUNDRED_PAGE_BOOK = { id: 1, pageCount: 100, title: "A Book", finishedAt: null, status: "READING" } as const;
 
 /**
  * A progress entry on an unfinished 100-page book, so each percentage point is one page. The book carries its

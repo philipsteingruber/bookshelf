@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { abandonmentEntry } from "@/lib/reading/abandonment";
+
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { computeResults } from "./calibre-sync-results";
+import { computeResults, newBookHistory } from "./calibre-sync-results";
 import type { BookshelfBook } from "./calibre-sync-results";
 
 function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSync {
@@ -39,8 +41,9 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     progress: 0,
     startedAt: null,
     finishedAt: null,
-    dnfAt: null,
+    abandonedAt: null,
     resetAt: null,
+    restartedAt: null,
     series: { id: "series-1", name: "Gaunt's Ghosts" },
     seriesIndex: 8,
     isbn: null,
@@ -308,20 +311,9 @@ describe("computeResults — DNF resume gating", () => {
       readStatus: 1,
       progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates[0]!.newStatus).toBe("READ");
-  });
-
-  it("clears dnfAt when it resumes a DNF book", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, dnfAt: new Date("2026-06-01T00:00:00Z") });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates[0]!.clearDnfAt).toBe(true);
   });
 
   it("does not clear DNF when Calibre's progress signal predates the DNF decision", () => {
@@ -329,19 +321,32 @@ describe("computeResults — DNF resume gating", () => {
       readStatus: 1,
       progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates).toHaveLength(0);
   });
 
-  it("does not clear DNF when dnfAt is unknown", () => {
+  it("does not clear DNF when the book has no Abandonment entry", () => {
     const calibre = makeCalibре({
       readStatus: 1,
       progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: null });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: null });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates).toHaveLength(0);
+  });
+
+  // The abandonment outlives the DNF status (ADR 0006), so a position the source held
+  // from before it is still stale after the reader resumes the book in Bookshelf.
+  it("does not log progress older than the latest abandonment on a book resumed since", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
+    const { progressUpdates } = computeResults([calibre], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
   });
 });
 
@@ -419,6 +424,46 @@ describe("computeResults — reset-below resume gating", () => {
   });
 });
 
+// A Restart brings Bookshelf's progress back to 0, but CWA keeps the old
+// KOReader position until the book is opened again (ADR 0006).
+describe("computeResults — Restart boundary", () => {
+  const restartedAt = new Date("2026-08-30T00:00:00Z");
+
+  it("does not log progress on a restarted book from a Calibre signal predating the Restart", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeResults([calibre], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
+  });
+
+  it("logs progress on a restarted book once Calibre's signal is newer than the Restart", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 4,
+      progressUpdatedAt: new Date("2026-09-02T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeResults([calibre], [bookshelf]);
+    expect(progressUpdates[0]!.newProgress).toBe(4);
+  });
+
+  it("does not abandon a restarted book again from a Calibre DNF signal predating the Restart", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      dnf: true,
+      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates.filter((update) => update.newStatus !== null)).toHaveLength(0);
+  });
+});
+
 describe("computeResults — progress drop on a READ book", () => {
   it("ignores a progress drop on a READ book", () => {
     const calibre = makeCalibре({ readStatus: 2, readPercent: 5, progressUpdatedAt: new Date("2026-07-01") });
@@ -459,5 +504,86 @@ describe("computeResults — genre updates", () => {
     const bookshelf = makeBookshelf({ genres: ["Horror"] });
     const { genreUpdates } = computeResults([calibre], [bookshelf]);
     expect(genreUpdates[0]!.newGenres).toEqual([]);
+  });
+});
+
+describe("computeResults — abandonments", () => {
+  it("records an abandonment when Calibre marks a Reading book DNF", () => {
+    const calibre = makeCalibре({ dnf: true });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.recordAbandonment).toBe(true);
+  });
+
+  it("records no new abandonment for a book that is already DNF", () => {
+    const calibre = makeCalibре({ dnf: true, datestarted: new Date("2026-05-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.recordAbandonment).toBe(false);
+  });
+
+  // Bookshelf owns DNF once a book has an Abandonment entry (ADR 0006): Calibre's flag can't abandon it again.
+  it("leaves the status of a once-abandoned book alone when Calibre still flags it DNF", () => {
+    const calibre = makeCalibре({ dnf: true, progressUpdatedAt: new Date("2026-07-06T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates).toEqual([]);
+  });
+
+  it("records an abandonment for a book with no Abandonment entry when Calibre flags it DNF", () => {
+    const calibre = makeCalibре({ dnf: true });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: null });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.newStatus).toBe("DNF");
+  });
+
+  it("carries the progress logged in the same run on the Abandonment of a book Calibre marks DNF", () => {
+    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 55 });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.abandonmentProgress).toBe(55);
+  });
+
+  it("carries the book's own progress on the Abandonment when the run logs no higher progress", () => {
+    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 30 });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.abandonmentProgress).toBe(40);
+  });
+
+  it("records no abandonment when the sync resumes a DNF book", () => {
+    const calibre = makeCalibре({
+      readStatus: 2,
+      readPercent: 60,
+      progressUpdatedAt: new Date("2026-07-06T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
+    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    expect(bookUpdates[0]!.recordAbandonment).toBe(false);
+  });
+});
+
+describe("newBookHistory", () => {
+  const syncedAt = new Date("2026-12-16T03:00:00Z");
+  const newBook = { id: 100, userId: "user-1", status: "READING" as const, progress: 40 };
+
+  it("logs the progress a new book is imported with, dated to the sync run", () => {
+    expect(newBookHistory(newBook, syncedAt)).toEqual([
+      { bookId: 100, userId: "user-1", progress: 40, createdAt: syncedAt },
+    ]);
+  });
+
+  it("logs nothing for a new book imported without progress", () => {
+    expect(newBookHistory({ ...newBook, status: "TO_READ", progress: 0 }, syncedAt)).toEqual([]);
+  });
+
+  it("records an Abandonment dated to the sync run for a new book Calibre marks DNF", () => {
+    const history = newBookHistory({ ...newBook, status: "DNF", progress: 0 }, syncedAt);
+    expect(history).toEqual([abandonmentEntry({ id: 100, userId: "user-1", progress: 0 }, syncedAt)]);
+  });
+
+  it("records the abandonment of a new DNF book after its imported progress", () => {
+    const history = newBookHistory({ ...newBook, status: "DNF" }, syncedAt);
+    expect(history.map((entry) => entry.kind ?? "PROGRESS")).toEqual(["PROGRESS", "ABANDONMENT"]);
   });
 });

@@ -13,6 +13,7 @@ import {
   type AbsSyncResults,
 } from "./lib/abs-sync-results";
 import prisma from "@/lib/prisma";
+import { HISTORY_MARKER_DATES_QUERY, latestMarkerDate } from "@/lib/reading/progress-kind";
 
 // ─── Output ───────────────────────────────────────────────────────────────────
 
@@ -82,18 +83,16 @@ function printApplySummary(results: AbsSyncResults, statusErrors: string[], prog
 
 async function applyStatusUpdates(statusUpdates: AbsStatusUpdate[]): Promise<string[]> {
   const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, clearDnfAt } of statusUpdates) {
+  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt } of statusUpdates) {
     try {
       const data: {
         status?: "TO_READ" | "READING" | "READ" | "READ_NEXT" | "DNF";
         startedAt?: Date;
         finishedAt?: Date;
-        dnfAt?: null;
       } = {};
       if (newStatus !== null) data.status = newStatus;
       if (newStartedAt !== null) data.startedAt = newStartedAt;
       if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
-      if (clearDnfAt) data.dnfAt = null;
       await prisma.book.update({ where: { id: bookshelfBook.id }, data });
     } catch (err) {
       errors.push(`Failed to update "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
@@ -182,14 +181,22 @@ async function main(): Promise<void> {
       progress: true,
       startedAt: true,
       finishedAt: true,
-      dnfAt: true,
       resetAt: true,
       isbn: true,
+      // The latest Abandonment and Restart gate stale source signals, like resetAt (ADR 0006).
+      readingProgresses: HISTORY_MARKER_DATES_QUERY,
     },
   });
   console.log(`Loaded ${bookshelfBooks.length} books from bookshelf`);
 
-  const results = computeAbsResults(absBooks, bookshelfBooks);
+  const results = computeAbsResults(
+    absBooks,
+    bookshelfBooks.map(({ readingProgresses, ...b }) => ({
+      ...b,
+      abandonedAt: latestMarkerDate(readingProgresses, "ABANDONMENT"),
+      restartedAt: latestMarkerDate(readingProgresses, "RESTART"),
+    })),
+  );
   printResults(results, apply);
 
   let exitCode = 0;

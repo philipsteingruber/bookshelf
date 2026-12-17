@@ -28,8 +28,9 @@ function makeBookshelf(overrides: Partial<BookshelfBookForAbs> = {}): BookshelfB
     progress: 0,
     startedAt: null,
     finishedAt: null,
-    dnfAt: null,
+    abandonedAt: null,
     resetAt: null,
+    restartedAt: null,
     isbn: null,
     ...overrides,
   };
@@ -177,19 +178,9 @@ describe("computeAbsResults — DNF resume gating", () => {
       progressPercent: 40,
       progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates[0]!.newStatus).toBe("READING");
-  });
-
-  it("clears dnfAt when it resumes a DNF book", () => {
-    const abs = makeAbs({
-      progressPercent: 40,
-      progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
-    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
-    expect(statusUpdates[0]!.clearDnfAt).toBe(true);
   });
 
   it("does not clear DNF when ABS's progress timestamp predates the DNF decision", () => {
@@ -197,17 +188,17 @@ describe("computeAbsResults — DNF resume gating", () => {
       progressPercent: 40,
       progressUpdatedAt: new Date("2026-05-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates).toHaveLength(0);
   });
 
-  it("does not clear DNF when dnfAt is unknown", () => {
+  it("does not clear DNF when the book has no Abandonment entry", () => {
     const abs = makeAbs({
       progressPercent: 40,
       progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", dnfAt: null });
+    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: null });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates).toHaveLength(0);
   });
@@ -219,7 +210,7 @@ describe("computeAbsResults — DNF resume gating", () => {
       progressPercent: 62,
       progressUpdatedAt: new Date("2026-07-01T00:00:00Z"),
     });
-    const bookshelf = makeBookshelf({ status: "DNF", progress: 62, dnfAt: new Date("2026-06-01T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 62, abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates).toHaveLength(0);
   });
@@ -259,6 +250,37 @@ describe("computeAbsResults — reset-below resume gating", () => {
     const bookshelf = makeBookshelf({ status: "TO_READ", resetAt: null });
     const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(statusUpdates[0]!.newStatus).toBe("READING");
+  });
+});
+
+// A Restart brings Bookshelf's progress back to 0, but ABS keeps the old
+// position until the book is played again (ADR 0006).
+describe("computeAbsResults — Restart boundary", () => {
+  const restartedAt = new Date("2026-08-30T00:00:00Z");
+
+  it("does not log progress on a restarted book from an ABS position predating the Restart", () => {
+    const abs = makeAbs({ progressPercent: 60, progressUpdatedAt: new Date("2026-08-20T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
+  });
+
+  it("logs progress on a restarted book once ABS's position is newer than the Restart", () => {
+    const abs = makeAbs({ progressPercent: 4, progressUpdatedAt: new Date("2026-09-02T00:00:00Z") });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates[0]!.newProgress).toBe(4);
+  });
+
+  it("does not finish a restarted book from an ABS finish predating the Restart", () => {
+    const abs = makeAbs({
+      progressPercent: 100,
+      isFinished: true,
+      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
+    });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
+    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(statusUpdates.filter((update) => update.newStatus !== null)).toHaveLength(0);
   });
 });
 

@@ -45,6 +45,8 @@ describe("GET /api/automations/reading-status", () => {
     // The route selects the latest progress row alongside each book.
     const privateBookRow = { ...privateBook, readingProgresses: [] };
     vi.mocked(mockDb.book.findMany).mockResolvedValue([privateBookRow]);
+    // ...and each book's latest Restart in a separate query.
+    vi.mocked(mockDb.readingProgress.groupBy).mockResolvedValue([] as never);
     vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
       createFakeReadingProgressWithBook({
         bookId: privateBook.id,
@@ -79,5 +81,40 @@ describe("GET /api/automations/reading-status", () => {
         progressBefore: null,
       },
     ]);
+  });
+
+  it("judges a book recently active from logged progress only, never from an Abandonment entry", async () => {
+    await GET(request());
+
+    const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
+    expect(bookQuery?.where?.OR).toContainEqual({
+      readingProgresses: { some: expect.objectContaining({ kind: "PROGRESS" }) },
+    });
+  });
+
+  it("dates a book's latest activity from logged progress only, never from an Abandonment entry", async () => {
+    await GET(request());
+
+    const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
+    expect(bookQuery?.select?.readingProgresses).toMatchObject({ where: { kind: "PROGRESS" } });
+  });
+
+  it("bounds a book's progressBefore by its latest Restart", async () => {
+    const restartedAt = new Date("2026-03-10T06:00:00Z");
+    const loggedAfterRestart = { createdAt: new Date("2026-03-10T08:00:00Z"), progress: 10 };
+    const bookRow = { ...privateBook, readingProgresses: [loggedAfterRestart] };
+    vi.mocked(db.current!.book.findMany).mockResolvedValue([bookRow]);
+    vi.mocked(db.current!.readingProgress.groupBy).mockResolvedValue([
+      { bookId: privateBook.id, _max: { createdAt: restartedAt } },
+    ] as never);
+    vi.mocked(db.current!.readingProgress.findFirst).mockResolvedValue(null);
+
+    await GET(request());
+
+    expect(db.current!.readingProgress.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: expect.objectContaining({ gte: restartedAt }) }),
+      }),
+    );
   });
 });

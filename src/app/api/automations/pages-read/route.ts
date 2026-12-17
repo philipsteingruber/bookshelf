@@ -5,6 +5,7 @@ import { performanceLogger, logger } from "@/lib/common/logger";
 import { resolveAutomationUser } from "@/lib/automations/auth";
 import { computePagesRead } from "@/lib/automations/pages-read";
 import prisma from "@/lib/prisma";
+import { CREDIT_BASELINE_WHERE } from "@/lib/reading/progress-kind";
 
 /**
  * Read-only year-to-date pages-read-per-day series, with a 14-day rolling
@@ -39,8 +40,10 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   // Every row, not just this year's: a book's first row of the year is
   // measured against its last row from before 1 Jan.
+  // An Abandonment is no reading and no baseline. A Restart is kept: its 0 is a drop that credits nothing and
+  // the baseline pages read again after it are credited from.
   const progresses = await prisma.readingProgress.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, ...CREDIT_BASELINE_WHERE },
     orderBy: { createdAt: "asc" },
     select: {
       bookId: true,
