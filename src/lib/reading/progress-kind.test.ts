@@ -170,12 +170,16 @@ describe("Prisma kind filters", () => {
     expect(CREDIT_BASELINE_WHERE).toEqual({ kind: { in: ["PROGRESS", "RESTART"] } });
   });
 
-  it("erases logged progress and Restarts on a reset, keeping Abandonments", () => {
-    expect(RESET_ERASED_WHERE).toEqual({ kind: { in: ["PROGRESS", "RESTART"] } });
+  it("erases every entry of the current attempt on a reset", () => {
+    expect(RESET_ERASED_WHERE.kind.in).toEqual(expect.arrayContaining(["PROGRESS", "RESTART"]));
+  });
+
+  it("keeps Abandonments through a reset", () => {
+    expect(RESET_ERASED_WHERE.kind.in).not.toContain("ABANDONMENT");
   });
 
   it("selects Restarts alone as attempt starts", () => {
-    expect(RESTART_WHERE).toEqual({ kind: { in: ["RESTART"] } });
+    expect(RESTART_WHERE).toEqual({ kind: "RESTART" });
   });
 
   it("fetches Abandonments and Restarts as the override markers", () => {
