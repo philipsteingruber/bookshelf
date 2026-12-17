@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "@/generated/prisma/client";
-import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { READING_ROW_WHERE, RESTART_WHERE } from "@/lib/reading/progress-kind";
 import { createFakeBook, createFakeReadingProgressWithBook, createFakeUser, createMockDb } from "@/lib/test-utils";
 
 import { GET } from "./route";
@@ -101,11 +101,15 @@ describe("GET /api/automations/reading-status", () => {
     expect(body.books[0].restartedAt).toBe("2026-03-09T18:30:00.000Z");
   });
 
-  it("takes a book's restartedAt from its latest Restart entry", async () => {
+  it("takes a book's restartedAt from the latest of its Restart entries only", async () => {
     await GET(request());
 
     expect(db.current!.readingProgress.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({ by: ["bookId"], _max: { createdAt: true } }),
+      expect.objectContaining({
+        by: ["bookId"],
+        where: expect.objectContaining(RESTART_WHERE),
+        _max: { createdAt: true },
+      }),
     );
   });
 
