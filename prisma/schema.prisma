@@ -223,9 +223,6 @@ model ReadingProgress {
 
     progress Float
     kind     ReadingProgressKind @default(PROGRESS)
-    // Set on RESTART entries only: the status the book was restarted from (DNF or READING), which undoing the
-    // Restart puts back (ADR 0006). Null on every other kind, and on Restarts recorded before it existed.
-    restartedFrom ReadStatus?
 
     comments String? @db.Text
 
