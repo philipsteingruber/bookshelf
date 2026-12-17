@@ -12,6 +12,7 @@ import {
   FilterIcon,
   LibraryIcon,
   SearchIcon,
+  XIcon,
 } from "lucide-react";
 import { throttle, useQueryStates } from "nuqs";
 
@@ -73,6 +74,11 @@ const statusFilterOptions: StatusFilterOption[] = [
     Icon: BookCheckIcon,
     text: "Read",
     value: "READ",
+  },
+  {
+    Icon: XIcon,
+    text: "DNF",
+    value: "DNF",
   },
 ];
 
