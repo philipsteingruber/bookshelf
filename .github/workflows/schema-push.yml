@@ -1,0 +1,87 @@
+name: Schema push
+
+# Applies prisma/schema.prisma to the production database with `prisma db push`.
+# The "Push database schema" job is a Vercel Deployment Check: Vercel builds each
+# production deployment but assigns the production domain only after this job passes,
+# so the schema is in place before the code that needs it goes live.
+#
+# The job runs on every push so the check always reports: on branches other than
+# master it does nothing and passes. A change that would lose data is never applied
+# here. The job passes with a warning, the deploy goes live, and the maintainer then
+# runs this workflow by hand with "accept data loss" ticked (docs/agents/schema-changes.md).
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      accept_data_loss:
+        description: "Apply changes that drop data (run only after the deploy that stopped using it is live)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never run two pushes against the database at once, and never cancel one midway.
+concurrency:
+  group: schema-push-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  push:
+    # Stable job name: Vercel's Deployment Check matches on it.
+    name: Push database schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Skip outside master
+        if: github.ref != 'refs/heads/master'
+        run: echo "Not master, nothing to push."
+
+      - uses: actions/checkout@v7
+        if: github.ref == 'refs/heads/master'
+
+      - uses: pnpm/action-setup@v6
+        if: github.ref == 'refs/heads/master'
+
+      - uses: actions/setup-node@v7
+        if: github.ref == 'refs/heads/master'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        if: github.ref == 'refs/heads/master'
+        run: pnpm install --frozen-lockfile
+        env:
+          # Placeholder only: the postinstall prisma generate never connects.
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+
+      - name: Push schema
+        if: github.ref == 'refs/heads/master'
+        env:
+          # Production direct connection string (host db.prisma.io), not the pooled one.
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          ACCEPT_DATA_LOSS: ${{ inputs.accept_data_loss && '--accept-data-loss' || '' }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::The PRODUCTION_DATABASE_URL secret is not set."
+            exit 1
+          fi
+          set +e
+          pnpm exec prisma db push $ACCEPT_DATA_LOSS 2>&1 | tee push.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -eq 0 ]; then
+            exit 0
+          fi
+          # db push refuses a change that would lose data and applies nothing.
+          if grep -q -- "--accept-data-loss" push.log; then
+            echo "::warning::Schema change drops data and was not applied. Once this deploy is live, run the Schema push workflow by hand with 'accept data loss' ticked."
+            {
+              echo "## Schema change not applied"
+              echo
+              echo "It would drop data. Once this deploy is live, run **Actions → Schema push → Run workflow** on master with **accept data loss** ticked."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$status"
