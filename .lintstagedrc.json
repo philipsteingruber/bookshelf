@@ -1,8 +1,4 @@
 {
-  "*.{ts,tsx}": [
-    "eslint --fix --no-color",
-    "prettier --write",
-    "pnpm exec vitest related --run --passWithNoTests --no-color"
-  ],
+  "*.{ts,tsx}": ["eslint --fix --no-color", "prettier --write"],
   "*.{js,jsx,json,md,css}": ["prettier --write"]
 }

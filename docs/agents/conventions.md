@@ -22,6 +22,8 @@ All new logic is test-driven: **red, green, refactor**.
 2. **Green**: write the minimum code that passes.
 3. **Refactor**: clean up with the tests green throughout.
 
+Commit at each green step rather than batching commits at the end: the pre-commit hook re-checks the tree, so a run of commits after a full suite repeats work that just passed. Which checks to run when: `docs/agents/worktrees.md`.
+
 Design for testability first. When a function cannot be imported without side effects (network, DB writes, `process.exit`, Docker), extract its pure logic:
 
 - Script entry points (`main()`) stay untested; their logic lives in `scripts/lib/` and is tested there.

@@ -12,7 +12,13 @@ Done when install exits 0 and `src/generated/prisma` exists.
 
 ## Running checks
 
-Before each commit, run `pnpm test`, `pnpm exec tsc --noEmit` and `pnpm lint`. The pre-commit hook runs tsc and lint-staged (ESLint, Prettier, related Vitest tests); when it fails, read `.husky/logs/`. Commit with hooks enabled.
+While working, run only the tests for the files you touch: `pnpm exec vitest run <test file>`. Vitest does not type-check, so run `pnpm exec tsc --noEmit` once after any schema or type change and fix all fallout before going on.
+
+The pre-commit hook runs tsc and lint-staged (ESLint, Prettier) but no tests, so commit straight after a green targeted run: don't run `pnpm test` or `pnpm lint` before each commit. Run the full `pnpm test` and `pnpm lint` once, after your last commit (or after merging the base branch in). The pre-push hook runs the full suite, so don't run `pnpm test` separately right before a push. When a hook fails, read `.husky/logs/`. Commit with hooks enabled.
+
+Other agents often share the machine. Prefix every Vitest command with `VITEST_MAX_WORKERS=3` (`VITEST_MAX_WORKERS=3 pnpm test`, `VITEST_MAX_WORKERS=3 pnpm exec vitest run <file>`): Vitest's default pool fills every CPU thread, and several suites at once slow each other several times over.
+
+Keep each shell call to one check, so it finishes in under three minutes; a longer call is moved to the background. When that happens, wait for its completion notice, never a fixed `sleep`: guessed sleeps overshoot by minutes.
 
 Code that imports `src/env.ts` validates the environment at load time. Set `SKIP_ENV_VALIDATION=1` to load it without a real environment; Vitest mocks `@/env` with placeholder values in `vitest.setup.ts`.
 
