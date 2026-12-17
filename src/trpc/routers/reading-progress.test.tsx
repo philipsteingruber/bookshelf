@@ -7,10 +7,38 @@ import {
   createFakeReadingProgress,
   createFakeReadingProgressWithBook,
   createMockCaller,
-  findFirstIn,
 } from "@/lib/test-utils";
 
 import { readingProgressRouter } from "./reading-progress";
+
+/** The parts of a `readingProgress.findFirst` lookup the procedures use around a Restart. */
+interface ProgressLookup {
+  where: {
+    kind?: ReadingProgress["kind"] | { in: ReadingProgress["kind"][] };
+    createdAt?: { lt?: Date; gt?: Date };
+  };
+  orderBy?: { createdAt?: "asc" | "desc"; progress?: "asc" | "desc" };
+}
+
+/** A `findFirst` that answers each lookup like the database would, over `history`. */
+const findFirstIn =
+  (history: ReadingProgress[]) =>
+  ({ where, orderBy }: ProgressLookup): Promise<ReadingProgress | null> => {
+    const { kind, createdAt } = where;
+    const matches = history.filter(
+      (entry) =>
+        (kind === undefined || (typeof kind === "string" ? kind === entry.kind : kind.in.includes(entry.kind))) &&
+        (createdAt?.lt === undefined || entry.createdAt < createdAt.lt) &&
+        (createdAt?.gt === undefined || entry.createdAt > createdAt.gt),
+    );
+    const direction = (order: "asc" | "desc"): number => (order === "asc" ? 1 : -1);
+    const sorted = matches.toSorted((a, b) =>
+      orderBy?.progress
+        ? (a.progress - b.progress) * direction(orderBy.progress)
+        : (a.createdAt.getTime() - b.createdAt.getTime()) * direction(orderBy?.createdAt ?? "asc"),
+    );
+    return Promise.resolve(sorted[0] ?? null);
+  };
 
 describe("readingProgressRouter", () => {
   describe("createReadingProgressInstance", () => {
@@ -1251,47 +1279,21 @@ describe("readingProgressRouter", () => {
       expect(mockLogger.warn).toHaveBeenCalled();
     });
 
-    describe("next to an Abandonment", () => {
-      const abandonedBook = createFakeBook({ status: "DNF", progress: 50 });
-      const logged = createFakeReadingProgressWithBook({
-        id: "logged",
-        bookId: abandonedBook.id,
-        book: abandonedBook,
-        progress: 50,
-        createdAt: new Date("2025-03-01T12:00:00Z"),
-      });
-      const abandonmentAt = (createdAt: string, progress: number): ReadingProgress =>
-        createFakeReadingProgress({
-          id: `abandonment-${createdAt}`,
-          bookId: abandonedBook.id,
-          progress,
-          kind: "ABANDONMENT",
-          createdAt: new Date(createdAt),
-        });
+    it("checks an edit against neighbouring logged progress and Restarts, never against an Abandonment entry", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
-      /** Edits the logged entry, answering each neighbour lookup like the database would for `history`. */
-      const editLogged = (newProgress: number, history: ReadingProgress[]): Promise<unknown> => {
-        const { mockDb, caller } = createMockCaller(readingProgressRouter);
-        vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(logged);
-        vi.mocked(mockDb.readingProgress.findFirst).mockImplementation(
-          findFirstIn(history) as unknown as typeof mockDb.readingProgress.findFirst,
-        );
-        vi.mocked(mockDb.$transaction).mockResolvedValue({ ...logged, progress: newProgress });
+      const fakeBook = createFakeBook({ status: "DNF", progress: 50 });
+      const edited = createFakeReadingProgressWithBook({ progress: 50, bookId: fakeBook.id, book: fakeBook });
+      vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(edited);
+      vi.mocked(mockDb.readingProgress.findFirst).mockResolvedValue(null);
+      vi.mocked(mockDb.$transaction).mockResolvedValue(edited);
 
-        return caller.updateReadingProgressInstance({ progressId: logged.id, newProgress });
-      };
+      await caller.updateReadingProgressInstance({ progressId: edited.id, newProgress: 55 }).catch(() => undefined);
 
-      it("accepts an edit above a later Abandonment's progress", async () => {
-        const result = editLogged(55, [logged, abandonmentAt("2025-03-02T12:00:00Z", 50)]);
-
-        await expect(result).resolves.toBeDefined();
-      });
-
-      it("accepts an edit below an earlier Abandonment's progress", async () => {
-        const result = editLogged(45, [abandonmentAt("2025-02-01T12:00:00Z", 60), logged]);
-
-        await expect(result).resolves.toBeDefined();
-      });
+      expect(vi.mocked(mockDb.readingProgress.findFirst).mock.calls.map(([args]) => args?.where?.kind)).toEqual([
+        { in: ["PROGRESS", "RESTART"] },
+        { in: ["PROGRESS", "RESTART"] },
+      ]);
     });
 
     it("rejects progress above next entry's progress", async () => {

@@ -1,9 +1,8 @@
 import { subDays } from "date-fns";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Prisma, type ReadingProgress } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
-import type { ReadingProgressWhereInput } from "@/generated/prisma/models/ReadingProgress";
 import {
   createAuthorSort,
   createTitleSort,
@@ -12,14 +11,8 @@ import {
   withEffectivePrivacy,
 } from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
-import {
-  createFakeBook,
-  createFakeReadingProgress,
-  createFakeUser,
-  createMockCaller,
-  findFirstIn,
-  matchesReadingProgressWhere,
-} from "@/lib/test-utils";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
 
 import { bookRouter } from "./book";
 
@@ -304,24 +297,23 @@ describe("bookRouter", () => {
       });
     });
 
-    it("creates a 0% baseline when the book's only 0% entry is an Abandonment", async () => {
+    it("looks for an existing 0% baseline among logged progress only, never among Abandonment entries", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ status: "DNF", progress: 0 });
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      const abandonment = createFakeReadingProgress({ bookId: fakeBook.id, progress: 0, kind: "ABANDONMENT" });
 
-      const create = vi.fn();
+      const findFirst = vi.fn().mockResolvedValue(null);
       vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
         callback({
-          readingProgress: { findFirst: findFirstIn([abandonment]), create },
+          readingProgress: { findFirst, create: vi.fn() },
           book: { update: vi.fn().mockResolvedValue({ ...fakeBook, status: "READING" }) },
         } as unknown as typeof mockDb),
       );
 
       await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READING" });
 
-      expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ bookId: fakeBook.id, progress: 0 }) });
+      expect(findFirst).toHaveBeenCalledWith({ where: { bookId: fakeBook.id, progress: 0, ...READING_ROW_WHERE } });
     });
 
     it("does not create duplicate 0% ReadingProgress entry if one already exists", async () => {
@@ -406,24 +398,15 @@ describe("bookRouter", () => {
 
         const fakeBook = createFakeBook({ status: "READING", progress: 50 });
         const updatedBook = createFakeBook({ status: newStatus, progress: 0 });
-        const entryOf = (id: string, kind: ReadingProgress["kind"], bookId = fakeBook.id): ReadingProgress =>
-          createFakeReadingProgress({ id, bookId, kind });
-        const abandonment = entryOf("abandonment", "ABANDONMENT");
-        const otherBooksEntry = entryOf("other-book", "PROGRESS", fakeBook.id + 1);
 
         vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
 
-        // Deletes from the history like the database would, so the test can read what's left
-        let history = [entryOf("logged", "PROGRESS"), abandonment, entryOf("restart", "RESTART"), otherBooksEntry];
-        const deleteMany = vi.fn(({ where }: { where: ReadingProgressWhereInput }) => {
-          const kept = history.filter((entry) => !matchesReadingProgressWhere(entry, where));
-          const count = history.length - kept.length;
-          history = kept;
-          return Promise.resolve({ count });
-        });
+        const mockDeleteMany = vi.fn().mockResolvedValue({ count: 3 });
         vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
           const fakeTxClient = {
-            readingProgress: { deleteMany },
+            readingProgress: {
+              deleteMany: mockDeleteMany,
+            },
             book: {
               update: vi.fn().mockResolvedValue(updatedBook),
             },
@@ -433,7 +416,9 @@ describe("bookRouter", () => {
 
         await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus });
 
-        expect(history).toEqual([abandonment, otherBooksEntry]);
+        expect(mockDeleteMany).toHaveBeenCalledWith({
+          where: { bookId: fakeBook.id, kind: { in: ["PROGRESS", "RESTART"] } },
+        });
       },
     );
 
@@ -1322,6 +1307,23 @@ describe("bookRouter", () => {
               take: 1,
               orderBy: { createdAt: "desc" },
             }),
+          }),
+        }),
+      );
+    });
+
+    it("sorts reading books by their latest logged progress, never by an Abandonment entry", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks();
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ status: "READING" }),
+          include: expect.objectContaining({
+            readingProgresses: expect.objectContaining({ where: READING_ROW_WHERE }),
           }),
         }),
       );

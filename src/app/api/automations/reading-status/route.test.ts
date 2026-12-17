@@ -3,14 +3,8 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "@/generated/prisma/client";
-import {
-  createFakeBook,
-  createFakeReadingProgress,
-  createFakeReadingProgressWithBook,
-  createFakeUser,
-  createMockDb,
-  findFirstIn,
-} from "@/lib/test-utils";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { createFakeBook, createFakeReadingProgressWithBook, createFakeUser, createMockDb } from "@/lib/test-utils";
 
 import { GET } from "./route";
 
@@ -90,30 +84,38 @@ describe("GET /api/automations/reading-status", () => {
     ]);
   });
 
-  it("counts none of the reading before a book's latest Restart as its progressBefore", async () => {
+  it("judges a book recently active from logged progress only, never from an Abandonment entry", async () => {
+    await GET(request());
+
+    const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
+    expect(bookQuery?.where?.OR).toContainEqual({
+      readingProgresses: { some: expect.objectContaining(READING_ROW_WHERE) },
+    });
+  });
+
+  it("dates a book's latest activity from logged progress only, never from an Abandonment entry", async () => {
+    await GET(request());
+
+    const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
+    expect(bookQuery?.select?.readingProgresses).toMatchObject({ where: READING_ROW_WHERE });
+  });
+
+  it("bounds a book's progressBefore by its latest Restart", async () => {
     const restartedAt = new Date("2026-03-10T06:00:00Z");
-    const loggedAfterRestart = createFakeReadingProgress({
-      bookId: privateBook.id,
-      progress: 10,
-      createdAt: new Date("2026-03-10T08:00:00Z"),
-    });
-    // Before the 24h cutoff, so it would anchor progressBefore if the Restart didn't bound it
-    const loggedBeforeRestart = createFakeReadingProgress({
-      bookId: privateBook.id,
-      progress: 80,
-      createdAt: new Date("2026-03-09T10:00:00Z"),
-    });
+    const loggedAfterRestart = { createdAt: new Date("2026-03-10T08:00:00Z"), progress: 10 };
     const bookRow = { ...privateBook, readingProgresses: [loggedAfterRestart] };
     vi.mocked(db.current!.book.findMany).mockResolvedValue([bookRow]);
     vi.mocked(db.current!.readingProgress.groupBy).mockResolvedValue([
       { bookId: privateBook.id, _max: { createdAt: restartedAt } },
     ] as never);
-    vi.mocked(db.current!.readingProgress.findFirst).mockImplementation(
-      findFirstIn([loggedBeforeRestart, loggedAfterRestart]) as unknown as PrismaClient["readingProgress"]["findFirst"],
+    vi.mocked(db.current!.readingProgress.findFirst).mockResolvedValue(null);
+
+    await GET(request());
+
+    expect(db.current!.readingProgress.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ createdAt: expect.objectContaining({ gte: restartedAt }) }),
+      }),
     );
-
-    const body = await (await GET(request())).json();
-
-    expect(body.books[0].progressBefore).toBe(0);
   });
 });

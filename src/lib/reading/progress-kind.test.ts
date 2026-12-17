@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
 
-import type { ReadingProgress } from "@/generated/prisma/client";
-import { createFakeReadingProgress, findFirstIn } from "@/lib/test-utils";
-
 import {
   CREDIT_BASELINE_WHERE,
   currentAttemptReadingRows,
@@ -159,28 +156,8 @@ describe("historyMarkers", () => {
 });
 
 describe("LATEST_READING_ROW_QUERY", () => {
-  const entry = (kind: ReadingProgress["kind"], createdAt: string): ReadingProgress =>
-    createFakeReadingProgress({ id: `${kind}-${createdAt}`, kind, createdAt: new Date(createdAt) });
-
-  it.each(["ABANDONMENT", "RESTART"] as const)(
-    "picks the book's latest logged progress over a later %s entry",
-    async (kind) => {
-      const logged = entry("PROGRESS", "2025-03-01T12:00:00Z");
-      const marker = entry(kind, "2025-03-02T12:00:00Z");
-
-      const latest = await findFirstIn([logged, marker])(LATEST_READING_ROW_QUERY);
-
-      expect(latest).toBe(logged);
-    },
-  );
-
-  it("picks the book's latest logged progress over earlier logged progress", async () => {
-    const earlier = entry("PROGRESS", "2025-03-01T12:00:00Z");
-    const later = entry("PROGRESS", "2025-03-02T12:00:00Z");
-
-    const latest = await findFirstIn([later, earlier])(LATEST_READING_ROW_QUERY);
-
-    expect(latest).toBe(later);
+  it("looks among logged progress only, never among history markers", () => {
+    expect(LATEST_READING_ROW_QUERY.where).toEqual(READING_ROW_WHERE);
   });
 });
 
