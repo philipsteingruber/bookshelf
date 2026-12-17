@@ -62,7 +62,6 @@ export {
 export {
   calculateDailyStats,
   calculateOverallStats,
-  calculateReadingStats,
   calculateStreakDetails,
   calculateWeeklyStats,
   calculateYearlyStats,
