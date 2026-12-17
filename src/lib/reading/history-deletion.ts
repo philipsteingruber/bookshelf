@@ -28,11 +28,9 @@ export type HistoryDeletionPlan = { refused: string } | { effect: HistoryDeletio
 
 type DeletionPlanner = (entry: HistoryDeletionEntry, context: HistoryDeletionContext) => HistoryDeletionPlan;
 
-const isLatestOfKind = (entry: HistoryDeletionEntry, history: HistoryDeletionEntry[]): boolean =>
-  !history.some((other) => other.kind === entry.kind && other.createdAt.getTime() > entry.createdAt.getTime());
-
-const isLatest = (entry: HistoryDeletionEntry, history: HistoryDeletionEntry[]): boolean =>
-  !history.some((other) => other.createdAt.getTime() > entry.createdAt.getTime());
+/** Whether no entry in `entries` is newer than `entry`. */
+const isLatestIn = (entry: HistoryDeletionEntry, entries: HistoryDeletionEntry[]): boolean =>
+  !entries.some((other) => other.createdAt.getTime() > entry.createdAt.getTime());
 
 /**
  * The book's progress and start date before `restart`, read from its history (ADR 0006): what undoing the Restart
@@ -79,14 +77,18 @@ const DELETION_PLANNERS: Record<ReadingProgressKind, DeletionPlanner> = {
   },
   // A DNF book always keeps the Abandonment that dates it; older ones can go. Either way the book stays as it is.
   ABANDONMENT: (entry, { bookStatus, history }) =>
-    bookStatus === "DNF" && isLatestOfKind(entry, history)
+    bookStatus === "DNF" &&
+    isLatestIn(
+      entry,
+      history.filter((other) => other.kind === entry.kind),
+    )
       ? { refused: "This book is DNF because of this abandonment. Move it off DNF before deleting it." }
       : { effect: { type: "keepsBook" } },
   // Undoing a Restart puts the book back as it was before it, which only makes sense while nothing has happened
   // since: no entry after it, and no status change that records none (marking the book Read). The book stays
   // Reading, even if it was restarted from DNF.
   RESTART: (entry, { bookStatus, history }) => {
-    if (!isLatest(entry, history)) {
+    if (!isLatestIn(entry, history)) {
       return { refused: "Entries were added after this Restart. Delete them before undoing it." };
     }
     if (bookStatus !== "READING") {
