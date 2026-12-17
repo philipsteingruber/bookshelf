@@ -18,9 +18,8 @@ export type ProgressBeforeWindow = { lt: Date; gte?: Date };
  * Where the anchor row for progressBefore may lie, or null when the book has no activity since `cutoff` and so
  * nothing recent to split out.
  *
- * The anchor is the newest row *older than the cutoff*, not the second-most-recent row: that only meant "24h ago"
- * while the syncs ran once a night. Since they went hourly (2026-10-03) a single evening can leave several rows,
- * and the second-most-recent one is about an hour old.
+ * The anchor is the newest row *older than the cutoff*, not the second-most-recent row: the syncs can log several rows
+ * in a single evening, so the second-most-recent one may be only an hour old.
  *
  * Rows from before the book's latest reset or Restart, whichever is newer, belong to an earlier attempt, so they're
  * never the anchor — otherwise a book restarted today would show all of today's reading as old.
