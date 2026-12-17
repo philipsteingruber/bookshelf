@@ -2,19 +2,16 @@ import { subDays } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type z from "zod";
 
-import type { PrismaClient } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingCalendarProgress } from "@/lib/reading";
 import type { bookCSVSchema, progressCSVSchema } from "@/lib/schemas/import";
 import type { PagesReadByYear } from "@/lib/types";
 import {
   createFakeBook,
-  createFakeProgressOnHundredPageBook as progressOnHundredPageBook,
   createFakeReadingGoal,
   createFakeReadingProgress,
   createFakeUser,
   createMockCaller,
-  createMockDb,
 } from "@/lib/test-utils";
 import { buildPagesReadStats } from "@/lib/year-in-review/pages-read";
 import { userRouter } from "@/trpc/routers/user";
@@ -508,12 +505,7 @@ describe("userRouter", () => {
   });
 
   describe("getUserStats", () => {
-    /** A database holding no books beyond the ones the progress is on, unless a test loads some. */
-    const statsDb = (): PrismaClient => {
-      const db = createMockDb();
-      vi.mocked(db.book.findMany).mockResolvedValue([]);
-      return db;
-    };
+    const daysAgo = (days: number): string => subDays(mockDate, days).toISOString();
 
     beforeEach(() => {
       vi.useFakeTimers();
@@ -523,22 +515,31 @@ describe("userRouter", () => {
       vi.useRealTimers();
     });
 
-    it("loads only the current reader's progress", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter, { mockDb: statsDb() });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+    it("loads only the current reader's books", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
       await caller.getUserStats();
 
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { userId: mockUser.id } }),
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ userId: mockUser.id }) }),
       );
     });
 
+    it("loads the progress rows once, with the books", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      await caller.getUserStats();
+
+      expect(mockDb.readingProgress.findMany).not.toHaveBeenCalled();
+    });
+
     it("leaves progress on Private Books out of the stats", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockDb: statsDb() });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOnHundredPageBook(subDays(mockDate, 1), 30),
-        progressOnHundredPageBook(mockDate, 80, "PRIVATE"),
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], { privacyMode: "PRIVATE" }),
       ]);
 
       const result = await caller.getUserStats();
@@ -548,10 +549,8 @@ describe("userRouter", () => {
 
     it("counts a Read book with no progress entries toward total pages read", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOnHundredPageBook(subDays(mockDate, 1), 30),
-      ]);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
         bookWithProgress(2, [], { status: "READ", finishedAt: subDays(mockDate, 5) }),
       ]);
 
@@ -562,10 +561,8 @@ describe("userRouter", () => {
 
     it("leaves a Private Read book with no progress entries out of total pages read", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOnHundredPageBook(subDays(mockDate, 1), 30),
-      ]);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
         bookWithProgress(2, [], { status: "READ", finishedAt: subDays(mockDate, 5), privacyMode: "PRIVATE" }),
       ]);
 
@@ -575,10 +572,12 @@ describe("userRouter", () => {
     });
 
     it("judges the current streak against the current time", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockDb: statsDb() });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOnHundredPageBook(subDays(mockDate, 3), 10),
-        progressOnHundredPageBook(subDays(mockDate, 2), 20),
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [
+          { createdAt: daysAgo(3), progress: 10 },
+          { createdAt: daysAgo(2), progress: 20 },
+        ]),
       ]);
 
       const result = await caller.getUserStats();
@@ -588,10 +587,12 @@ describe("userRouter", () => {
 
     it("counts only days that meet the reader's current Streak Minimum toward the streak", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 10 });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser, mockDb: statsDb() });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([
-        progressOnHundredPageBook(subDays(mockDate, 1), 30),
-        progressOnHundredPageBook(mockDate, 35),
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [
+          { createdAt: daysAgo(1), progress: 30 },
+          { createdAt: daysAgo(0), progress: 35 },
+        ]),
       ]);
 
       const result = await caller.getUserStats();
@@ -601,8 +602,8 @@ describe("userRouter", () => {
 
     it("returns streakThreshold from user", async () => {
       const mockUser = createFakeUser({ minimumPagesForStreak: 25 });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser, mockDb: statsDb() });
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
       const result = await caller.getUserStats();
 
