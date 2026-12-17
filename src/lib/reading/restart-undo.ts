@@ -1,5 +1,7 @@
 import type { ReadingProgress } from "@/generated/prisma/client";
 
+import { isAbandonmentEntry, isRestartEntry } from "./progress-kind";
+
 /** The fields of a reading-history entry that undoing a Restart looks at. */
 export type RestartUndoEntry = Pick<ReadingProgress, "id" | "kind" | "progress" | "restartedFrom" | "createdAt">;
 
@@ -30,10 +32,10 @@ export const stateBeforeRestart = (restart: RestartUndoEntry, history: RestartUn
     .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   const previous = earlier.at(-1);
-  const previousRestart = earlier.findLast((entry) => entry.kind === "RESTART");
+  const previousRestart = earlier.findLast(isRestartEntry);
   const attemptStart = previousRestart ?? earlier[0];
 
-  const fallbackStatus = previous?.kind === "ABANDONMENT" ? "DNF" : "READING";
+  const fallbackStatus = previous && isAbandonmentEntry(previous) ? "DNF" : "READING";
 
   return {
     progress: previous?.progress ?? 0,

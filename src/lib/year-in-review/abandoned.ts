@@ -1,5 +1,6 @@
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { getYearInTimezone } from "@/lib/reading";
+import { isAbandonmentEntry } from "@/lib/reading/progress-kind";
 
 import { defineStat } from "./stat-module";
 import type { YearInReviewStats } from "./stats";
@@ -30,7 +31,7 @@ export const buildAbandonedStat = ({ year, progress, settings: { timezone } }: A
   const isInYear = (date: Date): boolean => getYearInTimezone(date, timezone) === year;
   const abandonedBookIds = new Set(
     progress
-      .filter((entry) => entry.kind === "ABANDONMENT" && isInYear(entry.createdAt))
+      .filter((entry) => isAbandonmentEntry(entry) && isInYear(entry.createdAt))
       .filter((entry) => entry.book.finishedAt == null || !isInYear(entry.book.finishedAt))
       .map((entry) => entry.bookId),
   );

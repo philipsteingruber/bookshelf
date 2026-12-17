@@ -11,6 +11,7 @@ import {
   withEffectivePrivacy,
 } from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
 
 import { bookRouter } from "./book";
@@ -312,7 +313,7 @@ describe("bookRouter", () => {
 
       await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READING" });
 
-      expect(findFirst).toHaveBeenCalledWith({ where: { bookId: fakeBook.id, progress: 0, kind: "PROGRESS" } });
+      expect(findFirst).toHaveBeenCalledWith({ where: { bookId: fakeBook.id, progress: 0, ...READING_ROW_WHERE } });
     });
 
     it("does not create duplicate 0% ReadingProgress entry if one already exists", async () => {
@@ -1334,7 +1335,7 @@ describe("bookRouter", () => {
         expect.objectContaining({
           where: expect.objectContaining({ status: "READING" }),
           include: expect.objectContaining({
-            readingProgresses: expect.objectContaining({ where: { kind: "PROGRESS" } }),
+            readingProgresses: expect.objectContaining({ where: READING_ROW_WHERE }),
           }),
         }),
       );

@@ -8,7 +8,7 @@ import { computeAutomationStreak } from "@/lib/automations/streak";
 import { logger, performanceLogger } from "@/lib/common/logger";
 import prisma from "@/lib/prisma";
 import { READING_STATS_BOOK_SELECT } from "@/lib/reading";
-import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { READING_ROW_WHERE, RESTART_WHERE } from "@/lib/reading/progress-kind";
 
 /**
  * Read-only status for external personal-app widgets — currently just
@@ -108,7 +108,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     // readingProgresses relation is already filtered to reading rows.
     prisma.readingProgress.groupBy({
       by: ["bookId"],
-      where: { userId: user.id, kind: "RESTART" },
+      where: { userId: user.id, ...RESTART_WHERE },
       _max: { createdAt: true },
     }),
   ]);

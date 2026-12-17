@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 import { createMockDb } from "@/lib/test-utils";
 
 import { getProgressBefore } from "./progress-before";
@@ -123,7 +124,7 @@ describe("getProgressBefore", () => {
     await getProgressBefore(db, { id: 1, resetAt: null, restartedAt: null, latestProgressAt: recent }, cutoff);
 
     expect(db.readingProgress.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ kind: "PROGRESS" }) }),
+      expect.objectContaining({ where: expect.objectContaining(READING_ROW_WHERE) }),
     );
   });
 });
