@@ -5,7 +5,7 @@ import { currentAttemptReadingRows, latestRestartDate } from "./progress-kind";
 import { stateBeforeRestart } from "./restart-undo";
 
 /** The fields of a reading-history entry that deciding what its deletion does looks at. */
-export type HistoryDeletionEntry = Pick<ReadingProgress, "id" | "kind" | "progress" | "restartedFrom" | "createdAt">;
+export type HistoryDeletionEntry = Pick<ReadingProgress, "id" | "kind" | "progress" | "createdAt">;
 
 /** The entry's book: its status and its whole history, the entry included, in any order. */
 export interface HistoryDeletionEffectContext {
@@ -21,8 +21,8 @@ export type HistoryDeletionEffect =
   | { type: "updatesProgress"; progress: number }
   /** No logged progress remains in the current attempt: progress returns to 0, and maybe the book to To Read. */
   | { type: "resetsBook"; progress: 0; status?: "TO_READ" }
-  /** A Restart is undone: the book goes back to how it was before it. */
-  | { type: "undoesRestart"; progress: number; status: "READING" | "DNF"; startedAt: Date | null };
+  /** A Restart is undone: the book takes back its earlier progress and start date, and stays Reading. */
+  | { type: "undoesRestart"; progress: number; startedAt: Date | null };
 
 type DeletionEffectRule = (entry: HistoryDeletionEntry, context: HistoryDeletionEffectContext) => HistoryDeletionEffect;
 
@@ -39,8 +39,8 @@ const DELETION_EFFECTS: Record<ReadingProgressKind, DeletionEffectRule> = {
     return backToToRead ? { type: "resetsBook", progress: 0, status: "TO_READ" } : { type: "resetsBook", progress: 0 };
   },
   ABANDONMENT: () => ({ type: "keepsBook" }),
-  // The deletion rules only allow a Restart that is the book's latest entry, so undoing it puts the book back as it
-  // was before the Restart, in the status it was restarted from.
+  // The deletion rules only allow a Restart that is the book's latest entry, so undoing it puts back the progress
+  // and start date from before the Restart. The book stays Reading, even if it was restarted from DNF.
   RESTART: (entry, { history }) => ({ type: "undoesRestart", ...stateBeforeRestart(entry, history) }),
 };
 
@@ -67,7 +67,7 @@ export const bookUpdateForDeletion = (
     case "undoesRestart":
       return {
         progress: effect.progress,
-        status: effect.status,
+        status: "READING",
         ...(effect.startedAt && { startedAt: effect.startedAt }),
       };
   }
@@ -85,8 +85,6 @@ export const describeHistoryDeletion = (effect: HistoryDeletionEffect): string |
         ? "This will reset progress to 0 and set status to To read."
         : "This will reset progress to 0.";
     case "undoesRestart":
-      return effect.status === "DNF"
-        ? `This undoes the Restart: the book goes back to DNF at ${effect.progress}%.`
-        : `This undoes the Restart: the book's progress goes back to ${effect.progress}%.`;
+      return `This undoes the Restart: the book's progress goes back to ${effect.progress}% and the book stays Reading.`;
   }
 };

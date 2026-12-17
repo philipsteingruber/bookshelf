@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
+import type { ReadingProgressKind } from "@/generated/prisma/enums";
 
 import {
   bookUpdateForDeletion,
@@ -14,13 +14,12 @@ const entry = (
   createdAt: string,
   progress: number,
   kind: ReadingProgressKind = "PROGRESS",
-  restartedFrom: ReadStatus | null = null,
-): HistoryDeletionEntry => ({ id, kind, progress, restartedFrom, createdAt: new Date(createdAt) });
+): HistoryDeletionEntry => ({ id, kind, progress, createdAt: new Date(createdAt) });
 
 const firstProgress = entry("first", "2025-01-10T12:00:00Z", 20);
 const laterProgress = entry("later", "2025-02-10T12:00:00Z", 45);
 const abandonment = entry("abandoned", "2025-03-01T12:00:00Z", 45, "ABANDONMENT");
-const restart = entry("restart", "2025-05-01T12:00:00Z", 0, "RESTART", "READING");
+const restart = entry("restart", "2025-05-01T12:00:00Z", 0, "RESTART");
 const afterRestart = entry("after", "2025-05-03T12:00:00Z", 10);
 
 describe("historyDeletionEffect", () => {
@@ -76,7 +75,7 @@ describe("historyDeletionEffect", () => {
     expect(effect).toEqual({ type: "resetsBook", progress: 0 });
   });
 
-  it("undoes a Restart by restoring the book as it was before it", () => {
+  it("undoes a Restart by restoring the book's progress state from before it", () => {
     const effect = historyDeletionEffect(restart, {
       bookStatus: "READING",
       history: [firstProgress, laterProgress, restart],
@@ -85,7 +84,6 @@ describe("historyDeletionEffect", () => {
     expect(effect).toEqual({
       type: "undoesRestart",
       progress: 45,
-      status: "READING",
       startedAt: firstProgress.createdAt,
     });
   });
@@ -107,18 +105,21 @@ describe("bookUpdateForDeletion", () => {
     });
   });
 
-  it("restores the book's whole earlier state when a Restart is undone", () => {
+  it("restores the book's earlier progress state when a Restart is undone", () => {
     const startedAt = new Date("2025-01-10T12:00:00Z");
 
-    expect(bookUpdateForDeletion({ type: "undoesRestart", progress: 45, status: "DNF", startedAt })).toEqual({
+    expect(bookUpdateForDeletion({ type: "undoesRestart", progress: 45, startedAt })).toMatchObject({
       progress: 45,
-      status: "DNF",
       startedAt,
     });
   });
 
+  it("leaves the book Reading when a Restart is undone", () => {
+    expect(bookUpdateForDeletion({ type: "undoesRestart", progress: 45, startedAt: null })?.status).toBe("READING");
+  });
+
   it("keeps the start date of an undone Restart with none to restore", () => {
-    expect(bookUpdateForDeletion({ type: "undoesRestart", progress: 0, status: "READING", startedAt: null })).toEqual({
+    expect(bookUpdateForDeletion({ type: "undoesRestart", progress: 0, startedAt: null })).toEqual({
       progress: 0,
       status: "READING",
     });
@@ -144,15 +145,9 @@ describe("describeHistoryDeletion", () => {
     expect(describeHistoryDeletion({ type: "resetsBook", progress: 0 })).toBe("This will reset progress to 0.");
   });
 
-  it("says an undone Restart returns the book to DNF at its earlier progress", () => {
-    expect(describeHistoryDeletion({ type: "undoesRestart", progress: 45, status: "DNF", startedAt: null })).toBe(
-      "This undoes the Restart: the book goes back to DNF at 45%.",
-    );
-  });
-
-  it("says an undone Restart returns the book's progress to its earlier value", () => {
-    expect(describeHistoryDeletion({ type: "undoesRestart", progress: 45, status: "READING", startedAt: null })).toBe(
-      "This undoes the Restart: the book's progress goes back to 45%.",
+  it("says an undone Restart restores the earlier progress with the book staying Reading", () => {
+    expect(describeHistoryDeletion({ type: "undoesRestart", progress: 45, startedAt: null })).toBe(
+      "This undoes the Restart: the book's progress goes back to 45% and the book stays Reading.",
     );
   });
 });
