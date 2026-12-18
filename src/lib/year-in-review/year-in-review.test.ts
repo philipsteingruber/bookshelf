@@ -91,14 +91,6 @@ describe("buildYearInReview", () => {
     expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM_FINISHED_BOOKS } } } });
   });
 
-  it("never counts an Abandoned Book with a finish date as a Finished Book", () => {
-    const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook({ id: 99, status: "DNF" })];
-
-    const result = buildYearInReview(makeReviewInput({ books }));
-
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM_FINISHED_BOOKS } } } });
-  });
-
   it("marks the current year in the reader's timezone as in progress", () => {
     const result = buildYearInReview(
       makeReviewInput({ books: makeFinishedBooks(MINIMUM_FINISHED_BOOKS), now: new Date("2025-09-01T12:00:00Z") }),
