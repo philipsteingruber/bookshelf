@@ -3,7 +3,6 @@
 import { formatInTimeZone } from "date-fns-tz";
 import { CartesianGrid, ComposedChart, Line, XAxis, YAxis } from "recharts";
 
-import { Button } from "@/components/ui/button";
 import type { ChartConfig } from "@/components/ui/chart";
 import {
   ChartContainer,
@@ -30,17 +29,14 @@ const formatCount = (value: number): string => (Math.round(value * 10) / 10).toL
 const GoalPaceChart = ({
   goalPace,
   isPending,
-  onSetGoal,
 }: {
   goalPace: GoalPace | undefined;
   isPending: boolean;
-  onSetGoal: () => void;
 }): React.ReactElement => {
   const data = (goalPace?.points ?? []).map((point) => ({
     ...point,
     // Recharts leaves a gap in the line for undefined values
     finished: point.finished ?? undefined,
-    expected: point.expected ?? undefined,
   }));
   const monthStarts = data.filter((point) => point.date.endsWith("-01")).map((point) => point.date);
   const changeDays = data.filter(
@@ -53,15 +49,8 @@ const GoalPaceChart = ({
         <CardTitle className="text-sm font-semibold">Goal pace</CardTitle>
       </CardHeader>
       <CardContent>
-        {isPending ? (
+        {isPending || !goalPace ? (
           <Skeleton className="h-60 w-full" />
-        ) : goalPace?.goal == null ? (
-          <div className="text-muted-foreground flex h-60 flex-col items-center justify-center gap-3 text-center text-sm">
-            <p>No reading goal for this year.</p>
-            <Button variant="outline" size="sm" onClick={onSetGoal}>
-              Set a goal
-            </Button>
-          </div>
         ) : (
           <>
             <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
@@ -126,7 +115,7 @@ const GoalPaceChart = ({
                   <tr key={point.date}>
                     <td>{formatDate(point.date)}</td>
                     <td>{point.finished}</td>
-                    <td>{point.expected === undefined ? "" : formatCount(point.expected)}</td>
+                    <td>{formatCount(point.expected)}</td>
                   </tr>
                 ))}
               </tbody>

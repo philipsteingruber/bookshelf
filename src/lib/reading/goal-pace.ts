@@ -9,8 +9,8 @@ export interface GoalPaceInput {
   timezone: string;
   /** The Reading Threshold a book's page count must meet to be a Finished Book. */
   threshold: number;
-  /** The goal for the reader's current year; null when none is set. */
-  goal: number | null;
+  /** The goal for the reader's current year. */
+  goal: number;
   /** Callers filter out Private Books before calling. */
   books: Pick<Book, "status" | "finishedAt" | "pageCount">[];
 }
@@ -20,13 +20,13 @@ export interface GoalPacePoint {
   date: string;
   /** Finished Books so far this year, up to and including this day; null for days still to come. */
   finished: number | null;
-  /** The count a steady pace toward the goal gives by this day: goal × (day of year / days in year); null without a goal. */
-  expected: number | null;
+  /** The count a steady pace toward the goal gives by this day: goal × (day of year / days in year). */
+  expected: number;
 }
 
 export interface GoalPace {
   year: number;
-  goal: number | null;
+  goal: number;
   /** Every day of the reader's current year, January 1 first. */
   points: GoalPacePoint[];
 }
@@ -59,7 +59,7 @@ export const buildGoalPace = ({ now, timezone, threshold, goal, books }: GoalPac
     return {
       date,
       finished: isFuture ? null : finished,
-      expected: goal === null ? null : (goal * getDayOfYear(day)) / daysInYear,
+      expected: (goal * getDayOfYear(day)) / daysInYear,
     };
   });
 

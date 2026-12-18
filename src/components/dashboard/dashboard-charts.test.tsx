@@ -32,7 +32,7 @@ describe("DashboardCharts", () => {
       createMockUseQueryReturn({
         data: {
           weeklyPages: [],
-          goalPace: { year: 2026, goal: null, points: [] },
+          goalPace: { year: 2026, goal: 20, points: [] },
           booksPerMonth: { year: 2026, lastYearHasBooks: false, months: [] },
         },
       }),
@@ -45,7 +45,7 @@ describe("DashboardCharts", () => {
   it("sends no chart query below the xl breakpoint, first render included", () => {
     setWindowWidth(1000);
 
-    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
+    render(<DashboardCharts includePrivate={false} />);
 
     expect(trpc.user.getDashboardCharts.useQuery).not.toHaveBeenCalled();
   });
@@ -53,7 +53,7 @@ describe("DashboardCharts", () => {
   it("renders no charts below the xl breakpoint", () => {
     setWindowWidth(1000);
 
-    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
+    render(<DashboardCharts includePrivate={false} />);
 
     expect(screen.queryByTestId("weekly-pages-chart")).toBeNull();
   });
@@ -61,7 +61,7 @@ describe("DashboardCharts", () => {
   it("renders the charts from the xl breakpoint up", () => {
     setWindowWidth(1280);
 
-    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
+    render(<DashboardCharts includePrivate={false} />);
 
     expect(screen.getByTestId("weekly-pages-chart")).toBeTruthy();
   });
@@ -69,14 +69,14 @@ describe("DashboardCharts", () => {
   it("asks for the charts with the private-books choice", () => {
     setWindowWidth(1280);
 
-    render(<DashboardCharts includePrivate onSetGoal={vi.fn()} />);
+    render(<DashboardCharts includePrivate />);
 
     expect(trpc.user.getDashboardCharts.useQuery).toHaveBeenCalledWith({ includePrivate: true });
   });
 
   it("shows the row when the window is widened across xl", () => {
     setWindowWidth(1000);
-    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
+    render(<DashboardCharts includePrivate={false} />);
 
     act(() => {
       setWindowWidth(1400);
@@ -88,7 +88,7 @@ describe("DashboardCharts", () => {
 
   it("hides the row when the window is narrowed across xl", () => {
     setWindowWidth(1400);
-    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
+    render(<DashboardCharts includePrivate={false} />);
 
     act(() => {
       setWindowWidth(1000);

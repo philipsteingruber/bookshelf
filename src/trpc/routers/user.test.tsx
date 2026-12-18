@@ -1541,6 +1541,12 @@ describe("userRouter", () => {
       vi.useRealTimers();
     });
 
+    const createChartsCaller = (user = utcReader): ReturnType<typeof createMockCaller<typeof userRouter>> => {
+      const mocked = createMockCaller(userRouter, { mockUser: user });
+      vi.mocked(mocked.mockDb.readingGoal.upsert).mockResolvedValue(createFakeReadingGoal({ year: 2026 }));
+      return mocked;
+    };
+
     const weekOf = (
       result: { weeklyPages: { weekStart: string; pages: number }[] },
       weekStart: string,
@@ -1548,7 +1554,7 @@ describe("userRouter", () => {
       result.weeklyPages.find((week) => week.weekStart === weekStart);
 
     it("returns the weeks oldest first, ending with the current week", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const { mockDb, caller } = createChartsCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
       const { weeklyPages } = await caller.getDashboardCharts();
@@ -1559,7 +1565,7 @@ describe("userRouter", () => {
     });
 
     it("marks only the current week partial", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const { mockDb, caller } = createChartsCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
       const { weeklyPages } = await caller.getDashboardCharts();
@@ -1569,7 +1575,7 @@ describe("userRouter", () => {
 
     it("groups Pages Read into Monday-start weeks either side of Sunday midnight in the reader's timezone", async () => {
       const reader = createFakeUser({ timezone: "Europe/Stockholm" });
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: reader });
+      const { mockDb, caller } = createChartsCaller(reader);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
         bookWithProgress(1, [
           { createdAt: "2026-03-08T22:30:00Z", progress: 10 },
@@ -1584,7 +1590,7 @@ describe("userRouter", () => {
     });
 
     it("leaves the current week out of the rolling average", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const { mockDb, caller } = createChartsCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
       const { weeklyPages } = await caller.getDashboardCharts();
@@ -1593,7 +1599,7 @@ describe("userRouter", () => {
     });
 
     it("leaves weeks without three earlier weeks out of the rolling average", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const { mockDb, caller } = createChartsCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
 
       const { weeklyPages } = await caller.getDashboardCharts();
@@ -1603,7 +1609,7 @@ describe("userRouter", () => {
     });
 
     it("reports the current week's pages as the dashboard's Pages this week, unlogged pages of a Read book included", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const { mockDb, caller } = createChartsCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
         bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 20 }]),
         bookWithProgress(2, [{ createdAt: "2026-03-09T09:00:00Z", progress: 35 }], {
@@ -1620,7 +1626,7 @@ describe("userRouter", () => {
     });
 
     it("credits pages read again after a Restart", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const { mockDb, caller } = createChartsCaller();
       const restarted = bookWithProgress(1, [
         { createdAt: "2026-03-03T12:00:00Z", progress: 50 },
         { createdAt: "2026-03-05T12:00:00Z", progress: 20 },
@@ -1639,7 +1645,7 @@ describe("userRouter", () => {
     });
 
     it("credits pages read in an Abandoned Book", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const { mockDb, caller } = createChartsCaller();
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
         bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 25 }], { status: "DNF" }),
       ]);
@@ -1655,13 +1661,11 @@ describe("userRouter", () => {
 
       const setup = (
         books: FakeBookWithProgress[],
-        { goal = 24, user = utcReader }: { goal?: number | null; user?: ReturnType<typeof createFakeUser> } = {},
+        { goal = 24, user = utcReader }: { goal?: number; user?: ReturnType<typeof createFakeUser> } = {},
       ): ReturnType<typeof createMockCaller<typeof userRouter>> => {
         const mocked = createMockCaller(userRouter, { mockUser: user });
         vi.mocked(mocked.mockDb.book.findMany).mockResolvedValue(books);
-        vi.mocked(mocked.mockDb.readingGoal.findUnique).mockResolvedValue(
-          goal === null ? null : createFakeReadingGoal({ year: 2026, goal }),
-        );
+        vi.mocked(mocked.mockDb.readingGoal.upsert).mockResolvedValue(createFakeReadingGoal({ year: 2026, goal }));
         return mocked;
       };
 
@@ -1670,21 +1674,13 @@ describe("userRouter", () => {
         date: string,
       ): number | null | undefined => result.goalPace.points.find((point) => point.date === date)?.finished;
 
-      it("returns no goal when none is set for the current year", async () => {
-        const { caller } = setup([], { goal: null });
-
-        const { goalPace } = await caller.getDashboardCharts();
-
-        expect(goalPace.goal).toBeNull();
-      });
-
       it("returns the goal set for the current year", async () => {
         const { caller, mockDb } = setup([], { goal: 24 });
 
         const { goalPace } = await caller.getDashboardCharts();
 
         expect(goalPace.goal).toBe(24);
-        expect(mockDb.readingGoal.findUnique).toHaveBeenCalledWith(
+        expect(mockDb.readingGoal.upsert).toHaveBeenCalledWith(
           expect.objectContaining({ where: { userId_year: { userId: utcReader.id, year: 2026 } } }),
         );
       });
@@ -1846,7 +1842,7 @@ describe("userRouter", () => {
       ): ReturnType<typeof createMockCaller<typeof userRouter>> => {
         const mocked = createMockCaller(userRouter, { mockUser: user });
         vi.mocked(mocked.mockDb.book.findMany).mockResolvedValue(books);
-        vi.mocked(mocked.mockDb.readingGoal.findUnique).mockResolvedValue(null);
+        vi.mocked(mocked.mockDb.readingGoal.upsert).mockResolvedValue(createFakeReadingGoal({ year: 2026 }));
         return mocked;
       };
 
@@ -1980,7 +1976,7 @@ describe("userRouter", () => {
       ];
 
       it("leaves Private Books out when includePrivate is false", async () => {
-        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        const { mockDb, caller } = createChartsCaller();
         vi.mocked(mockDb.book.findMany).mockResolvedValue(books());
 
         const result = await caller.getDashboardCharts({ includePrivate: false });
@@ -1989,7 +1985,7 @@ describe("userRouter", () => {
       });
 
       it("includes Private Books when includePrivate is true", async () => {
-        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        const { mockDb, caller } = createChartsCaller();
         vi.mocked(mockDb.book.findMany).mockResolvedValue(books());
 
         const result = await caller.getDashboardCharts({ includePrivate: true });
