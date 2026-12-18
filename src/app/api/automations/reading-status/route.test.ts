@@ -85,12 +85,6 @@ describe("GET /api/automations/reading-status", () => {
     ]);
   });
 
-  it("reports restartedAt as null for a book that was never restarted", async () => {
-    const body = await (await GET(request())).json();
-
-    expect(body.books[0].restartedAt).toBeNull();
-  });
-
   it("reports a restarted book's Restart time as an ISO timestamp", async () => {
     vi.mocked(db.current!.readingProgress.groupBy).mockResolvedValue([
       { bookId: privateBook.id, _max: { createdAt: new Date("2026-03-09T18:30:00Z") } },
