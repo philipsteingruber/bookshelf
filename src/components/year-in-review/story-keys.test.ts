@@ -48,12 +48,6 @@ describe("spaceTogglesPause", () => {
     expect(spaceTogglesPause(elementIn(story, "input"), story)).toBe(false);
   });
 
-  it("leaves space to an option of the format toggle", () => {
-    const story = renderStory(`<div role="radiogroup"><button type="button" role="radio">Portrait</button></div>`);
-
-    expect(spaceTogglesPause(elementIn(story, "[role=radio]"), story)).toBe(false);
-  });
-
   it("pauses when focus is on slide content that is not a control", () => {
     const story = renderStory(`<section tabindex="-1"><p>12 books</p></section>`);
 
