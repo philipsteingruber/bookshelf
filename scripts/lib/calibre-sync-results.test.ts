@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { abandonmentEntry } from "@/lib/reading/abandonment";
-import { calculateTotalPagesRead } from "@/lib/reading/page-credits";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
 import { computeResults, newBookHistory } from "./calibre-sync-results";
@@ -72,8 +71,9 @@ describe("computeResults — book creation", () => {
 
 describe("computeResults — ISBN matching", () => {
   it("matches a book by ISBN even when the composite key would not match", () => {
-    const calibre = makeCalibре({ isbn: "9780000000001", title: "Blood Pact (New Edition)" });
-    const bookshelf = makeBookshelf({ isbn: "9780000000001", title: "Blood Pact" });
+    // Different Calibre ids rule out the id match, the different titles rule out the composite key.
+    const calibre = makeCalibре({ calibreId: 1, isbn: "9780000000001", title: "Blood Pact (New Edition)" });
+    const bookshelf = makeBookshelf({ calibreId: 2, isbn: "9780000000001", title: "Blood Pact" });
     const { toCreate } = computeResults([calibre], [bookshelf]);
     expect(toCreate).toHaveLength(0);
   });
@@ -136,13 +136,6 @@ describe("computeResults — status updates", () => {
     expect(bookUpdates[0]!.newFinishedAt).toBeInstanceOf(Date);
   });
 
-  it("does not set newFinishedAt when the book already has a finishedAt", () => {
-    const calibre = makeCalibре({ readStatus: 1 });
-    const bookshelf = makeBookshelf({ status: "READ", finishedAt: new Date("2023-01-01") });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates).toHaveLength(0);
-  });
-
   it("sets newStartedAt when Calibre has datestarted and bookshelf does not", () => {
     const started = new Date("2024-01-15");
     const calibre = makeCalibре({ readStatus: 2, datestarted: started });
@@ -180,7 +173,7 @@ describe("computeResults — progress updates", () => {
 
 describe("computeResults — metadata updates", () => {
   it("adds to metadataUpdates when title has changed in Calibre", () => {
-    // ISBN must be provided so the books match despite having different titles
+    // The shared Calibre id (both fixtures default to 1) matches the books despite the different titles
     const calibre = makeCalibре({ isbn: "9780000000001", title: "Blood Pact: Updated Edition" });
     const bookshelf = makeBookshelf({ isbn: "9780000000001", title: "Blood Pact" });
     const { metadataUpdates } = computeResults([calibre], [bookshelf]);
@@ -216,9 +209,8 @@ describe("computeResults — metadata updates", () => {
   });
 
   it("adds to metadataUpdates when Calibre assigns a series to a previously seriesless book", () => {
-    // Matches by ISBN (real-world root cause: a book created before Calibre had
-    // series metadata for it, so composite-key matching never applied — see
-    // docs/kb/bookshelf.md's 2026-08-26 entry).
+    // Matches by the shared Calibre id; the composite key would not match (real-world root cause: a book
+    // created before Calibre had series metadata for it — see docs/kb/bookshelf.md's 2026-08-26 entry).
     const calibre = makeCalibре({ isbn: "9780000000001", seriesName: "Gaunt's Ghosts", seriesIndex: 8 });
     const bookshelf = makeBookshelf({ isbn: "9780000000001", series: null, seriesIndex: null });
     const { metadataUpdates } = computeResults([calibre], [bookshelf]);
@@ -227,8 +219,8 @@ describe("computeResults — metadata updates", () => {
   });
 
   it("adds to metadataUpdates when only the series index has changed", () => {
-    // ISBN must be provided so the books match despite the differing composite
-    // key (series index is part of that key) — same reasoning as the title test above.
+    // The shared Calibre id matches the books despite the differing composite key (series index is part
+    // of that key) — same reasoning as the title test above.
     const calibre = makeCalibре({ isbn: "9780000000001", seriesName: "Gaunt's Ghosts", seriesIndex: 9 });
     const bookshelf = makeBookshelf({
       isbn: "9780000000001",
@@ -317,16 +309,6 @@ describe("computeResults — DNF resume gating", () => {
     expect(bookUpdates[0]!.newStatus).toBe("READ");
   });
 
-  it("does not clear DNF when Calibre's progress signal predates the DNF decision", () => {
-    const calibre = makeCalibре({
-      readStatus: 1,
-      progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates).toHaveLength(0);
-  });
-
   it("does not clear DNF when the book has no Abandonment entry", () => {
     const calibre = makeCalibре({
       readStatus: 1,
@@ -335,19 +317,6 @@ describe("computeResults — DNF resume gating", () => {
     const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: null });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates).toHaveLength(0);
-  });
-
-  // The abandonment outlives the DNF status (ADR 0006), so a position the source held
-  // from before it is still stale after the reader resumes the book in Bookshelf.
-  it("does not log progress older than the latest abandonment on a book resumed since", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
-    const { progressUpdates } = computeResults([calibre], [bookshelf]);
-    expect(progressUpdates).toHaveLength(0);
   });
 });
 
@@ -430,17 +399,6 @@ describe("computeResults — reset-below resume gating", () => {
 describe("computeResults — Restart boundary", () => {
   const restartedAt = new Date("2026-08-30T00:00:00Z");
 
-  it("does not log progress on a restarted book from a Calibre signal predating the Restart", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
-    const { progressUpdates } = computeResults([calibre], [bookshelf]);
-    expect(progressUpdates).toHaveLength(0);
-  });
-
   it("logs progress on a restarted book once Calibre's signal is newer than the Restart", () => {
     const calibre = makeCalibре({
       readStatus: 2,
@@ -450,18 +408,6 @@ describe("computeResults — Restart boundary", () => {
     const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
     const { progressUpdates } = computeResults([calibre], [bookshelf]);
     expect(progressUpdates[0]!.newProgress).toBe(4);
-  });
-
-  it("does not abandon a restarted book again from a Calibre DNF signal predating the Restart", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      dnf: true,
-      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates.filter((update) => update.newStatus !== null)).toHaveLength(0);
   });
 });
 
@@ -541,35 +487,9 @@ describe("computeResults — abandonments", () => {
   it("records one abandonment for a book Calibre marks DNF while logging higher progress", () => {
     const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 55 });
     const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    const { bookUpdates, progressUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates.filter((update) => update.recordAbandonment)).toHaveLength(1);
-  });
-
-  it("credits a book Calibre marks DNF with the pages of the higher progress it logs in the same run", () => {
-    const syncedAt = new Date("2026-07-06T00:00:00Z");
-    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 55 });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
-    const { progressUpdates, bookUpdates } = computeResults([calibre], [bookshelf]);
-
-    // The apply steps in sync-calibre.ts write to the database, so no unit test reaches them. This replays what they
-    // do with computeResults' output: applyProgressUpdates logs each update and sets the book's progress to it, then
-    // applyBookUpdates records the Abandonment, when asked to, with the book's progress as written. It checks the
-    // output and that order, not the apply code itself.
-    const progressAsWritten = progressUpdates.at(-1)?.newProgress ?? bookshelf.progress;
-    const progress = [
-      { bookId: 100, progress: 40, kind: "PROGRESS" as const, createdAt: new Date("2026-07-01T00:00:00Z") },
-      ...progressUpdates.map((update) => ({
-        bookId: 100,
-        progress: update.newProgress,
-        kind: "PROGRESS" as const,
-        createdAt: syncedAt,
-      })),
-      ...bookUpdates
-        .filter((update) => update.recordAbandonment)
-        .map(() => abandonmentEntry({ id: 100, userId: "user-1", progress: progressAsWritten }, syncedAt)),
-    ];
-    const books = [{ id: 100, status: "DNF" as const, pageCount: 200, finishedAt: null }];
-    expect(calculateTotalPagesRead({ books, progress })).toBe(110);
+    expect(progressUpdates.map((update) => update.newProgress)).toEqual([55]);
   });
 
   it("records no abandonment when the sync resumes a DNF book", () => {

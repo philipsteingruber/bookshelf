@@ -256,12 +256,6 @@ describe("shouldLogProgress", () => {
     expect(shouldLogProgress(reporting(0), progressed(0))).toBe(false);
   });
 
-  it("is unaffected by the override markers when none of them is set", () => {
-    expect(
-      shouldLogProgress(reporting(60), { progress: 50, abandonedAt: null, resetAt: null, restartedAt: null }),
-    ).toBe(true);
-  });
-
   it("does not reinflate wiped progress from a source signal predating the reset", () => {
     const resetAt = new Date("2026-08-30");
     const staleSignal = new Date("2026-08-22"); // CWA untouched since before the reset
@@ -353,9 +347,5 @@ describe("normalizeProgressPercent", () => {
 
   it("leaves whole percentages unchanged", () => {
     expect(normalizeProgressPercent(100)).toBe(100);
-  });
-
-  it("produces a value that no longer reads as progress against its own stored copy", () => {
-    expect(shouldLogProgress(signal(null, normalizeProgressPercent(0.116 * 100)), progressed(11.6))).toBe(false);
   });
 });

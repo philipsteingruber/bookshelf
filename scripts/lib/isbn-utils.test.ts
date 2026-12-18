@@ -25,8 +25,8 @@ describe("isValidIsbn13", () => {
     expect(isValidIsbn13("97802611035730")).toBe(false);
   });
 
-  it("rejects a string containing non-digit characters", () => {
-    expect(isValidIsbn13("978-0261103573")).toBe(false);
+  it("rejects a string of ISBN-13 length that contains a letter", () => {
+    expect(isValidIsbn13("97802611A3573")).toBe(false);
   });
 });
 
@@ -47,8 +47,8 @@ describe("isValidIsbn10", () => {
     expect(isValidIsbn10("02611035710")).toBe(false);
   });
 
-  it("rejects a string containing a hyphen", () => {
-    expect(isValidIsbn10("0-261103571")).toBe(false);
+  it("rejects a string of ISBN-10 length that contains a letter", () => {
+    expect(isValidIsbn10("02611A3571")).toBe(false);
   });
 
   it("rejects an X in a position other than the last", () => {
