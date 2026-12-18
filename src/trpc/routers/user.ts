@@ -7,6 +7,7 @@ import { performanceLogger } from "@/lib/common/logger";
 import { ImportRowError, importFromCSV, importFromJSON } from "@/lib/import";
 import {
   buildCurrentYearReadingCalendar,
+  buildBooksPerMonth,
   buildGoalPace,
   buildWeeklyPages,
   calculatePagesReadByYear,
@@ -230,6 +231,7 @@ export const userRouter = createTRPCRouter({
     return {
       weeklyPages: buildWeeklyPages({ now, timezone, books, progress }),
       goalPace: buildGoalPace({ now, timezone, threshold, goal: readingGoal?.goal ?? null, books }),
+      booksPerMonth: buildBooksPerMonth({ now, timezone, threshold, books }),
     };
   }),
 

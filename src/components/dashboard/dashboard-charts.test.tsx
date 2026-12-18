@@ -22,10 +22,20 @@ vi.mock("./goal-pace-chart", () => ({
   default: () => <div data-testid="goal-pace-chart" />,
 }));
 
+vi.mock("./books-per-month-chart", () => ({
+  default: () => <div data-testid="books-per-month-chart" />,
+}));
+
 describe("DashboardCharts", () => {
   beforeEach(() => {
     vi.mocked(trpc.user.getDashboardCharts.useQuery).mockReturnValue(
-      createMockUseQueryReturn({ data: { weeklyPages: [], goalPace: { year: 2026, goal: null, points: [] } } }),
+      createMockUseQueryReturn({
+        data: {
+          weeklyPages: [],
+          goalPace: { year: 2026, goal: null, points: [] },
+          booksPerMonth: { year: 2026, lastYearHasBooks: false, months: [] },
+        },
+      }),
     );
   });
   afterEach(() => {
