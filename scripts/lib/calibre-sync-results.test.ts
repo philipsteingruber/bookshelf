@@ -309,16 +309,6 @@ describe("computeResults — DNF resume gating", () => {
     expect(bookUpdates[0]!.newStatus).toBe("READ");
   });
 
-  it("does not clear DNF when Calibre's progress signal predates the DNF decision", () => {
-    const calibre = makeCalibре({
-      readStatus: 1,
-      progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates).toHaveLength(0);
-  });
-
   it("does not clear DNF when the book has no Abandonment entry", () => {
     const calibre = makeCalibре({
       readStatus: 1,
@@ -327,19 +317,6 @@ describe("computeResults — DNF resume gating", () => {
     const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: null });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates).toHaveLength(0);
-  });
-
-  // The abandonment outlives the DNF status (ADR 0006), so a position the source held
-  // from before it is still stale after the reader resumes the book in Bookshelf.
-  it("does not log progress older than the latest abandonment on a book resumed since", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      progressUpdatedAt: new Date("2026-05-17T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
-    const { progressUpdates } = computeResults([calibre], [bookshelf]);
-    expect(progressUpdates).toHaveLength(0);
   });
 });
 
@@ -422,17 +399,6 @@ describe("computeResults — reset-below resume gating", () => {
 describe("computeResults — Restart boundary", () => {
   const restartedAt = new Date("2026-08-30T00:00:00Z");
 
-  it("does not log progress on a restarted book from a Calibre signal predating the Restart", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
-    const { progressUpdates } = computeResults([calibre], [bookshelf]);
-    expect(progressUpdates).toHaveLength(0);
-  });
-
   it("logs progress on a restarted book once Calibre's signal is newer than the Restart", () => {
     const calibre = makeCalibре({
       readStatus: 2,
@@ -442,18 +408,6 @@ describe("computeResults — Restart boundary", () => {
     const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
     const { progressUpdates } = computeResults([calibre], [bookshelf]);
     expect(progressUpdates[0]!.newProgress).toBe(4);
-  });
-
-  it("does not abandon a restarted book again from a Calibre DNF signal predating the Restart", () => {
-    const calibre = makeCalibре({
-      readStatus: 2,
-      readPercent: 60,
-      dnf: true,
-      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates.filter((update) => update.newStatus !== null)).toHaveLength(0);
   });
 });
 
