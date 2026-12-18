@@ -14,6 +14,17 @@ Prettier (config in `.prettierrc`) and ESLint run on commit; formatting is settl
 - Errors are handled where they occur: tRPC procedures throw `TRPCError`, scripts report and exit non-zero.
 - pnpm only. Check `package.json` before adding a dependency; new dependencies are welcome when they improve the project.
 
+## Simplicity
+
+Build the smallest design that meets the requirement; every extra rule, column or module is a cost paid again at each later change. Reviews check for these as findings, not style nits:
+
+- **Requirements that don't earn their cost.** For each rule, schema change or rollout step, name the cheaper variant that meets the core user story. When the cheaper variant loses only an edge case, prefer it, or say why the edge case matters.
+- **Speculative paths.** No fallbacks for data that can't exist (rows "recorded before a field existed" when the field ships in the same change), parameters only tests use, or exported helpers with one internal caller.
+- **Knowledge in one place.** One module owns a concept. Enum values and their meaning are decided in that module (prefer an exhaustive `Record<Enum, ...>`), not repeated as string literals across callers, and one rule is computed one way.
+- **Defaults that change results.** A parameter whose default silently gives a different answer (`books = []` changing a total) is required instead.
+- **Comments state what is, not how it got there.** No narration of review rounds or earlier versions; ADRs hold decisions, not history.
+- **Tests assert outcomes.** A test that pins a Prisma `where` shape means the logic lives in the query: move it into a pure function and test that.
+
 ## Test-driven development
 
 All new logic is test-driven: **red, green, refactor**.
