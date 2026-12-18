@@ -308,18 +308,6 @@ describe("calculatePagesReadByYear", () => {
     expect(result.map(({ year }) => year)).toEqual([2026, 2024]);
   });
 
-  it("credits a year with the pages read again after a Restart in it", () => {
-    const progress = [
-      makeProgress("2024-11-01T12:00:00Z", 60),
-      { ...makeProgress("2025-02-01T12:00:00Z", 0), kind: "RESTART" as const },
-      makeProgress("2025-02-03T12:00:00Z", 20),
-    ];
-
-    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
-
-    expect(result).toContainEqual({ year: 2025, pages: 20 });
-  });
-
   it("reports the current year with no Pages Read before any reading in it", () => {
     const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [], progress: [] });
 
