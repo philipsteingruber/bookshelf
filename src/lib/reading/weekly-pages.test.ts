@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ReadingCalendarBook, ReadingCalendarProgress } from "./reading-calendar";
+import type { WeeklyPages } from "./weekly-pages";
 import { buildWeeklyPages } from "./weekly-pages";
 
 const book: ReadingCalendarBook = { id: 1, status: "READING", pageCount: 1000, finishedAt: null };
@@ -16,7 +17,7 @@ const readingOn = (days: { at: string; pages: number }[]): ReadingCalendarProgre
 
 // Tuesday 2026-03-10: the current week starts Monday 2026-03-09
 const now = new Date("2026-03-10T12:00:00Z");
-const build = (progress: ReadingCalendarProgress[], timezone = "UTC") =>
+const build = (progress: ReadingCalendarProgress[], timezone = "UTC"): WeeklyPages[] =>
   buildWeeklyPages({ now, timezone, books: [book], progress });
 
 describe("buildWeeklyPages", () => {
