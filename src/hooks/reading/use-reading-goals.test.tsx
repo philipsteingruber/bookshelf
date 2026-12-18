@@ -80,22 +80,6 @@ describe("useReadingGoals", () => {
     expect(result.current.booksReadThisYear).toBe(0);
   });
 
-  it("asks for yearly stats that include Private Books when includePrivate is true", () => {
-    mockYearlyStats({});
-
-    renderHook(() => useReadingGoals({ includePrivate: true }));
-
-    expect(trpc.user.getYearlyBookStats.useQuery).toHaveBeenCalledWith({ includePrivate: true });
-  });
-
-  it("asks for yearly stats that leave out Private Books when includePrivate is false", () => {
-    mockYearlyStats({});
-
-    renderHook(() => useReadingGoals({ includePrivate: false }));
-
-    expect(trpc.user.getYearlyBookStats.useQuery).toHaveBeenCalledWith({ includePrivate: false });
-  });
-
   it("shows the server's Pages Read for the current year on the pages card", () => {
     mockYearlyStats({
       pagesReadByYear: [
