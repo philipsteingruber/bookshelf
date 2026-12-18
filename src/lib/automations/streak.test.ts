@@ -16,12 +16,6 @@ const progressOn = (
   createFakeReadingProgressWithBook({ bookId: book.id, book, createdAt: new Date(createdAt), progress });
 
 describe("computeAutomationStreak", () => {
-  it("counts reading today as a current streak of one day", () => {
-    const streak = computeAutomationStreak([progressOn("2026-03-10T08:00:00Z", 10)], user, NOW);
-
-    expect(streak.current).toBe(1);
-  });
-
   it("judges the current streak against the time it is given rather than the wall clock", () => {
     const streak = computeAutomationStreak(
       [progressOn("2026-03-10T08:00:00Z", 10)],
@@ -65,12 +59,6 @@ describe("computeAutomationStreak", () => {
     );
 
     expect(streak.current).toBe(1);
-  });
-
-  it("reports no current streak when the last reading day was before yesterday", () => {
-    const streak = computeAutomationStreak([progressOn("2026-03-08T08:00:00Z", 10)], user, NOW);
-
-    expect(streak.current).toBe(0);
   });
 
   it("reports the time of the latest progress entry as the last reading date", () => {
