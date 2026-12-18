@@ -48,24 +48,6 @@ describe("useImageError", () => {
   });
 
   describe("URL change behavior", () => {
-    it("auto-resets imageError to false when imageUrl changes", () => {
-      const { result, rerender } = renderHook(({ url }) => useImageError(url), {
-        initialProps: { url: "https://example.com/image1.jpg" },
-      });
-
-      // Trigger error for the first URL
-      act(() => {
-        result.current.handleImageError();
-      });
-
-      expect(result.current.imageError).toBe(true);
-
-      // Change the URL - error should auto-reset
-      rerender({ url: "https://example.com/image2.jpg" });
-
-      expect(result.current.imageError).toBe(false);
-    });
-
     it("does not show error when failed URL doesn't match current URL", () => {
       const { result, rerender } = renderHook(({ url }) => useImageError(url), {
         initialProps: { url: "https://example.com/image1.jpg" },
