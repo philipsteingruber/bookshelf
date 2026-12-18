@@ -4,7 +4,6 @@ import type z from "zod";
 
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingCalendarProgress } from "@/lib/reading";
-import { calculateWeeklyStats } from "@/lib/reading";
 import type { bookCSVSchema, progressCSVSchema } from "@/lib/schemas/import";
 import type { PagesReadByYear } from "@/lib/types";
 import {
@@ -1603,26 +1602,21 @@ describe("userRouter", () => {
       expect(weeklyPages[3].rollingAverage).not.toBeNull();
     });
 
-    it("reports the current week's pages as the dashboard's Pages this week", async () => {
-      const entries = [
-        { createdAt: "2026-03-03T12:00:00Z", progress: 20 },
-        { createdAt: "2026-03-09T09:00:00Z", progress: 35 },
-        { createdAt: "2026-03-10T09:00:00Z", progress: 60 },
-      ];
+    it("reports the current week's pages as the dashboard's Pages this week, unlogged pages of a Read book included", async () => {
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([bookWithProgress(1, entries)]);
-      const book = createFakeBook({ id: 1, pageCount: 100 });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 20 }]),
+        bookWithProgress(2, [{ createdAt: "2026-03-09T09:00:00Z", progress: 35 }], {
+          status: "READ",
+          finishedAt: new Date("2026-03-10T09:00:00Z"),
+        }),
+      ]);
 
-      const result = await caller.getDashboardCharts();
+      const charts = await caller.getDashboardCharts();
+      const stats = await caller.getUserStats();
 
-      const { pagesThisWeek } = calculateWeeklyStats(
-        entries.map(({ createdAt, progress }) => ({
-          ...createFakeReadingProgress({ bookId: 1, progress, createdAt: new Date(createdAt) }),
-          book,
-        })),
-        "UTC",
-      );
-      expect(weekOf(result, "2026-03-09")?.pages).toBe(pagesThisWeek);
+      expect(stats.pagesThisWeek).toBe(100);
+      expect(weekOf(charts, "2026-03-09")?.pages).toBe(stats.pagesThisWeek);
     });
 
     it("credits pages read again after a Restart", async () => {

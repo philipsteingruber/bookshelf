@@ -9,6 +9,7 @@ import {
   buildCurrentYearReadingCalendar,
   buildBooksPerMonth,
   buildGoalPace,
+  buildRecentPages,
   buildWeeklyPages,
   calculatePagesReadByYear,
   calculateYearlyStats,
@@ -175,7 +176,7 @@ export const userRouter = createTRPCRouter({
 
     // Every counted book, with or without progress: a Read book with none still counts toward the total, as in the
     // Year in Review. Progress on Private Books counts toward none of the reading stats (ADR 0003).
-    const { books: countedBooks } = await findCountedBooksWithProgress(
+    const { books: countedBooks, progress } = await findCountedBooksWithProgress(
       ctx.db,
       ctx.currentUser.id,
       input?.includePrivate ?? false,
@@ -184,9 +185,12 @@ export const userRouter = createTRPCRouter({
       .flatMap(({ readingProgresses, ...book }) => readingProgresses.map((entry) => ({ ...entry, book })))
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
-    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, new Date(), countedBooks);
+    const now = new Date();
+    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, now, countedBooks);
+    const recentPages = buildRecentPages({ now, timezone, books: countedBooks, progress });
 
     return {
+      ...recentPages,
       currentStreak: stats.currentStreak,
       longestStreak: stats.longestStreak,
       lastReadingDate: stats.lastReadingDate,
