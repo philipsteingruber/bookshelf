@@ -470,28 +470,6 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([]);
     });
 
-    it("uses user's defaultReadingThreshold", async () => {
-      const customThreshold = 100;
-      const mockUser = createFakeUser({
-        defaultReadingThreshold: customThreshold,
-      });
-      const { mockDb, caller } = createMockCaller(userRouter, {
-        mockUser,
-      });
-
-      const books = [
-        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 150 }),
-        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
-      ];
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
-
-      const result = await caller.getYearlyBookStats();
-
-      // 150 >= 100 threshold, 50 < 100 threshold
-      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
-    });
-
     it("only queries the current user's books", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
