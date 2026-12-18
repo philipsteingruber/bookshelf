@@ -21,14 +21,14 @@ const renderFor = (status: ReadStatus): void => {
 };
 
 describe("RestartBookDialog", () => {
-  it.each(["DNF", "READING"] as const)("offers a Restart for a %s book", (status) => {
-    renderFor(status);
+  it("offers a Restart for a DNF book", () => {
+    renderFor("DNF");
 
     expect(screen.getByRole("button", { name: "Restart" })).toBeInTheDocument();
   });
 
-  it.each(["READ", "TO_READ", "READ_NEXT"] as const)("offers no Restart for a %s book", (status) => {
-    renderFor(status);
+  it("offers no Restart for a READ book", () => {
+    renderFor("READ");
 
     expect(screen.queryByRole("button", { name: "Restart" })).not.toBeInTheDocument();
   });

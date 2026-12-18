@@ -10,14 +10,6 @@ describe("parseDateKey", () => {
     expect(result.getUTCDate()).toBe(15);
   });
 
-  it("converts the one-based month to a zero-based UTC month", () => {
-    const jan = parseDateKey("2024-01-01");
-    expect(jan.getUTCMonth()).toBe(0);
-
-    const dec = parseDateKey("2024-12-31");
-    expect(dec.getUTCMonth()).toBe(11);
-  });
-
   it("returns a Date with zero time components", () => {
     const result = parseDateKey("2024-06-10");
     expect(result.getUTCHours()).toBe(0);

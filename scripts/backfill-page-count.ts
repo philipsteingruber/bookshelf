@@ -9,6 +9,7 @@ import prisma from "@/lib/prisma";
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, GOODREADS_BASE, normaliseGoodreadsUrl } from "./lib/calibre-constants";
 import { readCalibreSyncData } from "./lib/calibre-sync-reader";
 import { startContainer, stopContainer } from "./lib/docker";
+import { exitOnError } from "./lib/script-exit";
 import { makeScriptParser } from "./lib/script-parser";
 
 // ─── Main ─────────────────────────────────────────────────────────────────────
@@ -160,14 +161,12 @@ async function main(): Promise<void> {
     }
 
     console.log(`\nDone. ${succeeded} updated, ${failed} failed.`);
+    if (failed > 0) process.exitCode = 1;
   } finally {
     await startContainer();
   }
 }
 
 main()
-  .catch((err: unknown) => {
-    console.error(err);
-    process.exit(1);
-  })
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());

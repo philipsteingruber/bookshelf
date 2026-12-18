@@ -5,6 +5,8 @@ import { parseArgs } from "node:util";
 import { createAuthorSort, createTitleSort } from "@/lib/book";
 import prisma from "@/lib/prisma";
 
+import { exitOnError } from "./lib/script-exit";
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: { apply: { type: "boolean", default: false } },
@@ -67,11 +69,9 @@ async function main(): Promise<void> {
   }
 
   console.log(`\nDone. ${succeeded} updated, ${failed} failed.`);
+  if (failed > 0) process.exitCode = 1;
 }
 
 main()
-  .catch((err: unknown) => {
-    console.error(err);
-    process.exit(1);
-  })
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());

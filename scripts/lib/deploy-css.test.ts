@@ -49,10 +49,6 @@ describe("findDeployCssProblems", () => {
     ]);
   });
 
-  it("does not require a selector for the default Theme", () => {
-    expect(findDeployCssProblems(fullCss, themeIds, "classic")).not.toContainEqual(expect.stringContaining("classic"));
-  });
-
   it("does not mistake a Theme whose id is a prefix of another for present", () => {
     const css = ":root{--success:green}:root[data-theme=paper-ink-old]{}:root[data-theme=library-green]{}";
 

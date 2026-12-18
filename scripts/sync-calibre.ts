@@ -34,6 +34,7 @@ import {
   type RatingUpdate,
   type SyncResults,
 } from "./lib/calibre-sync-results";
+import { exitOnError } from "./lib/script-exit";
 import { makeScriptParser } from "./lib/script-parser";
 import { deriveStatus } from "./lib/sync-utils";
 
@@ -57,6 +58,7 @@ async function computePageCounts(books: CalibreBookSync[]): Promise<Map<number, 
       const buffer = readFileSync(b.bookFilePath);
       map.set(b.calibreId, await estimateKepubPageCount(buffer, parser));
     } catch (err) {
+      // Best-effort on purpose: a missing page count is cosmetic, the book still syncs.
       console.warn(
         `  ⚠ Could not estimate page count for "${b.title}": ${err instanceof Error ? err.message : String(err)}`,
       );
@@ -229,6 +231,7 @@ async function uploadCover(coverPath: string | null): Promise<string | null> {
     });
     return blob.url;
   } catch (err) {
+    // Best-effort on purpose: the book is created without a cover rather than the whole sync failing.
     console.error(`  ⚠ Cover upload failed for ${path.basename(path.dirname(coverPath))}:`, err);
     return null;
   }
@@ -588,5 +591,5 @@ async function main(): Promise<void> {
 }
 
 main()
-  .catch(console.error)
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());

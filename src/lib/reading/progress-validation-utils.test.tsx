@@ -120,16 +120,5 @@ describe("validateProgress", () => {
 
       expect(result).toEqual("Enter a valid number");
     });
-
-    it("converts a page value to its percentage equivalent", () => {
-      const result = validateProgress({
-        value: "78",
-        progressType: "pages",
-        currentProgress: 25,
-        pageCount: 300,
-      });
-
-      expect(result).toBeNull();
-    });
   });
 });

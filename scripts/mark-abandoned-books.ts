@@ -7,6 +7,7 @@ import { abandonmentEntry } from "@/lib/reading/abandonment";
 import { RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 
 import { removeFromConcordanceAllowlist } from "./lib/concordance-allowlist";
+import { exitOnError } from "./lib/script-exit";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -183,7 +184,8 @@ const markAbandonedBooks = async (): Promise<void> => {
     console.log(`\nUpdated ${dnfTargets.length} book(s) to DNF, reset ${resetTargets.length} book(s) to TO_READ.`);
     // Both outcomes leave the book not READING, so Concordance (the CWA/ABS
     // position sync) must stop writing it. Its sync would prune it after 24h
-    // anyway; this makes it immediate.
+    // anyway; this makes it immediate. A FAILED line here deliberately does not
+    // fail the run: the DB changes are already applied and Concordance catches up.
     for (const line of removeFromConcordanceAllowlist(targets.map((candidate) => candidate.calibreId))) {
       console.log(line);
     }
@@ -196,5 +198,5 @@ const markAbandonedBooks = async (): Promise<void> => {
 };
 
 markAbandonedBooks()
-  .catch(console.error)
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());

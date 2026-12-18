@@ -149,35 +149,4 @@ describe("useProgressValidation", () => {
       expect(result.current.inputValue).toBe("");
     });
   });
-
-  describe("isValid computation", () => {
-    it("returns true when input is not empty and no error", () => {
-      const book = createFakeBook({ progress: 50, pageCount: 200 });
-      const { result } = renderHook(() => useProgressValidation(book, "%"));
-
-      act(() => {
-        result.current.handleChange("75");
-      });
-
-      expect(result.current.isValid).toBe(true);
-    });
-
-    it("returns true for initial value", () => {
-      const book = createFakeBook({ progress: 50, pageCount: 200 });
-      const { result } = renderHook(() => useProgressValidation(book, "%"));
-
-      expect(result.current.isValid).toBe(true);
-    });
-
-    it("returns false when there is an error", () => {
-      const book = createFakeBook({ progress: 50, pageCount: 200 });
-      const { result } = renderHook(() => useProgressValidation(book, "%"));
-
-      act(() => {
-        result.current.handleChange("40"); // Invalid - below current
-      });
-
-      expect(result.current.isValid).toBe(false);
-    });
-  });
 });

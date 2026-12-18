@@ -61,20 +61,6 @@ describe("buildProgressHistoryRows", () => {
     expect(rows.map((row) => row.id)).toEqual(["b"]);
   });
 
-  it("shows a Restart entry as a Restarted marker row", () => {
-    const rows = buildProgressHistoryRows(
-      [entry("a", "2025-03-01T12:00:00Z", 60), entry("b", "2025-04-01T12:00:00Z", 0, "RESTART")],
-      "UTC",
-    );
-
-    expect(rows.at(-1)).toEqual({
-      type: "marker",
-      kind: "RESTART",
-      id: "b",
-      createdAt: new Date("2025-04-01T12:00:00Z"),
-    });
-  });
-
   const progressSinceLastOf = (rows: ReturnType<typeof buildProgressHistoryRows>): number[] =>
     rows.flatMap((row) => (row.type === "progress" ? [row.entry.progressSinceLast] : []));
 

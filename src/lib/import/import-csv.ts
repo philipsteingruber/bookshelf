@@ -1,6 +1,6 @@
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
 import { computeAuthorFields, createTitleSort, parseAuthorString, syncBookAuthors, upsertSeries } from "@/lib/book";
-import { findConflictingBook, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
+import { atRow, findConflictingBook, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
 import type { CSVImportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
 
@@ -15,14 +15,14 @@ export const importFromCSV = async (
 
   if (data.books) {
     for (const book of data.books) {
-      try {
+      await atRow(`book "${book.title}"`, async () => {
         const existing = await findConflictingBook(tx, ctx.currentUser.id, book);
 
         if (existing) {
           results.skipped.books++;
           const key = createKey(book.title, book.author);
           booksByTitleAuthor.set(key, existing.id);
-          continue;
+          return;
         }
 
         const authorNames = parseAuthorString(book.author);
@@ -64,15 +64,13 @@ export const importFromCSV = async (
         booksByTitleAuthor.set(key, newBook.id);
         createdBooks.push({ importedBook: book, newBookId: newBook.id });
         results.created.books++;
-      } catch (error) {
-        results.errors.push(`Failed to import book: ${(error as Error).message}`);
-      }
+      });
     }
   }
 
   if (data.progress) {
     for (const progress of data.progress) {
-      try {
+      await atRow(`progress for "${progress.bookTitle}"`, async () => {
         const key = createKey(progress.bookTitle, progress.bookAuthor);
         let bookId = booksByTitleAuthor.get(key);
 
@@ -86,9 +84,8 @@ export const importFromCSV = async (
           });
 
           if (!existingBook) {
-            results.errors.push(`Book not found: "${progress.bookTitle}" by ${progress.bookAuthor}`);
             results.skipped.progress++;
-            continue;
+            return;
           }
 
           booksByTitleAuthor.set(key, existingBook.id);
@@ -107,9 +104,7 @@ export const importFromCSV = async (
         });
 
         results.created.progress++;
-      } catch (error) {
-        results.errors.push(`Failed to import progress: ${(error as Error).message}`);
-      }
+      });
     }
   }
 
@@ -121,20 +116,18 @@ export const importFromCSV = async (
     );
     if (!abandonment) continue;
 
-    try {
-      await tx.readingProgress.create({
+    await atRow(`abandonment of "${importedBook.title}"`, () =>
+      tx.readingProgress.create({
         data: { userId: ctx.currentUser.id, bookId: newBookId, ...abandonment },
-      });
-      results.created.progress++;
-    } catch (error) {
-      results.errors.push(`Failed to record the abandonment of "${importedBook.title}": ${(error as Error).message}`);
-    }
+      }),
+    );
+    results.created.progress++;
   }
 
   if (data.goals) {
     for (const goal of data.goals) {
-      try {
-        await tx.readingGoal.upsert({
+      await atRow(`goal for ${goal.year}`, () =>
+        tx.readingGoal.upsert({
           where: {
             userId_year: { userId: ctx.currentUser.id, year: goal.year },
           },
@@ -144,12 +137,10 @@ export const importFromCSV = async (
             goal: goal.goal,
           },
           update: { goal: goal.goal },
-        });
+        }),
+      );
 
-        results.created.goals++;
-      } catch (error) {
-        results.errors.push(`Failed to import goal: ${(error as Error).message}`);
-      }
+      results.created.goals++;
     }
   }
 };

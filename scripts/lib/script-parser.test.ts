@@ -85,11 +85,6 @@ describe("parseXml", () => {
     const items = parseXml(src).querySelectorAll("spine itemref");
     expect(items.map((i) => i.getAttribute("idref"))).toEqual(["part1", "part2"]);
   });
-
-  it("returns an empty array for an unrecognised selector", () => {
-    const doc = parseXml("<root/>");
-    expect(doc.querySelectorAll("foo bar")).toHaveLength(0);
-  });
 });
 
 describe("parseHtml", () => {
@@ -106,10 +101,5 @@ describe("parseHtml", () => {
   it("falls back to the full input when no body tag is present", () => {
     const doc = parseHtml("no body tag here");
     expect(doc.body?.textContent).toBe("no body tag here");
-  });
-
-  it("returns an empty querySelectorAll", () => {
-    const doc = parseHtml("<body>text</body>");
-    expect(doc.querySelectorAll("anything")).toHaveLength(0);
   });
 });

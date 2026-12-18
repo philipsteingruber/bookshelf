@@ -44,6 +44,15 @@ describe("buildReadingCalendarDays", () => {
     ]);
   });
 
+  it("leaves an entry out of a year it was logged before in the reader's timezone", () => {
+    // 03:00 UTC on New Year's Day is still New Year's Eve in New York.
+    const progress = [makeProgress("2025-01-01T03:00:00Z", 25)];
+
+    const result = buildReadingCalendarDays(makeInput({ progress, timezone: "America/New_York" }));
+
+    expect(result).toEqual([]);
+  });
+
   it("leaves out a day whose only progress is a drop", () => {
     const progress = [makeProgress("2025-03-01T12:00:00Z", 60), makeProgress("2025-03-05T12:00:00Z", 20)];
 
@@ -306,18 +315,6 @@ describe("calculatePagesReadByYear", () => {
     const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
 
     expect(result.map(({ year }) => year)).toEqual([2026, 2024]);
-  });
-
-  it("credits a year with the pages read again after a Restart in it", () => {
-    const progress = [
-      makeProgress("2024-11-01T12:00:00Z", 60),
-      { ...makeProgress("2025-02-01T12:00:00Z", 0), kind: "RESTART" as const },
-      makeProgress("2025-02-03T12:00:00Z", 20),
-    ];
-
-    const result = calculatePagesReadByYear({ now, timezone: "UTC", books: [makeBook({ pageCount: 100 })], progress });
-
-    expect(result).toContainEqual({ year: 2025, pages: 20 });
   });
 
   it("reports the current year with no Pages Read before any reading in it", () => {

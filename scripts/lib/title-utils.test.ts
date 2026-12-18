@@ -41,7 +41,7 @@ describe("titlesMatch", () => {
   });
 
   it("matches through punctuation differences", () => {
-    expect(titlesMatch("Gaunt's Ghosts", "Gaunts Ghosts")).toBe(true);
+    expect(titlesMatch("Wolf's-Bane", "Wolf Bane")).toBe(true);
   });
 
   it("returns false when the only shared words are short filler words", () => {

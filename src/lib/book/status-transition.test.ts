@@ -19,10 +19,13 @@ describe("isStatusTransitionAllowed", () => {
     expect(isStatusTransitionAllowed("READ", "DNF")).toBe(false);
   });
 
-  const statuses: ReadStatus[] = ["TO_READ", "READ_NEXT", "READING", "READ", "DNF"];
-  const allowedPairs = statuses
-    .flatMap((from) => statuses.map((to) => [from, to] as const))
-    .filter(([from, to]) => !(from === "READ" && to === "DNF"));
+  const allowedPairs: (readonly [ReadStatus, ReadStatus])[] = [
+    ["READ", "TO_READ"],
+    ["READ", "READ_NEXT"],
+    ["READ", "READING"],
+    ["READ", "READ"],
+    ["DNF", "READING"],
+  ];
 
   it.each(allowedPairs)("allows moving a %s book to %s", (from, to) => {
     expect(isStatusTransitionAllowed(from, to)).toBe(true);

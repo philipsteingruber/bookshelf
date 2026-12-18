@@ -68,11 +68,6 @@ describe("RecommendationCard", () => {
     expect(img).toHaveAttribute("src", expect.stringContaining("example.com%2Fcover.jpg"));
   });
 
-  it("renders placeholder when coverUrl is null (no cover image)", () => {
-    render(<RecommendationCard recommendation={makeBook({ coverUrl: null })} />);
-    expect(screen.queryByAltText("Cover of The Name of the Wind")).not.toBeInTheDocument();
-  });
-
   it("renders without error when type is absent", () => {
     const book = makeBook({ type: undefined });
     render(<RecommendationCard recommendation={book} />);

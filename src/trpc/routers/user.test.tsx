@@ -132,14 +132,15 @@ describe("userRouter", () => {
     });
 
     it("returns defaultReadingThreshold from user", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      const mockUser = createFakeUser({ defaultReadingThreshold: 137 });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
       const fakeGoal = createFakeReadingGoal();
       vi.mocked(mockDb.readingGoal.upsert).mockResolvedValue(fakeGoal);
 
       const result = await caller.getReadingGoal();
 
-      expect(result.defaultReadingThreshold).toEqual(mockUser.defaultReadingThreshold);
+      expect(result.defaultReadingThreshold).toBe(137);
     });
   });
 
@@ -160,13 +161,13 @@ describe("userRouter", () => {
 
   describe("setReadingGoalThreshold", () => {
     it("updates user's defaultReadingThreshold", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const newThreshold = 10;
       await caller.setReadingGoalThreshold(newThreshold);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
-        where: { id: expect.any(String) },
+        where: { id: mockUser.id },
         data: { defaultReadingThreshold: newThreshold },
       });
     });
@@ -188,12 +189,12 @@ describe("userRouter", () => {
     });
 
     it("accepts zero", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const result = await caller.setReadingGoalThreshold(0);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
-        where: { id: expect.any(String) },
+        where: { id: mockUser.id },
         data: { defaultReadingThreshold: 0 },
       });
       expect(result.newThreshold).toEqual(0);
@@ -469,28 +470,6 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([]);
     });
 
-    it("uses user's defaultReadingThreshold", async () => {
-      const customThreshold = 100;
-      const mockUser = createFakeUser({
-        defaultReadingThreshold: customThreshold,
-      });
-      const { mockDb, caller } = createMockCaller(userRouter, {
-        mockUser,
-      });
-
-      const books = [
-        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 150 }),
-        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
-      ];
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
-
-      const result = await caller.getYearlyBookStats();
-
-      // 150 >= 100 threshold, 50 < 100 threshold
-      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
-    });
-
     it("only queries the current user's books", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
@@ -744,14 +723,6 @@ describe("userRouter", () => {
       });
       expect(result.success).toBe(true);
     });
-
-    it("returns success on valid input", async () => {
-      const { caller } = createMockCaller(userRouter);
-
-      const result = await caller.setStreakThreshold(100);
-
-      expect(result).toEqual({ success: true });
-    });
   });
 
   describe("setTimezone", () => {
@@ -759,12 +730,13 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
-      await caller.setTimezone("America/New_York");
+      const result = await caller.setTimezone("America/New_York");
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
         where: { id: mockUser.id },
         data: { timezone: "America/New_York" },
       });
+      expect(result).toEqual({ success: true });
     });
 
     it("does not update user's timezone when it hasn't changed", async () => {
@@ -782,15 +754,6 @@ describe("userRouter", () => {
       await expect(caller.setTimezone("")).rejects.toMatchObject({
         code: "BAD_REQUEST",
       });
-    });
-
-    it("returns success on valid input", async () => {
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { caller } = createMockCaller(userRouter, { mockUser });
-
-      const result = await caller.setTimezone("Asia/Tokyo");
-
-      expect(result).toEqual({ success: true });
     });
   });
 
@@ -888,6 +851,17 @@ describe("userRouter", () => {
         { name: "Fantasy", isPrivate: false },
         { name: "Romance", isPrivate: true },
       ]);
+    });
+
+    it("exports only the current user's Genres", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+      await caller.getExportData();
+
+      expect(mockDb.genre.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: mockUser.id } }));
     });
 
     it("leaves the reading stats out of the export", async () => {
@@ -1329,6 +1303,133 @@ describe("userRouter", () => {
       expect(mockDb.book.findFirst).toHaveBeenCalledWith({
         where: expect.objectContaining({ title: "The Left Hand of Darkness", author: "Ursula K. Le Guin" }),
       });
+    });
+
+    describe("when a row fails to save", () => {
+      const secondBookRow = (): z.input<typeof bookCSVSchema> => ({
+        ...csvBookRow("READING"),
+        title: "The Dispossessed",
+        calibreId: "318",
+      });
+
+      it("rejects with a message naming the failing row", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost"));
+
+        await expect(caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } })).rejects.toThrow(
+          `Couldn't import book "The Left Hand of Darkness". Nothing was imported.`,
+        );
+      });
+
+      it("explains a unique constraint conflict without exposing the database message", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(
+          Object.assign(new Error("Unique constraint failed on the fields: (`isbn`,`userId`)"), { code: "P2002" }),
+        );
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.toHaveProperty(
+          "message",
+          `Couldn't import book "The Left Hand of Darkness": it conflicts with something already in your library. Nothing was imported.`,
+        );
+      });
+
+      it("keeps the database message out of the reader-facing message", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost to db host"));
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.not.toThrow(/connection lost/);
+      });
+
+      it("rejects with INTERNAL_SERVER_ERROR for an unexpected failure", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost"));
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+      });
+
+      it("rejects with BAD_REQUEST for a unique constraint conflict", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(
+          Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+        );
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      });
+
+      it("does not attempt the rows after the failing row", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost"));
+
+        await caller
+          .importData({ format: "csv", data: { books: [csvBookRow("READING"), secondBookRow()] } })
+          .catch(() => undefined);
+
+        expect(mockDb.book.create).toHaveBeenCalledTimes(1);
+      });
+
+      it("names a failing goal by its year", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.readingGoal.upsert).mockRejectedValue(new Error("connection lost"));
+
+        await expect(
+          caller.importData({
+            format: "csv",
+            data: { goals: [{ id: "cjld2cjxh0000qzrmn831i7rn", year: "2025", goal: "20" }] },
+          }),
+        ).rejects.toThrow(/goal for 2025/);
+      });
+    });
+
+    it("replaces a failure outside any row with a generic message that hides the raw error", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.$transaction).mockRejectedValue(new Error("commit failed at db host 10.0.0.5"));
+
+      const result = caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      await expect(result).rejects.toMatchObject({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Import failed. Nothing was imported.",
+      });
+    });
+
+    it("counts a CSV progress row whose book does not exist as skipped", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findFirst).mockResolvedValue(null);
+
+      const result = await caller.importData({
+        format: "csv",
+        data: {
+          progress: [
+            {
+              id: "cjld2cjxh0000qzrmn831i7rn",
+              bookId: "1",
+              bookTitle: "The Left Hand of Darkness",
+              bookAuthor: "Ursula K. Le Guin",
+              progress: "40",
+              comments: "",
+              createdAt: "2025-08-01T10:00:00.000Z",
+            },
+          ],
+        },
+      });
+
+      expect(result.skipped.progress).toBe(1);
     });
   });
 });

@@ -1,9 +1,10 @@
+import { TRPCError } from "@trpc/server";
 import z from "zod";
 
 import type { PrismaClient, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, notPrivateBookWhere, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
-import { importFromCSV, importFromJSON } from "@/lib/import";
+import { ImportRowError, importFromCSV, importFromJSON } from "@/lib/import";
 import {
   buildCurrentYearReadingCalendar,
   calculatePagesReadByYear,
@@ -357,16 +358,39 @@ export const userRouter = createTRPCRouter({
       const results: ImportResults = {
         created: { books: 0, progress: 0, goals: 0 },
         skipped: { books: 0, progress: 0, goals: 0 },
-        errors: [],
       };
 
-      await ctx.db.$transaction(async (tx) => {
-        if (input.format === "json") {
-          await importFromJSON(tx, ctx, input.data.json as unknown as ExportData, results);
-        } else {
-          await importFromCSV(tx, ctx, input.data, results);
+      try {
+        await ctx.db.$transaction(async (tx) => {
+          if (input.format === "json") {
+            await importFromJSON(tx, ctx, input.data.json as unknown as ExportData, results);
+          } else {
+            await importFromCSV(tx, ctx, input.data, results);
+          }
+        });
+      } catch (error) {
+        if (!(error instanceof ImportRowError)) {
+          ctx.logger.error({ err: error }, "Data import failed; nothing was saved");
+          // The import dialog shows the server's message, so raw error text stays in the log and `cause`.
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Import failed. Nothing was imported.",
+            cause: error,
+          });
         }
-      });
+
+        ctx.logger.error({ err: error, row: error.row, cause: error.cause }, "Data import failed; nothing was saved");
+        // P2002 is Prisma's unique constraint violation: the data conflicts, so it is the caller's to fix.
+        const isConflict = (error.cause as { code?: string } | undefined)?.code === "P2002";
+        // The reader sees only the row and the outcome; the database's own text stays in the log and `cause`.
+        throw new TRPCError({
+          code: isConflict ? "BAD_REQUEST" : "INTERNAL_SERVER_ERROR",
+          message: isConflict
+            ? `Couldn't import ${error.row}: it conflicts with something already in your library. Nothing was imported.`
+            : `Couldn't import ${error.row}. Nothing was imported.`,
+          cause: error,
+        });
+      }
 
       return results;
     }),
