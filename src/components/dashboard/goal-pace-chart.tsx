@@ -85,15 +85,9 @@ const GoalPaceChart = ({
           connectNulls
           tooltipType="none"
         />
-        {/* Invisible: carries the count of every day to the tooltip and the hover dot */}
-        <Line
-          dataKey="finished"
-          type="linear"
-          stroke="transparent"
-          dot={false}
-          activeDot={{ r: 4, fill: "var(--color-finished)" }}
-          legendType="none"
-        />
+        {/* Invisible: carries the count of every day to the tooltip. No hover dot: the count steps between finish
+            days, so a dot on it would float off the smoothed line. */}
+        <Line dataKey="finished" type="linear" stroke="transparent" dot={false} activeDot={false} legendType="none" />
       </ComposedChart>
     </ChartCard>
   );
