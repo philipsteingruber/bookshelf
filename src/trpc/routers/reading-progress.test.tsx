@@ -42,7 +42,10 @@ const findFirstIn =
   };
 
 /** Makes `book` the owned book and runs `$transaction` against a fake client; returns the writes it received. */
-const stubCreateTransaction = (mockDb: ReturnType<typeof createMockCaller>["mockDb"], book: Book) => {
+const stubCreateTransaction = (
+  mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+  book: Book,
+): { create: Mock; update: Mock } => {
   const create = vi.fn().mockResolvedValue(createFakeReadingProgress({ bookId: book.id }));
   const update = vi.fn().mockResolvedValue(book);
   vi.mocked(mockDb.book.findUnique).mockResolvedValue(book);
