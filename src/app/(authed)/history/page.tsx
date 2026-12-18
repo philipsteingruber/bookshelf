@@ -20,7 +20,7 @@ const Page = (): React.ReactElement => {
     pagesReadThisYear,
     onPaceForBooks,
     onPaceForPages,
-  } = useReadingGoals();
+  } = useReadingGoals({ includePrivate: false });
   const { userId } = useAuth();
 
   if (!userId) {

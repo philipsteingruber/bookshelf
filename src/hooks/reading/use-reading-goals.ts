@@ -48,7 +48,7 @@ interface UseReadingGoalsReturn {
   isError: boolean;
 }
 
-export const useReadingGoals = (): UseReadingGoalsReturn => {
+export const useReadingGoals = ({ includePrivate }: { includePrivate: boolean }): UseReadingGoalsReturn => {
   const trpcUtils = trpc.useUtils();
 
   const {
@@ -92,7 +92,9 @@ export const useReadingGoals = (): UseReadingGoalsReturn => {
   const defaultReadingThreshold = readingGoalData?.defaultReadingThreshold ?? READING_GOAL_DEFAULT_THRESHOLD;
   const readingGoalHistory = readingGoalHistoryData?.readingGoalHistory ?? null;
 
-  const { data, isPending: isCalculatingYearlyStats } = trpc.user.getYearlyBookStats.useQuery();
+  const { data, isPending: isCalculatingYearlyStats } = trpc.user.getYearlyBookStats.useQuery({
+    includePrivate,
+  });
   const booksFinishedByYear = data?.booksFinishedByYear;
   const pagesReadByYear = data?.pagesReadByYear;
   // The reader's year from the server, never the browser clock; until it arrives every stat stays empty
