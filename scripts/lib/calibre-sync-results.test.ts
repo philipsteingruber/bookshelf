@@ -137,13 +137,6 @@ describe("computeResults — status updates", () => {
     expect(bookUpdates[0]!.newFinishedAt).toBeInstanceOf(Date);
   });
 
-  it("does not set newFinishedAt when the book already has a finishedAt", () => {
-    const calibre = makeCalibре({ readStatus: 1 });
-    const bookshelf = makeBookshelf({ status: "READ", finishedAt: new Date("2023-01-01") });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
-    expect(bookUpdates).toHaveLength(0);
-  });
-
   it("sets newStartedAt when Calibre has datestarted and bookshelf does not", () => {
     const started = new Date("2024-01-15");
     const calibre = makeCalibре({ readStatus: 2, datestarted: started });

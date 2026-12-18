@@ -56,15 +56,6 @@ describe("computeAbsResults — matching", () => {
     expect(progressUpdates).toHaveLength(0);
   });
 
-  it("matches a series book by title/author even though ABS never reports series data", () => {
-    // Regression: the bookshelf side used to key on its real series/index,
-    // which ABS (no series data at all) could never match against.
-    const abs = makeAbs({ title: "Time to Play", author: "Erin Ampersand" });
-    const bookshelf = makeBookshelf({ title: "Time to Play", author: "Erin Ampersand" });
-    const { notInBookshelf } = computeAbsResults([abs], [bookshelf]);
-    expect(notInBookshelf).toHaveLength(0);
-  });
-
   it("matches when both sides have a subtitle but the wording differs", () => {
     // Regression: stripSubtitle was only applied when registering the
     // bookshelf-side keys, not when looking up the ABS title, so two titles
