@@ -152,7 +152,7 @@ describe("buildRecentPages", () => {
   });
 
   describe("pages per week", () => {
-    it("spreads the window's pages over its calendar weeks, reading days or not", () => {
+    it("divides the window's pages by the weeks it spans, reading days or not", () => {
       const result = buildRecentPages({
         now,
         timezone: "UTC",

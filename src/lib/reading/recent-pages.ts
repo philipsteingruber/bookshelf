@@ -22,12 +22,13 @@ export interface RecentPages {
   pagesLastWeek: number;
   /** Pages Read in the last 90 days, today included, divided by the reading days among them. */
   averagePagesPerDay: number;
-  /** Pages Read in the same 90 days, spread over the calendar weeks in them. */
+  /** Pages Read in the same 90 days divided by the number of weeks they span (90 / 7), reading days or not. */
   pagesPerWeek: number;
 }
 
 /** The days, ending today, that the average pages per day covers. */
 const AVERAGE_WINDOW_DAYS = 90;
+const DAYS_PER_WEEK = 7;
 
 /**
  * The dashboard's page cards: "Pages today" and "Pages this week" with their yesterday and last-week footers, and
@@ -46,10 +47,10 @@ export const buildRecentPages = ({ now, timezone, books, progress }: RecentPages
   const yesterday = toDateKey(subDays(now, 1), timezone);
   const windowStart = toDateKey(subDays(now, AVERAGE_WINDOW_DAYS - 1), timezone);
 
-  const pagesPerReadingDay = [...pagesByDay]
+  const pagesOnReadingDays = [...pagesByDay]
     .filter(([day]) => day >= windowStart && day <= today)
     .map(([, pages]) => pages);
-  const windowPages = pagesPerReadingDay.reduce((sum, pages) => sum + pages, 0);
+  const windowPages = pagesOnReadingDays.reduce((sum, pages) => sum + pages, 0);
 
   const [lastWeek, thisWeek] = buildWeeklyPages({ now, timezone, books, progress }).slice(-2);
 
@@ -58,7 +59,7 @@ export const buildRecentPages = ({ now, timezone, books, progress }: RecentPages
     pagesYesterday: pagesByDay.get(yesterday) ?? 0,
     pagesThisWeek: thisWeek.pages,
     pagesLastWeek: lastWeek.pages,
-    averagePagesPerDay: pagesPerReadingDay.length > 0 ? windowPages / pagesPerReadingDay.length : 0,
-    pagesPerWeek: windowPages / (AVERAGE_WINDOW_DAYS / 7),
+    averagePagesPerDay: pagesOnReadingDays.length > 0 ? windowPages / pagesOnReadingDays.length : 0,
+    pagesPerWeek: windowPages / (AVERAGE_WINDOW_DAYS / DAYS_PER_WEEK),
   };
 };
