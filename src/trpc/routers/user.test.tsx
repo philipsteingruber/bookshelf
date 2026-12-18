@@ -891,6 +891,17 @@ describe("userRouter", () => {
       ]);
     });
 
+    it("exports only the current user's Genres", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+      await caller.getExportData();
+
+      expect(mockDb.genre.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: mockUser.id } }));
+    });
+
     it("leaves the reading stats out of the export", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
