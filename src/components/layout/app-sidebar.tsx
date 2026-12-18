@@ -14,6 +14,7 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
+  SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -58,29 +59,31 @@ export const AppSidebar = (): React.ReactElement => {
       <SidebarContent className="justify-between overflow-hidden">
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenuItem className="mb-8 flex h-10 items-center justify-center">
-              <SidebarMenuButton
-                onClick={toggleSidebar}
-                aria-label={isMobile ? "Close sidebar" : open ? "Collapse sidebar" : "Expand sidebar"}
-                aria-expanded={isMobile ? undefined : open}
-                tooltip="Expand sidebar"
-                className="flex size-10 cursor-pointer items-center justify-center group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-1! [&>svg]:size-7!"
-              >
-                <BookOpenIcon />
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            {sidebarItems.map((item) => (
-              <SidebarMenuItem
-                key={item.title}
-                className={cn(currentPathName === item.href ? "bg-muted" : null, "rounded-md")}
-              >
-                <SidebarMenuButton asChild tooltip={item.title}>
-                  <Link href={item.href} className="mb-4 text-lg font-semibold" onClick={handleNavClick}>
-                    <item.icon className="size-4" /> <span>{item.title}</span>
-                  </Link>
+            <SidebarMenu className="gap-0">
+              <SidebarMenuItem className="mb-8 flex h-10 items-center justify-center">
+                <SidebarMenuButton
+                  onClick={toggleSidebar}
+                  aria-label={isMobile ? "Close sidebar" : open ? "Collapse sidebar" : "Expand sidebar"}
+                  aria-expanded={isMobile ? undefined : open}
+                  tooltip="Expand sidebar"
+                  className="flex size-10 cursor-pointer items-center justify-center group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-1! [&>svg]:size-7!"
+                >
+                  <BookOpenIcon />
                 </SidebarMenuButton>
               </SidebarMenuItem>
-            ))}
+              {sidebarItems.map((item) => (
+                <SidebarMenuItem
+                  key={item.title}
+                  className={cn(currentPathName === item.href ? "bg-muted" : null, "rounded-md")}
+                >
+                  <SidebarMenuButton asChild tooltip={item.title}>
+                    <Link href={item.href} className="mb-4 text-lg font-semibold" onClick={handleNavClick}>
+                      <item.icon className="size-4" /> <span>{item.title}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
         <SidebarGroup>
