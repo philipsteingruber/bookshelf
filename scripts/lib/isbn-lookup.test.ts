@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { isLookupFailure, isLookupOutage, resolveIsbn, type LookupResult, type Searcher } from "./isbn-lookup";
 
 const book = { title: "The Example", author: "Ada Writer" };
-const hit = (title = "The Example") => ({ isbn: "9780306406157", matchTitle: title });
+const hit = (title = "The Example"): { isbn: string; matchTitle: string } => ({
+  isbn: "9780306406157",
+  matchTitle: title,
+});
 
 const found = (source: string, title?: string): Searcher => ({
   source,
