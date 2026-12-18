@@ -83,11 +83,22 @@ describe("buildWeeklyPages", () => {
     expect(build([])[11].rollingAverage).toBeNull();
   });
 
-  it("leaves weeks without three earlier weeks out of the rolling average", () => {
-    const averages = build([]).map((week) => week.rollingAverage);
+  it("averages the first shown week with the three weeks before the chart's range", () => {
+    // The first shown week starts 2025-12-22, so the weeks before it start 2025-12-01, -08 and -15
+    const weeks = build(
+      readingOn([
+        { at: "2025-12-02T12:00:00Z", pages: 10 },
+        { at: "2025-12-09T12:00:00Z", pages: 20 },
+        { at: "2025-12-16T12:00:00Z", pages: 30 },
+        { at: "2025-12-23T12:00:00Z", pages: 40 },
+      ]),
+    );
 
-    expect(averages.slice(0, 3)).toEqual([null, null, null]);
-    expect(averages[3]).toBe(0);
+    expect(weeks[0].rollingAverage).toBe(25);
+  });
+
+  it("gives every week but the current one a rolling average", () => {
+    expect(build([]).map((week) => week.rollingAverage === null)).toEqual([...Array<boolean>(11).fill(false), true]);
   });
 
   it("credits pages read again after a Restart", () => {
