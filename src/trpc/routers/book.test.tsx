@@ -1524,33 +1524,25 @@ describe("bookRouter", () => {
   describe("updateBook", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("updates book fields successfully", async () => {
+    it.each([
+      ["summary", { summary: "Updated Summary" }],
+      ["page count", { pageCount: 200 }],
+    ] as const)("forwards the new %s to the book update", async (_field, updateData) => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
-      const fakeBook = createFakeBook({
-        title: "Original Title",
-        summary: "Original Summary",
-        pageCount: 100,
-      });
-
-      const updateData = {
-        title: "Updated Title",
-        summary: "Updated Summary",
-        pageCount: 200,
-      };
-      const updatedBook = createFakeBook(updateData);
+      const fakeBook = createFakeBook({ summary: "Original Summary", pageCount: 100 });
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.book.update).mockResolvedValue(updatedBook);
+      vi.mocked(mockDb.book.update).mockResolvedValue(createFakeBook(updateData));
 
-      const result = await caller.updateBook({
-        bookId: fakeBook.id,
-        data: updateData,
-      });
+      await caller.updateBook({ bookId: fakeBook.id, data: updateData });
 
-      expect(result.book.title).toEqual(updateData.title);
-      expect(result.book.summary).toEqual(updateData.summary);
-      expect(result.book.pageCount).toEqual(updateData.pageCount);
+      expect(mockDb.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: fakeBook.id },
+          data: expect.objectContaining(updateData),
+        }),
+      );
     });
 
     it("recalculates titleSort when title is updated", async () => {
