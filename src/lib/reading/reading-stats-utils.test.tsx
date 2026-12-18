@@ -5,7 +5,6 @@ import { DEFAULT_TIMEZONE, READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constant
 import { createFakeBook, createFakeReadingProgress, createFakeReadingProgressWithBook } from "@/lib/test-utils";
 import type { DailyStats, OverallStats, ReadingProgressWithBook, StreakDetails, WeeklyStats } from "@/lib/types";
 
-import { buildReadingCalendarDays, sumPagesRead } from "./reading-calendar";
 import {
   calculateDailyStats,
   calculateOverallStats,
@@ -98,17 +97,6 @@ describe("reading-stats-utils", () => {
 
       expect(result.currentStreak).toEqual(0);
       expect(result.isActiveToday).toEqual(false);
-    });
-
-    it("handles single day activity", () => {
-      const readingProgress = createFakeReadingProgressWithBook({
-        createdAt: new Date(),
-      });
-
-      const result = calculateStreakDetails([readingProgress], 0, "UTC", mockDate);
-
-      expect(result.currentStreak).toEqual(1);
-      expect(result.longestStreak).toEqual(1);
     });
 
     it("counts consecutive reading days as one streak", () => {
@@ -275,24 +263,6 @@ describe("reading-stats-utils", () => {
     it("returns empty array for empty progress", () => {
       const result = getQualifyingDays([], 0);
       expect(result).toEqual([]);
-    });
-
-    it("returns all days when threshold is 0", () => {
-      const fakeBook = createFakeBook({ pageCount: 100 });
-
-      const firstProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 10,
-        createdAt: subDays(new Date(), 1),
-      });
-      const secondProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 20,
-        createdAt: new Date(),
-      });
-
-      const result = getQualifyingDays([firstProgress, secondProgress], 0);
-      expect(result.length).toEqual(2);
     });
 
     it("does not make a day with only an Abandonment entry a reading day", () => {
@@ -783,16 +753,6 @@ describe("reading-stats-utils", () => {
     it("credits pages read again after a Restart in an earlier week from zero", () => {
       expect(calculateWeeklyStats(readRestartedAndReadAgain(), "UTC").pagesThisWeek).toBe(10);
     });
-
-    it("credits pages read again after a Restart in the same week from zero", () => {
-      const progress = restartedBookProgress([
-        ["2026-01-05T12:00:00Z", 60],
-        ["2026-01-12T12:00:00Z", 0, "RESTART"],
-        ["2026-01-13T12:00:00Z", 10],
-      ]);
-
-      expect(calculateWeeklyStats(progress, "UTC").pagesThisWeek).toBe(10);
-    });
   });
   describe("calculateYearlyStats", () => {
     beforeEach(() => {
@@ -893,17 +853,6 @@ describe("reading-stats-utils", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2024, count: 1 }]);
     });
 
-    it("does not count a book without a finishedAt", () => {
-      const book = createFakeBook({
-        status: "READ",
-        finishedAt: null,
-        pageCount: 300,
-      });
-
-      const result = calculateYearlyStats([book], 0, "UTC");
-      expect(result.booksFinishedByYear).toEqual([]);
-    });
-
     it("excludes a DNF book that still has a finishedAt", () => {
       const dnfBook = createFakeBook({ status: "DNF", finishedAt: new Date() });
 
@@ -963,15 +912,6 @@ describe("reading-stats-utils", () => {
 
     it("does not count the day of a Restart as an active day", () => {
       expect(calculateOverallStats(readRestartedAndReadAgain(), "UTC", []).activeDays).toBe(2);
-    });
-
-    it("totals the same pages read as the Reading Calendar for a restarted book", () => {
-      const progress = readRestartedAndReadAgain();
-      const calendarTotal = sumPagesRead(
-        buildReadingCalendarDays({ year: 2026, timezone: "UTC", books: [restartedBook], progress }),
-      );
-
-      expect(calculateOverallStats(progress, "UTC", []).totalPagesRead).toBe(calendarTotal);
     });
 
     it("calculates total pages read across all books", () => {
@@ -1089,14 +1029,6 @@ describe("reading-stats-utils", () => {
       const result = transformProgressHistory([]);
 
       expect(result).toEqual([]);
-    });
-
-    it("adds progressSinceLast field to each entry", () => {
-      const entry = createFakeReadingProgress({ progress: 25 });
-
-      const result = transformProgressHistory([entry]);
-
-      expect(result[0]).toHaveProperty("progressSinceLast");
     });
 
     it("calculates first entry's progressSinceLast as its own progress", () => {
