@@ -50,7 +50,7 @@ const findCountedBooksWithProgress = async (
 };
 
 /** The dashboard passes its private-books toggle; every other caller omits the input and leaves Private Books out. */
-const includePrivateInput = z.object({ includePrivate: z.boolean().default(false) }).optional();
+const includePrivateInput = z.object({ includePrivate: z.boolean().default(false) }).default({ includePrivate: false });
 
 /** The reader's goal for a year, created with the schema's default when the year has none. */
 const findOrCreateReadingGoal = (db: PrismaClient, userId: string, year: number): Promise<ReadingGoal> =>
@@ -152,11 +152,7 @@ export const userRouter = createTRPCRouter({
     const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
 
     // Every book, not only finished ones: Pages Read counts books still being read and Abandoned Books
-    const { books, progress } = await findCountedBooksWithProgress(
-      ctx.db,
-      ctx.currentUser.id,
-      input?.includePrivate ?? false,
-    );
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, input.includePrivate);
 
     const now = new Date();
     const stats = calculateYearlyStats(books, threshold, timezone);
@@ -180,7 +176,7 @@ export const userRouter = createTRPCRouter({
     const { books: countedBooks, progress } = await findCountedBooksWithProgress(
       ctx.db,
       ctx.currentUser.id,
-      input?.includePrivate ?? false,
+      input.includePrivate,
     );
     const countedProgress = countedBooks
       .flatMap(({ readingProgresses, ...book }) => readingProgresses.map((entry) => ({ ...entry, book })))
@@ -220,11 +216,7 @@ export const userRouter = createTRPCRouter({
   getDashboardCharts: authedProcedure.input(includePrivateInput).query(async ({ ctx, input }) => {
     ctx.logger.debug("Getting dashboard charts");
 
-    const { books, progress } = await findCountedBooksWithProgress(
-      ctx.db,
-      ctx.currentUser.id,
-      input?.includePrivate ?? false,
-    );
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, input.includePrivate);
 
     const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
     const now = new Date();
