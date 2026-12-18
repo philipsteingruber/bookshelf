@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import prisma from "@/lib/prisma";
 
 import { DEFAULT_CALIBRE_DB } from "./lib/calibre-constants";
+import { exitOnError } from "./lib/script-exit";
 import { readCalibreBooks, type CalibreBook } from "./lib/calibre-reader";
 import {
   buildGoodreadsUrl,
@@ -154,5 +155,5 @@ async function main(): Promise<void> {
 }
 
 main()
-  .catch(console.error)
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());

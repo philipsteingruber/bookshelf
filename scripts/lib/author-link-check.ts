@@ -40,8 +40,9 @@ export interface BackfillBookAuthorsOptions {
 /**
  * Lists every book whose BookAuthor links don't match its author string and, when `apply` is set, relinks
  * each one. Writes nothing in a dry run. Prints a `MAINTENANCE_RESULT` line for the maintenance runner.
+ * Returns how many relinks failed, so the caller can exit non-zero.
  */
-export async function backfillBookAuthors(options: BackfillBookAuthorsOptions): Promise<void> {
+export async function backfillBookAuthors(options: BackfillBookAuthorsOptions): Promise<number> {
   const { books, apply, log, logError, relinkBook } = options;
   const userIdByBookId = new Map(books.map((book) => [book.id, book.userId]));
   const issues = findAuthorLinkIssues(books);
@@ -49,7 +50,7 @@ export async function backfillBookAuthors(options: BackfillBookAuthorsOptions): 
   if (issues.length === 0) {
     log("All books have BookAuthor links matching their author string.");
     log("MAINTENANCE_RESULT: changes=0");
-    return;
+    return 0;
   }
 
   const missing = issues.filter((issue) => issue.kind === "missing").length;
@@ -64,7 +65,7 @@ export async function backfillBookAuthors(options: BackfillBookAuthorsOptions): 
   if (!apply) {
     log("\nRun with --apply to write changes.");
     log(`MAINTENANCE_RESULT: changes=${issues.length}`);
-    return;
+    return 0;
   }
 
   let succeeded = 0;
@@ -84,6 +85,7 @@ export async function backfillBookAuthors(options: BackfillBookAuthorsOptions): 
   }
 
   log(`\nDone. ${succeeded} relinked, ${failed} failed.`);
+  return failed;
 }
 
 function sameNamesInOrder(a: string[], b: string[]): boolean {
