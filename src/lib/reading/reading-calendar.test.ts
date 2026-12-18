@@ -44,6 +44,15 @@ describe("buildReadingCalendarDays", () => {
     ]);
   });
 
+  it("leaves an entry out of a year it was logged before in the reader's timezone", () => {
+    // 03:00 UTC on New Year's Day is still New Year's Eve in New York.
+    const progress = [makeProgress("2025-01-01T03:00:00Z", 25)];
+
+    const result = buildReadingCalendarDays(makeInput({ progress, timezone: "America/New_York" }));
+
+    expect(result).toEqual([]);
+  });
+
   it("leaves out a day whose only progress is a drop", () => {
     const progress = [makeProgress("2025-03-01T12:00:00Z", 60), makeProgress("2025-03-05T12:00:00Z", 20)];
 

@@ -369,7 +369,15 @@ export const userRouter = createTRPCRouter({
           }
         });
       } catch (error) {
-        if (!(error instanceof ImportRowError)) throw error;
+        if (!(error instanceof ImportRowError)) {
+          ctx.logger.error({ err: error }, "Data import failed; nothing was saved");
+          // The import dialog shows the server's message, so raw error text stays in the log and `cause`.
+          throw new TRPCError({
+            code: "INTERNAL_SERVER_ERROR",
+            message: "Import failed. Nothing was imported.",
+            cause: error,
+          });
+        }
 
         ctx.logger.error({ err: error, row: error.row, cause: error.cause }, "Data import failed; nothing was saved");
         // P2002 is Prisma's unique constraint violation: the data conflicts, so it is the caller's to fix.

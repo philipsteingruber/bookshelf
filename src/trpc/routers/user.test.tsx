@@ -1395,6 +1395,18 @@ describe("userRouter", () => {
       });
     });
 
+    it("replaces a failure outside any row with a generic message that hides the raw error", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.$transaction).mockRejectedValue(new Error("commit failed at db host 10.0.0.5"));
+
+      const result = caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } });
+
+      await expect(result).rejects.toMatchObject({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Import failed. Nothing was imported.",
+      });
+    });
+
     it("counts a CSV progress row whose book does not exist as skipped", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       mockImportTransaction(mockDb);
