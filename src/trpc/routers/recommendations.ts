@@ -247,7 +247,6 @@ const classifyIntent = async (prompt: string, logger: Logger): Promise<"recommen
 
     return parsed.data.intent;
   } catch (error) {
-    if (error instanceof TRPCError) throw error;
     logger.error({ error }, "Failed to classify intent");
     throw new TRPCError({
       code: "INTERNAL_SERVER_ERROR",
