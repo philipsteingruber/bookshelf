@@ -7,6 +7,7 @@ import { performanceLogger } from "@/lib/common/logger";
 import { ImportRowError, importFromCSV, importFromJSON } from "@/lib/import";
 import {
   buildCurrentYearReadingCalendar,
+  buildWeeklyPages,
   calculatePagesReadByYear,
   calculateYearlyStats,
   computeReadingStats,
@@ -206,6 +207,21 @@ export const userRouter = createTRPCRouter({
       books,
       progress,
     });
+  }),
+
+  /** The dashboard's trend charts, one series per chart; each chart ticket adds its own series here. */
+  getDashboardCharts: authedProcedure.input(includePrivateInput).query(async ({ ctx, input }) => {
+    ctx.logger.debug("Getting dashboard charts");
+
+    const { books, progress } = await findCountedBooksWithProgress(
+      ctx.db,
+      ctx.currentUser.id,
+      input?.includePrivate ?? false,
+    );
+
+    return {
+      weeklyPages: buildWeeklyPages({ now: new Date(), timezone: ctx.currentUser.timezone, books, progress }),
+    };
   }),
 
   setStreakThreshold: authedProcedure

@@ -5,6 +5,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { BookOpenIcon, CalendarIcon, FlameIcon, TrendingUpIcon } from "lucide-react";
 
 import BookCard from "@/components/books/book-card";
+import DashboardCharts from "@/components/dashboard/dashboard-charts";
 import type { DashboardCardProps } from "@/components/dashboard/dashboard-card";
 import DashboardCard from "@/components/dashboard/dashboard-card";
 import ReadingGoalCard from "@/components/dashboard/reading-goal-card";
@@ -225,6 +226,9 @@ const Page = (): React.ReactElement => {
           {dashBoardCardData.map((item) => (
             <DashboardCard {...item} key={item.header} />
           ))}
+        </div>
+        <div className="mt-4 md:pr-4">
+          <DashboardCharts includePrivate={showPrivateBooks} />
         </div>
       </div>
     </>

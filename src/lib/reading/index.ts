@@ -71,3 +71,5 @@ export {
   transformProgressHistory,
 } from "./reading-stats-utils";
 export type { FinishedBook, StreakRun } from "./reading-stats-utils";
+export { buildWeeklyPages } from "./weekly-pages";
+export type { WeeklyPages } from "./weekly-pages";

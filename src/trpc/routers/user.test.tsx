@@ -4,6 +4,7 @@ import type z from "zod";
 
 import type { ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingCalendarProgress } from "@/lib/reading";
+import { calculateWeeklyStats } from "@/lib/reading";
 import type { bookCSVSchema, progressCSVSchema } from "@/lib/schemas/import";
 import type { PagesReadByYear } from "@/lib/types";
 import {
@@ -1526,6 +1527,157 @@ describe("userRouter", () => {
       });
 
       expect(result.skipped.progress).toBe(1);
+    });
+  });
+
+  describe("getDashboardCharts", () => {
+    const now = new Date("2026-03-10T12:00:00Z");
+    const utcReader = createFakeUser({ timezone: "UTC" });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const weekOf = (
+      result: { weeklyPages: { weekStart: string; pages: number }[] },
+      weekStart: string,
+    ): { weekStart: string; pages: number } | undefined =>
+      result.weeklyPages.find((week) => week.weekStart === weekStart);
+
+    it("returns the weeks oldest first, ending with the current week", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      const { weeklyPages } = await caller.getDashboardCharts();
+
+      expect(weeklyPages.map((week) => week.weekStart)).toEqual([...weeklyPages.map((week) => week.weekStart)].sort());
+      expect(weeklyPages).toHaveLength(12);
+      expect(weeklyPages.at(-1)?.weekStart).toBe("2026-03-09");
+    });
+
+    it("marks only the current week partial", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      const { weeklyPages } = await caller.getDashboardCharts();
+
+      expect(weeklyPages.filter((week) => week.isCurrentWeek).map((week) => week.weekStart)).toEqual(["2026-03-09"]);
+    });
+
+    it("groups Pages Read into Monday-start weeks either side of Sunday midnight in the reader's timezone", async () => {
+      const reader = createFakeUser({ timezone: "Europe/Stockholm" });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: reader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [
+          { createdAt: "2026-03-08T22:30:00Z", progress: 10 },
+          { createdAt: "2026-03-08T23:30:00Z", progress: 30 },
+        ]),
+      ]);
+
+      const result = await caller.getDashboardCharts();
+
+      expect(weekOf(result, "2026-03-02")?.pages).toBe(10);
+      expect(weekOf(result, "2026-03-09")?.pages).toBe(20);
+    });
+
+    it("leaves the current week out of the rolling average", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      const { weeklyPages } = await caller.getDashboardCharts();
+
+      expect(weeklyPages.at(-1)?.rollingAverage).toBeNull();
+    });
+
+    it("leaves weeks without three earlier weeks out of the rolling average", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+
+      const { weeklyPages } = await caller.getDashboardCharts();
+
+      expect(weeklyPages.slice(0, 3).map((week) => week.rollingAverage)).toEqual([null, null, null]);
+      expect(weeklyPages[3].rollingAverage).not.toBeNull();
+    });
+
+    it("reports the current week's pages as the dashboard's Pages this week", async () => {
+      const entries = [
+        { createdAt: "2026-03-03T12:00:00Z", progress: 20 },
+        { createdAt: "2026-03-09T09:00:00Z", progress: 35 },
+        { createdAt: "2026-03-10T09:00:00Z", progress: 60 },
+      ];
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([bookWithProgress(1, entries)]);
+      const book = createFakeBook({ id: 1, pageCount: 100 });
+
+      const result = await caller.getDashboardCharts();
+
+      const { pagesThisWeek } = calculateWeeklyStats(
+        entries.map(({ createdAt, progress }) => ({
+          ...createFakeReadingProgress({ bookId: 1, progress, createdAt: new Date(createdAt) }),
+          book,
+        })),
+        "UTC",
+      );
+      expect(weekOf(result, "2026-03-09")?.pages).toBe(pagesThisWeek);
+    });
+
+    it("credits pages read again after a Restart", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      const restarted = bookWithProgress(1, [
+        { createdAt: "2026-03-03T12:00:00Z", progress: 50 },
+        { createdAt: "2026-03-05T12:00:00Z", progress: 20 },
+      ]);
+      restarted.readingProgresses.splice(1, 0, {
+        bookId: 1,
+        progress: 0,
+        kind: "RESTART",
+        createdAt: new Date("2026-03-04T12:00:00Z"),
+      });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([restarted]);
+
+      const result = await caller.getDashboardCharts();
+
+      expect(weekOf(result, "2026-03-02")?.pages).toBe(70);
+    });
+
+    it("credits pages read in an Abandoned Book", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 25 }], { status: "DNF" }),
+      ]);
+
+      const result = await caller.getDashboardCharts();
+
+      expect(weekOf(result, "2026-03-02")?.pages).toBe(25);
+    });
+
+    describe("Private Books", () => {
+      const books = (): ReturnType<typeof bookWithProgress>[] => [
+        bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 20 }]),
+        bookWithProgress(2, [{ createdAt: "2026-03-03T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
+      ];
+
+      it("leaves Private Books out when includePrivate is false", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue(books());
+
+        const result = await caller.getDashboardCharts({ includePrivate: false });
+
+        expect(weekOf(result, "2026-03-02")?.pages).toBe(20);
+      });
+
+      it("includes Private Books when includePrivate is true", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue(books());
+
+        const result = await caller.getDashboardCharts({ includePrivate: true });
+
+        expect(weekOf(result, "2026-03-02")?.pages).toBe(70);
+      });
     });
   });
 });
