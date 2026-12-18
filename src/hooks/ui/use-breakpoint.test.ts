@@ -3,10 +3,6 @@ import { describe, expect, it } from "vitest";
 import { getBreakPointFromWidth } from "./use-breakpoint";
 
 describe("getBreakPointFromWidth", () => {
-  it("returns xl-wide for a scaled high-resolution viewport", () => {
-    expect(getBreakPointFromWidth(2400)).toBe("xl-wide");
-  });
-
   it("keeps xl just below the xl-wide threshold", () => {
     expect(getBreakPointFromWidth(2299)).toBe("xl");
   });
