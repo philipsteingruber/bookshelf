@@ -57,7 +57,7 @@ export const AppSidebar = (): React.ReactElement => {
     <Sidebar collapsible="icon" className="h-full">
       <SidebarHeader />
       <SidebarContent className="justify-between overflow-hidden">
-        <SidebarGroup>
+        <SidebarGroup className="px-1 group-data-[collapsible=icon]:px-2">
           <SidebarGroupContent>
             <SidebarMenu className="gap-0">
               <SidebarMenuItem className="mb-8 flex h-10 items-center justify-center">
