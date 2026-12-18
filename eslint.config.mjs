@@ -25,6 +25,13 @@ const NO_PALETTE_COLORS = [`Literal[value=/${PALETTE_CLASS}/]`, `TemplateElement
   }),
 );
 
+// A script's .catch(console.error) logs the crash and still exits 0, so cron reports success.
+const NO_CATCH_CONSOLE_ERROR = {
+  selector:
+    "CallExpression[callee.property.name='catch'][arguments.0.object.name='console'][arguments.0.property.name='error']",
+  message: "Use exitOnError from scripts/lib/script-exit.ts so a crash exits non-zero.",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -107,9 +114,18 @@ const eslintConfig = defineConfig([
     },
   },
   {
+    // A later block replaces no-restricted-syntax rather than merging, so it repeats NO_PLAIN_ALERT.
+    files: ["scripts/**/*.ts"],
+    rules: {
+      "no-restricted-syntax": ["error", NO_PLAIN_ALERT, NO_CATCH_CONSOLE_ERROR],
+    },
+  },
+  {
     files: ["**/*.test.ts", "**/*.test.tsx"],
     plugins: { vitest },
     rules: {
+      // A skipped test is a test that no longer runs: fix it or delete it.
+      "vitest/no-disabled-tests": "error",
       // Test-naming standard (docs/agents/conventions.md, "Test structure"): no leading "should",
       // no magic numbers, no " and " joining two behaviours, no "correctly"/"properly".
       // Digits are allowed inside names and identifiers (ISBN-13, IPv4, isValidIsbn13), for 0,
