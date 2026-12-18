@@ -132,14 +132,15 @@ describe("userRouter", () => {
     });
 
     it("returns defaultReadingThreshold from user", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      const mockUser = createFakeUser({ defaultReadingThreshold: 137 });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
       const fakeGoal = createFakeReadingGoal();
       vi.mocked(mockDb.readingGoal.upsert).mockResolvedValue(fakeGoal);
 
       const result = await caller.getReadingGoal();
 
-      expect(result.defaultReadingThreshold).toEqual(mockUser.defaultReadingThreshold);
+      expect(result.defaultReadingThreshold).toBe(137);
     });
   });
 
@@ -160,13 +161,13 @@ describe("userRouter", () => {
 
   describe("setReadingGoalThreshold", () => {
     it("updates user's defaultReadingThreshold", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const newThreshold = 10;
       await caller.setReadingGoalThreshold(newThreshold);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
-        where: { id: expect.any(String) },
+        where: { id: mockUser.id },
         data: { defaultReadingThreshold: newThreshold },
       });
     });
@@ -188,12 +189,12 @@ describe("userRouter", () => {
     });
 
     it("accepts zero", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const result = await caller.setReadingGoalThreshold(0);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
-        where: { id: expect.any(String) },
+        where: { id: mockUser.id },
         data: { defaultReadingThreshold: 0 },
       });
       expect(result.newThreshold).toEqual(0);
