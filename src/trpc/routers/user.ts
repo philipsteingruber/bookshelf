@@ -172,7 +172,7 @@ export const userRouter = createTRPCRouter({
     const { minimumPagesForStreak, timezone } = ctx.currentUser;
 
     // Every counted book, with or without progress: a Read book with none still counts toward the total, as in the
-    // Year in Review. Progress on Private Books counts toward none of the reading stats (ADR 0003).
+    // Year in Review. Progress on Private Books counts toward none of the reading stats unless the dashboard's toggle asks for it (ADR 0003, ADR 0007).
     const { books: countedBooks, progress } = await findCountedBooksWithProgress(
       ctx.db,
       ctx.currentUser.id,
@@ -212,7 +212,7 @@ export const userRouter = createTRPCRouter({
     });
   }),
 
-  /** The dashboard's trend charts, one series per chart; each chart ticket adds its own series here. */
+  /** The dashboard's trend charts: one series per chart, from the same counted books as the stats cards. */
   getDashboardCharts: authedProcedure.input(includePrivateInput).query(async ({ ctx, input }) => {
     ctx.logger.debug("Getting dashboard charts");
 

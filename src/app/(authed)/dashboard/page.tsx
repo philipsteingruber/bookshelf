@@ -62,19 +62,9 @@ const Page = (): React.ReactElement => {
   } = useReadingGoals({ includePrivate: showPrivateBooks });
 
   const breakPoint = useBreakPoint();
-  // Lists are sized by the books returned, not the counts: the counts always leave out Private Books,
-  // so they can be smaller than the lists when Private Books are shown.
-  const readingBooksToShowCount = Math.min(getDashboardMaxReadingBooksCount(breakPoint), readingBooks.length);
-  const readingBooksToShow = readingBooks.slice(0, readingBooksToShowCount);
-
-  const readNextBooksToShowCount = Math.min(getDashboardMaxReadNextBooksCount(breakPoint), readNextBooks.length);
-  const readNextBooksToShow = readNextBooks.slice(0, readNextBooksToShowCount);
-
-  const recentlyReadBooksToShowCount = Math.min(
-    getDashboardRecentlyReadBooksCount(breakPoint),
-    recentlyReadBooks.length,
-  );
-  const recentlyReadBooksToShow = recentlyReadBooks.slice(0, recentlyReadBooksToShowCount);
+  const readingBooksToShow = readingBooks.slice(0, getDashboardMaxReadingBooksCount(breakPoint));
+  const readNextBooksToShow = readNextBooks.slice(0, getDashboardMaxReadNextBooksCount(breakPoint));
+  const recentlyReadBooksToShow = recentlyReadBooks.slice(0, getDashboardRecentlyReadBooksCount(breakPoint));
 
   const { isOpen: isReadingGoalDialogOpen, setIsOpen: setIsReadingGoalDialogOpen } = useDialogState();
 
@@ -138,12 +128,12 @@ const Page = (): React.ReactElement => {
       />
       <div className="flex h-full w-full flex-col p-4 pl-4 md:pl-8">
         <ReviewBanner />
-        {readingBooksToShowCount > 0 && (
+        {readingBooksToShow.length > 0 && (
           <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
             <StatusCategoryHeader
               text="Currently reading"
               count={readingBooksCount}
-              visibleCount={readingBooksToShowCount}
+              visibleCount={readingBooksToShow.length}
               href={serializeLibraryUrl("/books", { status: "READING" })}
             />
             <div className="flex h-full flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
@@ -162,12 +152,12 @@ const Page = (): React.ReactElement => {
           </div>
         )}
         <div className="mb-4 flex w-full flex-col items-center gap-y-4 md:items-start md:gap-x-8 md:pr-4 xl:flex-row">
-          {readNextBooksToShowCount > 0 && (
+          {readNextBooksToShow.length > 0 && (
             <div className="flex w-full flex-1 flex-col items-center gap-y-2 md:w-3/5 md:items-start">
               <StatusCategoryHeader
                 text="Up next"
                 count={readNextBooksCount}
-                visibleCount={readNextBooksToShowCount}
+                visibleCount={readNextBooksToShow.length}
                 href={serializeLibraryUrl("/books", { status: "READ_NEXT" })}
               />
               <div className="flex flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
@@ -177,12 +167,12 @@ const Page = (): React.ReactElement => {
               </div>
             </div>
           )}
-          {recentlyReadBooksToShowCount > 0 && (
+          {recentlyReadBooksToShow.length > 0 && (
             <div className="mb-8 flex w-full flex-col items-center gap-y-2 md:w-2/5 md:items-start">
               <StatusCategoryHeader
                 text="Recently finished"
                 count={recentlyReadBooks.length}
-                visibleCount={recentlyReadBooksToShowCount}
+                visibleCount={recentlyReadBooksToShow.length}
                 href={serializeLibraryUrl("/books", { status: "READ", sort: "RECENTLY_FINISHED" })}
               />
               <div className="flex h-full w-full flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
