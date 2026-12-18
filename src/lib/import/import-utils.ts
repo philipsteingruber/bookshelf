@@ -71,7 +71,7 @@ export class ImportRowError extends Error {
     readonly row: string,
     cause: unknown,
   ) {
-    super(`Failed to import ${row}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    super(`Failed to import ${row}`, { cause });
     this.name = "ImportRowError";
   }
 }

@@ -371,12 +371,15 @@ export const userRouter = createTRPCRouter({
       } catch (error) {
         if (!(error instanceof ImportRowError)) throw error;
 
-        ctx.logger.error({ err: error, row: error.row }, "Data import failed; nothing was saved");
+        ctx.logger.error({ err: error, row: error.row, cause: error.cause }, "Data import failed; nothing was saved");
         // P2002 is Prisma's unique constraint violation: the data conflicts, so it is the caller's to fix.
         const isConflict = (error.cause as { code?: string } | undefined)?.code === "P2002";
+        // The reader sees only the row and the outcome; the database's own text stays in the log and `cause`.
         throw new TRPCError({
           code: isConflict ? "BAD_REQUEST" : "INTERNAL_SERVER_ERROR",
-          message: `${error.message}. Nothing was imported.`,
+          message: isConflict
+            ? `Couldn't import ${error.row}: it conflicts with something already in your library. Nothing was imported.`
+            : `Couldn't import ${error.row}. Nothing was imported.`,
           cause: error,
         });
       }

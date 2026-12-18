@@ -1344,8 +1344,33 @@ describe("userRouter", () => {
         vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost"));
 
         await expect(caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } })).rejects.toThrow(
-          /book "The Left Hand of Darkness"/,
+          `Couldn't import book "The Left Hand of Darkness". Nothing was imported.`,
         );
+      });
+
+      it("explains a unique constraint conflict without exposing the database message", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(
+          Object.assign(new Error("Unique constraint failed on the fields: (`isbn`,`userId`)"), { code: "P2002" }),
+        );
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.toHaveProperty(
+          "message",
+          `Couldn't import book "The Left Hand of Darkness": it conflicts with something already in your library. Nothing was imported.`,
+        );
+      });
+
+      it("keeps the database message out of the reader-facing message", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost to db host"));
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.not.toThrow(/connection lost/);
       });
 
       it("rejects with INTERNAL_SERVER_ERROR for an unexpected failure", async () => {
