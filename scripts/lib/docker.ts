@@ -20,8 +20,13 @@ export async function stopContainer(): Promise<void> {
   }
 }
 
-export async function startContainer(): Promise<void> {
-  const container = docker.getContainer(CONTAINER_NAME);
+/**
+ * Restarts the container. A failure other than "already running" sets a failing exit code instead of
+ * throwing, so a `finally` that restarts the container still lets the script finish and exit non-zero.
+ */
+export async function startContainer(
+  container: { start: () => Promise<unknown> } = docker.getContainer(CONTAINER_NAME),
+): Promise<void> {
   try {
     await container.start();
     console.log(`Started ${CONTAINER_NAME}.`);
@@ -32,5 +37,6 @@ export async function startContainer(): Promise<void> {
       return;
     }
     console.error(`Failed to restart ${CONTAINER_NAME} — restart it manually:`, err);
+    process.exitCode = 1;
   }
 }
