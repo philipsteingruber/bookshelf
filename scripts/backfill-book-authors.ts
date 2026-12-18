@@ -6,6 +6,7 @@ import { computeAuthorFields, syncBookAuthors } from "@/lib/book";
 import prisma from "@/lib/prisma";
 
 import { backfillBookAuthors } from "./lib/author-link-check";
+import { exitOnError } from "./lib/script-exit";
 
 // One-off check for Year in Review's Top Author stat: every book's BookAuthor
 // links must match its `author` display string (split with the same
@@ -29,7 +30,7 @@ async function main(): Promise<void> {
     orderBy: { id: "asc" },
   });
 
-  await backfillBookAuthors({
+  const failed = await backfillBookAuthors({
     books: books.map((book) => ({
       id: book.id,
       title: book.title,
@@ -48,11 +49,9 @@ async function main(): Promise<void> {
       });
     },
   });
+  if (failed > 0) process.exitCode = 1;
 }
 
 main()
-  .catch((err: unknown) => {
-    console.error(err);
-    process.exit(1);
-  })
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());

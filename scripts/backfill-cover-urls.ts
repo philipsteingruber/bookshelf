@@ -7,6 +7,8 @@ import { put } from "@vercel/blob";
 import { isBlobUrl } from "@/lib/common";
 import prisma from "@/lib/prisma";
 
+import { exitOnError } from "./lib/script-exit";
+
 const backfillCoverUrls = async (): Promise<void> => {
   const { values } = parseArgs({
     options: { apply: { type: "boolean", default: false } },
@@ -83,11 +85,9 @@ const backfillCoverUrls = async (): Promise<void> => {
   }
 
   console.log(`\nDone. ${succeeded} succeeded, ${failed} failed.`);
+  if (failed > 0) process.exitCode = 1;
 };
 
 backfillCoverUrls()
-  .catch((err: unknown) => {
-    console.error(err);
-    process.exit(1);
-  })
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());

@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { extractErrorMessage } from "./lib/calibre-constants";
 import { DEFAULT_ABS_URL, resolveBookLibraryId } from "./lib/abs-client";
 import { readAbsSyncData } from "./lib/abs-sync-reader";
+import { exitOnError } from "./lib/script-exit";
 import { EXCLUDED_ABS_ITEM_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import {
   computeAbsResults,
@@ -218,5 +219,5 @@ async function main(): Promise<void> {
 }
 
 main()
-  .catch(console.error)
+  .catch(exitOnError)
   .finally(() => prisma.$disconnect());
