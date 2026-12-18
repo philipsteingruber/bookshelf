@@ -622,6 +622,35 @@ describe("userRouter", () => {
       expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1 });
     });
 
+    it("leaves books private through a Private Genre out of the average pages per day by default", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], {
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ]);
+
+      const result = await caller.getUserStats();
+
+      expect(result.averagePagesPerDay).toBe(30);
+    });
+
+    it("counts books private through a Private Genre in the average pages per day when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], {
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ]);
+
+      const result = await caller.getUserStats({ includePrivate: true });
+
+      // 30 pages yesterday and 80 today: two reading days
+      expect(result.averagePagesPerDay).toBe(55);
+    });
+
     it("counts a Read book with no progress entries toward total pages read", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([
