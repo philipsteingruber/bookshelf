@@ -49,6 +49,14 @@ describe("error-handler", () => {
       expect(toast.error).toHaveBeenCalledWith("Invalid information. Please check your entries.");
     });
 
+    it("shows the server's message when asked to, whatever the error code", () => {
+      const error = createMockTRPCError("INTERNAL_SERVER_ERROR", 'Failed to import book "Dune". Nothing was imported.');
+
+      handleTRPCError(error as TRPCClientErrorLike<AppRouter>, undefined, { showServerMessage: true });
+
+      expect(toast.error).toHaveBeenCalledWith('Failed to import book "Dune". Nothing was imported.');
+    });
+
     it("shows generic error toast for unknown error codes", () => {
       const error = createMockTRPCError("INTERNAL_SERVER_ERROR");
 

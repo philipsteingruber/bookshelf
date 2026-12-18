@@ -68,7 +68,6 @@ export interface ImportResults {
     progress: number;
     goals: number;
   };
-  errors: string[];
 }
 
 export type ImportFormat = "json" | "csv";
