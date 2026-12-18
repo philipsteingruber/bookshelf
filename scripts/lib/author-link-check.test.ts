@@ -181,4 +181,34 @@ describe("backfillBookAuthors", () => {
 
     expect(errors).toContain('Failed to relink [1] "Good Omens": connection reset');
   });
+
+  it("returns the number of books that failed to relink", async () => {
+    const other: Book = { ...unlinked, id: 3, title: "The Long Earth", author: "Terry Pratchett & Stephen Baxter" };
+
+    const failed = await backfillBookAuthors({
+      books: [unlinked, other],
+      apply: true,
+      log: () => {},
+      logError: () => {},
+      relinkBook: async ({ bookId }) => {
+        if (bookId === 1) throw new Error("connection reset");
+      },
+    });
+
+    expect(failed).toBe(1);
+  });
+
+  it("returns zero failures in a dry run", async () => {
+    const failed = await backfillBookAuthors({
+      books: [unlinked],
+      apply: false,
+      log: () => {},
+      logError: () => {},
+      relinkBook: async () => {
+        throw new Error("never called");
+      },
+    });
+
+    expect(failed).toBe(0);
+  });
 });
