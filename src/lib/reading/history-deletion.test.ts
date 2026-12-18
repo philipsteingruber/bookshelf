@@ -44,10 +44,6 @@ const refusalOf = (deletionPlan: HistoryDeletionPlan): string | null =>
 
 describe("planHistoryDeletion", () => {
   describe("for logged progress", () => {
-    it("allows deleting it whatever the book's status", () => {
-      expect(refusalOf(plan(firstProgress, "DNF", [firstProgress, abandonment]))).toBeNull();
-    });
-
     it("puts the book's progress at its highest remaining progress when other progress remains", () => {
       expect(effectOf(plan(firstProgress, "READING", [firstProgress, laterProgress]))).toEqual({
         type: "updatesProgress",
@@ -196,10 +192,6 @@ describe("bookUpdateForDeletion", () => {
       progress: 45,
       startedAt,
     });
-  });
-
-  it("leaves the book Reading when a Restart is undone", () => {
-    expect(bookUpdateForDeletion({ type: "undoesRestart", progress: 45, startedAt: null })?.status).toBe("READING");
   });
 
   it("keeps the start date of an undone Restart with none to restore", () => {

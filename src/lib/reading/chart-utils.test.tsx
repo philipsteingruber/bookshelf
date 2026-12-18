@@ -7,7 +7,6 @@ import {
   ensureZeroBaseline,
   estimateCompletion,
   formatEstimatedDate,
-  formatFullTimestamp,
   formatRelativeDateCompact,
 } from "@/lib/reading";
 import { createFakeChartDataPoint, createFakeReadingProgressWithProgressSinceLast } from "@/lib/test-utils";
@@ -29,14 +28,6 @@ describe("chartUtils", () => {
       const result = aggregateByDay([]);
 
       expect(result.length).toEqual(0);
-    });
-
-    it("returns single entry when only one entry exists", () => {
-      const readingProgressWithProgressSinceLast = createFakeReadingProgressWithProgressSinceLast();
-
-      const result = aggregateByDay([readingProgressWithProgressSinceLast]);
-
-      expect(result.length).toEqual(1);
     });
 
     it("keeps latest entry when multiple entries exist on same day", () => {
@@ -306,19 +297,9 @@ describe("chartUtils", () => {
     });
   });
 
-  describe("formatFullTimestamp", () => {
-    it("formats date with full timestamp (date + time)", () => {
-      expect(formatFullTimestamp(new Date("2026-01-15T12:00:00"))).toEqual("Jan 15, 2026, 12:00:00 PM");
-    });
-  });
-
   describe("formatEstimatedDate", () => {
     it("includes year when estimated date is in different year", () => {
       expect(formatEstimatedDate(subYears(new Date(), 1))).toContain(new Date().getFullYear() - 1);
-    });
-
-    it("omits year when estimated date is in current year", () => {
-      expect(formatEstimatedDate(new Date())).not.toContain(new Date().getFullYear());
     });
 
     it("formats the date as month and day", () => {

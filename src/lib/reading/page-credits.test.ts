@@ -41,6 +41,26 @@ describe("creditPagesRead", () => {
     expect(credits.map((credit) => credit.pages)).toEqual([60]);
   });
 
+  it("credits nothing for plain progress that drops below the previous entry", () => {
+    const progress = [entry("2025-03-01T12:00:00Z", 50), entry("2025-03-02T12:00:00Z", 20)];
+
+    const credits = creditPagesRead({ books: [book], progress });
+
+    expect(credits.map((credit) => credit.pages)).toEqual([50]);
+  });
+
+  it("credits reading on from the lower point after a plain drop in progress", () => {
+    const progress = [
+      entry("2025-03-01T12:00:00Z", 50),
+      entry("2025-03-02T12:00:00Z", 20),
+      entry("2025-03-03T12:00:00Z", 30),
+    ];
+
+    const credits = creditPagesRead({ books: [book], progress });
+
+    expect(credits.map((credit) => credit.pages)).toEqual([50, 10]);
+  });
+
   it("credits pages read again after a Restart from zero", () => {
     const progress = [
       entry("2025-03-01T12:00:00Z", 60),
