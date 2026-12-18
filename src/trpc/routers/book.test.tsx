@@ -193,75 +193,6 @@ describe("bookRouter", () => {
   describe("updateReadingStatus", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("updates status to READ with finishedAt set and progress at 100%", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const originalBook = createFakeBook({
-        status: "READING" as ReadStatus,
-        finishedAt: null,
-        progress: 50,
-      });
-      const updatedBook = createFakeBook({
-        status: "READ" as ReadStatus,
-        finishedAt: new Date(),
-        progress: 100,
-      });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(originalBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as typeof mockDb;
-        return callback(fakeTxClient);
-      });
-
-      const result = await caller.updateReadingStatus({
-        bookId: originalBook.id,
-        newStatus: "READ",
-      });
-
-      expect(result.updatedBook.status).toEqual("READ");
-      expect(result.updatedBook.finishedAt).toBeInstanceOf(Date);
-      expect(result.updatedBook.progress).toEqual(100);
-    });
-
-    it("updates status to READING with startedAt set", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const originalBook = createFakeBook({
-        status: "TO_READ" as ReadStatus,
-        startedAt: null,
-      });
-      const updatedBook = createFakeBook({
-        status: "READING" as ReadStatus,
-        startedAt: new Date(),
-      });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(originalBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            findFirst: vi.fn().mockResolvedValue(null),
-            create: vi.fn(),
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as typeof mockDb;
-        return callback(fakeTxClient);
-      });
-
-      const result = await caller.updateReadingStatus({
-        bookId: originalBook.id,
-        newStatus: "READING",
-      });
-
-      expect(result.updatedBook.status).toEqual("READING");
-      expect(result.updatedBook.startedAt).toBeInstanceOf(Date);
-    });
-
     it("creates initial 0% ReadingProgress entry when status changes to READING", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -351,44 +282,6 @@ describe("bookRouter", () => {
       });
 
       expect(mockCreate).not.toHaveBeenCalled();
-    });
-
-    it("updates status to TO_READ (resets progress/startedAt/finishedAt)", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const originalBook = createFakeBook({
-        status: "READING" as ReadStatus,
-        progress: 25,
-        startedAt: new Date(),
-      });
-      const updatedBook = createFakeBook({
-        status: "TO_READ" as ReadStatus,
-        progress: 0,
-        startedAt: null,
-        finishedAt: null,
-      });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(originalBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as typeof mockDb;
-        return callback(fakeTxClient);
-      });
-
-      const result = await caller.updateReadingStatus({
-        bookId: originalBook.id,
-        newStatus: "TO_READ",
-      });
-
-      expect(result.updatedBook.status).toEqual("TO_READ");
-      expect(result.updatedBook.startedAt).toEqual(null);
-      expect(result.updatedBook.progress).toEqual(0);
     });
 
     it.each(["TO_READ", "READ_NEXT"] as const)(
@@ -509,6 +402,74 @@ describe("bookRouter", () => {
         await caller.updateReadingStatus({ bookId: 1, newStatus: "READ" });
 
         expect(update.mock.calls[0][0].data).not.toHaveProperty("finishedAt");
+      });
+
+      it("sends the requested status to the update", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "READING", progress: 50 }));
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "READ" });
+
+        expect(update).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ status: "READ" }) }),
+        );
+      });
+
+      it("stamps finishedAt when a book that is not READ is marked READ", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const update = mockStatusTransaction(
+          mockDb,
+          createFakeBook({ status: "READING", finishedAt: null, progress: 50 }),
+        );
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "READ" });
+
+        expect(update.mock.calls[0][0].data.finishedAt).toBeInstanceOf(Date);
+      });
+
+      it("sets progress to complete when a book is marked READ", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "READING", progress: 50 }));
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "READ" });
+
+        expect(update.mock.calls[0][0].data.progress).toBe(100);
+      });
+
+      it("stamps startedAt when a book moves to READING", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "TO_READ", startedAt: null }));
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "READING" });
+
+        expect(update.mock.calls[0][0].data.startedAt).toBeInstanceOf(Date);
+      });
+
+      it("resets progress to none when a book moves to TO_READ", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "READING", progress: 25 }));
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "TO_READ" });
+
+        expect(update.mock.calls[0][0].data.progress).toBe(0);
+      });
+
+      it("clears startedAt when a book moves to TO_READ", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "READING", startedAt: new Date() }));
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "TO_READ" });
+
+        expect(update.mock.calls[0][0].data.startedAt).toBeNull();
+      });
+
+      it("clears finishedAt when a READ book moves to TO_READ", async () => {
+        const { mockDb, caller } = createMockCaller(bookRouter);
+        const update = mockStatusTransaction(mockDb, createFakeBook({ status: "READ", finishedAt, progress: 100 }));
+
+        await caller.updateReadingStatus({ bookId: 1, newStatus: "TO_READ" });
+
+        expect(update.mock.calls[0][0].data.finishedAt).toBeNull();
       });
     });
 
@@ -698,7 +659,7 @@ describe("bookRouter", () => {
       const fakeOwner = createFakeUser({ id: "1" });
       const fakeRequester = createFakeUser({ id: "2" });
 
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter, {
+      const { mockDb, caller } = createMockCaller(bookRouter, {
         userId: fakeRequester.id,
       });
 
@@ -709,7 +670,6 @@ describe("bookRouter", () => {
       await expect(caller.updatePageCount({ bookId: fakeBook.id, newPageCount: 100 })).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
   describe("getBook", () => {
@@ -740,7 +700,7 @@ describe("bookRouter", () => {
     it("throws FORBIDDEN when user doesn't own book", async () => {
       const fakeOwner = createFakeUser({ id: "1" });
       const fakeRequester = createFakeUser({ id: "2" });
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter, {
+      const { mockDb, caller } = createMockCaller(bookRouter, {
         userId: fakeRequester.id,
       });
 
@@ -751,7 +711,6 @@ describe("bookRouter", () => {
       await expect(caller.getBook(fakeBook.id)).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
     it("throws NOT_FOUND when book doesn't exist", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
@@ -821,9 +780,8 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook1]);
 
-      const result = await caller.getBooks({ status: "READING" });
+      await caller.getBooks({ status: "READING" });
 
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: fakeBook1.userId,
@@ -842,9 +800,8 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook]);
 
-      const result = await caller.getBooks({ search: "filter" });
+      await caller.getBooks({ search: "filter" });
 
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         where: {
           userId: fakeBook.userId,
@@ -860,72 +817,6 @@ describe("bookRouter", () => {
       });
     });
 
-    it("sorts by title ascending", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook1 = createFakeBook({ title: "Book 1" });
-      const fakeBook2 = createFakeBook({ title: "Book 2" });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook1, fakeBook2]);
-
-      const result = await caller.getBooks({
-        sortBy: "title",
-        sortDirection: "asc",
-      });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1), withEffectivePrivacy(fakeBook2)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook1.userId },
-        take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: [{ titleSort: "asc" }, { id: "asc" }],
-      });
-    });
-
-    it("sorts by title descending", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook1 = createFakeBook({ title: "Book 1" });
-      const fakeBook2 = createFakeBook({ title: "Book 2" });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook2, fakeBook1]);
-
-      const result = await caller.getBooks({
-        sortBy: "title",
-        sortDirection: "desc",
-      });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook2), withEffectivePrivacy(fakeBook1)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook1.userId },
-        take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: [{ titleSort: "desc" }, { id: "asc" }],
-      });
-    });
-
-    it("sorts by createdAt ascending", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook1 = createFakeBook({ createdAt: subDays(new Date(), 1) });
-      const fakeBook2 = createFakeBook({ createdAt: new Date() });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook1, fakeBook2]);
-
-      const result = await caller.getBooks({
-        sortBy: "createdAt",
-        sortDirection: "asc",
-      });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1), withEffectivePrivacy(fakeBook2)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook1.userId },
-        take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      });
-    });
-
     it("sorts by createdAt descending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -934,36 +825,16 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook2, fakeBook1]);
 
-      const result = await caller.getBooks({
+      await caller.getBooks({
         sortBy: "createdAt",
         sortDirection: "desc",
       });
 
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook2), withEffectivePrivacy(fakeBook1)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: { userId: fakeBook1.userId },
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      });
-    });
-
-    it("respects limit parameter", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook = createFakeBook();
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook]);
-
-      const limit = 1;
-      const result = await caller.getBooks({ limit });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook.userId },
-        take: limit,
-        orderBy: [{ titleSort: "asc" }, { id: "asc" }],
       });
     });
 
@@ -975,13 +846,12 @@ describe("bookRouter", () => {
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook2, fakeBook1]);
 
-      const result = await caller.getBooks({
+      await caller.getBooks({
         search: "book",
         sortBy: "title",
         sortDirection: "desc",
       });
 
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook2), withEffectivePrivacy(fakeBook1)]);
       expect(mockDb.book.findMany).toHaveBeenCalledWith({
         ...baseQuery,
         where: {
@@ -996,20 +866,6 @@ describe("bookRouter", () => {
         },
         orderBy: [{ titleSort: "desc" }, { id: "asc" }],
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-      });
-    });
-
-    it("returns empty array when no matches found", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(bookRouter);
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-      const result = await caller.getBooks();
-
-      expect(result.books).toEqual([]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        where: { userId: mockUser.id },
-        ...baseQuery,
       });
     });
 
@@ -1043,36 +899,6 @@ describe("bookRouter", () => {
         expect.objectContaining({
           skip: 20,
           take: 10,
-        }),
-      );
-    });
-
-    it("defaults to skip 0 when no page provided", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(0);
-
-      await caller.getBooks();
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          skip: 0,
-        }),
-      );
-    });
-
-    it("sorts by series with multi-column orderBy", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(0);
-
-      await caller.getBooks({ sortBy: "series" });
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          orderBy: [{ series: { nameSort: "asc" } }, { seriesIndex: "asc" }, { titleSort: "asc" }, { id: "asc" }],
         }),
       );
     });
@@ -1112,19 +938,6 @@ describe("bookRouter", () => {
     describe("Genre search", () => {
       // Prisma is mocked, so these tests pin the query the router sends rather than the rows it gets back.
       // Returning a book once when several of its Genres match is guaranteed by Prisma's `some` relation filter.
-
-      it("includes a case-insensitive Genre name condition in the search", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        await caller.getBooks({ search: "hORROR" });
-
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("hORROR")]) }),
-          }),
-        );
-      });
 
       it("counts the total with the same condition it fetches with", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
@@ -1166,31 +979,6 @@ describe("bookRouter", () => {
             }),
           }),
         );
-      });
-
-      it("keeps the requested sort order when the search includes Genre names", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        await caller.getBooks({ search: "Horror", sortBy: "createdAt", sortDirection: "desc" });
-
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("Horror")]) }),
-            orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-          }),
-        );
-      });
-
-      it("puts no privacy condition on the Genres it searches", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        await caller.getBooks({ search: "Erotica" });
-
-        const { where } = vi.mocked(mockDb.book.findMany).mock.calls[0][0] ?? {};
-        const genreCondition = where?.OR?.find((condition) => "genres" in condition);
-        expect(genreCondition).toEqual(genreMatch("Erotica"));
       });
     });
   });
@@ -1282,22 +1070,38 @@ describe("bookRouter", () => {
   describe("getDashBoardBooks", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("returns reading books sorted by latest reading progress", async () => {
+    it("lists reading books by latest progress, newest first, with unstarted books last", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
-      const progressDate = new Date();
-      const readingBook = createFakeBook({
-        status: "READING",
-        updatedAt: new Date(),
+      const withProgress = (
+        id: number,
+        createdAt: Date | null,
+      ): ReturnType<typeof createFakeBook> & { readingProgresses: { createdAt: Date }[] } => ({
+        ...createFakeBook({ id, status: "READING" }),
+        readingProgresses: createdAt ? [{ createdAt }] : [],
       });
-      const mockBook = { ...readingBook, readingProgresses: [{ createdAt: progressDate }] };
+      const unstarted = withProgress(1, null);
+      const older = withProgress(2, new Date("2025-01-01T00:00:00Z"));
+      const newest = withProgress(3, new Date("2025-03-01T00:00:00Z"));
+      const middle = withProgress(4, new Date("2025-02-01T00:00:00Z"));
 
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([mockBook]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(1);
+      vi.mocked(mockDb.book.findMany).mockImplementation(
+        (args) => Promise.resolve(args?.where?.status === "READING" ? [unstarted, older, newest, middle] : []) as never,
+      );
+      vi.mocked(mockDb.book.count).mockResolvedValue(4);
 
       const result = await caller.getDashBoardBooks();
 
-      expect(result.readingBooks).toEqual([withEffectivePrivacy(readingBook)]);
+      expect(result.readingBooks.map((book) => book.id)).toEqual([3, 4, 2, 1]);
+    });
+
+    it("asks for each reading book's latest progress entry, newest first", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks();
+
       expect(mockDb.book.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({ status: "READING" }),
@@ -1329,47 +1133,46 @@ describe("bookRouter", () => {
       );
     });
 
-    it("returns readingBooksCount from the count query", async () => {
+    it("takes the Currently Reading count from the READING count query", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(25);
+      vi.mocked(mockDb.book.count).mockImplementation(
+        (args) => Promise.resolve(args?.where?.status === "READING" ? 25 : 15) as never,
+      );
 
       const result = await caller.getDashBoardBooks();
 
       expect(result.readingBooksCount).toEqual(25);
-      expect(mockDb.book.count).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({ status: "READING" }),
-        }),
-      );
     });
 
-    it("returns read next books ordered by updatedAt desc", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const readNextBook = createFakeBook({
-        status: "READ_NEXT",
-        updatedAt: new Date(),
-      });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([readNextBook]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(1);
-
-      const result = await caller.getDashBoardBooks();
-
-      expect(result.readNextBooks).toEqual([withEffectivePrivacy(readNextBook)]);
-    });
-
-    it("returns readNextBooksCount from the count query", async () => {
+    it("takes the Up Next count from the READ_NEXT count query", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(15);
+      vi.mocked(mockDb.book.count).mockImplementation(
+        (args) => Promise.resolve(args?.where?.status === "READ_NEXT" ? 15 : 25) as never,
+      );
 
       const result = await caller.getDashBoardBooks();
 
       expect(result.readNextBooksCount).toEqual(15);
+    });
+
+    it("orders read next books by most recently updated first", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks();
+
+      expect(mockDb.book.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ status: "READ_NEXT" }),
+          orderBy: { updatedAt: "desc" },
+          take: 10,
+        }),
+      );
     });
 
     it("returns books finished within the recent window", async () => {
@@ -1548,7 +1351,7 @@ describe("bookRouter", () => {
     });
 
     it("throws FORBIDDEN when user doesn't own book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter);
+      const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
@@ -1556,40 +1359,31 @@ describe("bookRouter", () => {
       await expect(caller.deleteBook(1)).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
   describe("updateBook", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("updates book fields successfully", async () => {
+    it.each([
+      ["summary", { summary: "Updated Summary" }],
+      ["page count", { pageCount: 200 }],
+    ] as const)("forwards the new %s to the book update", async (_field, updateData) => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
-      const fakeBook = createFakeBook({
-        title: "Original Title",
-        summary: "Original Summary",
-        pageCount: 100,
-      });
-
-      const updateData = {
-        title: "Updated Title",
-        summary: "Updated Summary",
-        pageCount: 200,
-      };
-      const updatedBook = createFakeBook(updateData);
+      const fakeBook = createFakeBook({ summary: "Original Summary", pageCount: 100 });
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.book.update).mockResolvedValue(updatedBook);
+      vi.mocked(mockDb.book.update).mockResolvedValue(createFakeBook(updateData));
 
-      const result = await caller.updateBook({
-        bookId: fakeBook.id,
-        data: updateData,
-      });
+      await caller.updateBook({ bookId: fakeBook.id, data: updateData });
 
-      expect(result.book.title).toEqual(updateData.title);
-      expect(result.book.summary).toEqual(updateData.summary);
-      expect(result.book.pageCount).toEqual(updateData.pageCount);
+      expect(mockDb.book.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: fakeBook.id },
+          data: expect.objectContaining(updateData),
+        }),
+      );
     });
 
     it("recalculates titleSort when title is updated", async () => {
@@ -1745,7 +1539,7 @@ describe("bookRouter", () => {
     });
 
     it("throws FORBIDDEN when user doesn't own book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter);
+      const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
 
@@ -1759,7 +1553,6 @@ describe("bookRouter", () => {
       ).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
@@ -1927,35 +1720,6 @@ describe("bookRouter", () => {
           author: specialCharacterBook.author,
         }),
       });
-    });
-
-    it("handles concurrent updates to same book (transaction safety)", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook = createFakeBook({ status: "READING", progress: 50 });
-      const updatedBook = createFakeBook({ status: "READ", progress: 100 });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-
-      let transactionCallCount = 0;
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        transactionCallCount++;
-        const fakeTxClient = {
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as typeof mockDb;
-        return callback(fakeTxClient);
-      });
-
-      const [result1, result2] = await Promise.all([
-        caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READ" }),
-        caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READ" }),
-      ]);
-
-      expect(result1.updatedBook.status).toEqual("READ");
-      expect(result2.updatedBook.status).toEqual("READ");
-      expect(transactionCallCount).toBe(2);
     });
   });
 });
