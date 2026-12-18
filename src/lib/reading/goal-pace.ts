@@ -56,6 +56,8 @@ export interface GoalPacePoint {
   finished: number | null;
   /** The count a steady pace toward the goal gives by this day: goal × (day of year / days in year). */
   expected: number;
+  /** `finished` on the days the chart's line has a point (January 1, finish days, today); null elsewhere. */
+  line: number | null;
 }
 
 /** Every day of the year as a chart point, January 1 first. */
@@ -70,9 +72,13 @@ export const expandGoalPace = ({ year, goal, today, finishedDays }: GoalPace): G
     const date = format(day, "yyyy-MM-dd");
     finished = finishedOn.get(date) ?? finished;
 
+    const count = date > today ? null : finished;
+    const onLine = index === 0 || finishedOn.has(date) || date === today;
+
     return {
       date,
-      finished: date > today ? null : finished,
+      finished: count,
+      line: onLine ? count : null,
       expected: (goal * getDayOfYear(day)) / daysInYear,
     };
   });

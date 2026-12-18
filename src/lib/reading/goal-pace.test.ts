@@ -135,4 +135,23 @@ describe("expandGoalPace", () => {
 
     expect([pointOn("2026-03-10", goalPace)?.finished, pointOn("2026-03-11", goalPace)?.finished]).toEqual([1, null]);
   });
+
+  it("puts a point on the drawn line only at the year start, the finish days, and today", () => {
+    const goalPace = pace({
+      finishedDays: [
+        { date: "2026-02-01", finished: 2 },
+        { date: "2026-02-05", finished: 3 },
+      ],
+    });
+    const onLine = expandGoalPace(goalPace)
+      .filter((point) => point.line !== null)
+      .map((point) => [point.date, point.line]);
+
+    expect(onLine).toEqual([
+      ["2026-01-01", 0],
+      ["2026-02-01", 2],
+      ["2026-02-05", 3],
+      ["2026-03-10", 3],
+    ]);
+  });
 });
