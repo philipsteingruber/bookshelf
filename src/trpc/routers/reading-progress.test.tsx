@@ -1,7 +1,8 @@
 import { subDays } from "date-fns";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
 import type { Book, PrismaClient, ReadingProgress } from "@/generated/prisma/client";
+import { PRIVACY_SELECT } from "@/lib/book";
 import {
   createFakeBook,
   createFakeReadingProgress,
@@ -337,20 +338,16 @@ describe("readingProgressRouter", () => {
 
       expect(result.allProgress).toEqual([fakeReadingProgress, fakeReadingProgress2]);
     });
-    it("includes book data (page count) with each progress entry", async () => {
+    it("asks for each entry's book id, title and page count", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
-      const fakeReadingProgressWithBook = createFakeReadingProgressWithBook();
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgressWithBook]);
+      await caller.getAllReadingProgress();
 
-      const result = await caller.getAllReadingProgress();
-
-      expect(result.allProgress[0].book).toMatchObject({
-        pageCount: expect.any(Number),
-        id: expect.any(Number),
-        title: expect.any(String),
-      });
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ include: { book: { select: { pageCount: true, id: true, title: true } } } }),
+      );
     });
     it("returns entries in chronological order (oldest to newest)", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
@@ -1482,16 +1479,25 @@ describe("readingProgressRouter", () => {
       expect(result.map((entry) => entry.id)).toEqual(["public-entry"]);
     });
 
-    it("accepts custom sinceDays parameter", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(readingProgressRouter);
+    describe("with a custom sinceDays", () => {
+      afterEach(() => {
+        vi.useRealTimers();
+      });
 
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      it("only reads entries from that many days back", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+        const { mockDb, caller } = createMockCaller(readingProgressRouter);
+        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
-      await caller.getRecentReadingProgress({ sinceDays: 7 });
+        await caller.getRecentReadingProgress({ sinceDays: 7 });
 
-      const call = vi.mocked(mockDb.readingProgress.findMany).mock.calls[0][0];
-      expect(call?.where?.userId).toBe(mockUser.id);
-      expect(call?.where?.createdAt).toBeDefined();
+        expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ createdAt: { gte: new Date("2026-06-08T12:00:00Z") } }),
+          }),
+        );
+      });
     });
 
     it("returns empty array when no recent progress exists", async () => {
@@ -1504,25 +1510,22 @@ describe("readingProgressRouter", () => {
       expect(result).toEqual([]);
     });
 
-    it("includes book data with each entry", async () => {
+    it("asks for each entry's book fields the dashboard widgets and the privacy filter need", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
-      const fakeBook = createFakeBook({
-        id: 1,
-        title: "Test Book",
-        pageCount: 300,
-      });
-      const progressWithBook = createFakeReadingProgressWithBook({
-        book: fakeBook,
-      });
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([progressWithBook]);
+      await caller.getRecentReadingProgress({});
 
-      const result = await caller.getRecentReadingProgress({});
-
-      expect(result[0].book).toBeDefined();
-      expect(result[0].book.title).toBe("Test Book");
-      expect(result[0].book.pageCount).toBe(300);
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            book: {
+              select: { id: true, title: true, pageCount: true, finishedAt: true, status: true, ...PRIVACY_SELECT },
+            },
+          },
+        }),
+      );
     });
 
     it("orders results by createdAt ascending", async () => {
