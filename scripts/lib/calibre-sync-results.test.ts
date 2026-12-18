@@ -72,8 +72,9 @@ describe("computeResults — book creation", () => {
 
 describe("computeResults — ISBN matching", () => {
   it("matches a book by ISBN even when the composite key would not match", () => {
-    const calibre = makeCalibре({ isbn: "9780000000001", title: "Blood Pact (New Edition)" });
-    const bookshelf = makeBookshelf({ isbn: "9780000000001", title: "Blood Pact" });
+    // Different Calibre ids rule out the id match, the different titles rule out the composite key.
+    const calibre = makeCalibре({ calibreId: 1, isbn: "9780000000001", title: "Blood Pact (New Edition)" });
+    const bookshelf = makeBookshelf({ calibreId: 2, isbn: "9780000000001", title: "Blood Pact" });
     const { toCreate } = computeResults([calibre], [bookshelf]);
     expect(toCreate).toHaveLength(0);
   });
@@ -180,7 +181,7 @@ describe("computeResults — progress updates", () => {
 
 describe("computeResults — metadata updates", () => {
   it("adds to metadataUpdates when title has changed in Calibre", () => {
-    // ISBN must be provided so the books match despite having different titles
+    // The shared Calibre id (both fixtures default to 1) matches the books despite the different titles
     const calibre = makeCalibре({ isbn: "9780000000001", title: "Blood Pact: Updated Edition" });
     const bookshelf = makeBookshelf({ isbn: "9780000000001", title: "Blood Pact" });
     const { metadataUpdates } = computeResults([calibre], [bookshelf]);
@@ -216,9 +217,8 @@ describe("computeResults — metadata updates", () => {
   });
 
   it("adds to metadataUpdates when Calibre assigns a series to a previously seriesless book", () => {
-    // Matches by ISBN (real-world root cause: a book created before Calibre had
-    // series metadata for it, so composite-key matching never applied — see
-    // docs/kb/bookshelf.md's 2026-08-26 entry).
+    // Matches by the shared Calibre id; the composite key would not match (real-world root cause: a book
+    // created before Calibre had series metadata for it — see docs/kb/bookshelf.md's 2026-08-26 entry).
     const calibre = makeCalibре({ isbn: "9780000000001", seriesName: "Gaunt's Ghosts", seriesIndex: 8 });
     const bookshelf = makeBookshelf({ isbn: "9780000000001", series: null, seriesIndex: null });
     const { metadataUpdates } = computeResults([calibre], [bookshelf]);
@@ -227,8 +227,8 @@ describe("computeResults — metadata updates", () => {
   });
 
   it("adds to metadataUpdates when only the series index has changed", () => {
-    // ISBN must be provided so the books match despite the differing composite
-    // key (series index is part of that key) — same reasoning as the title test above.
+    // The shared Calibre id matches the books despite the differing composite key (series index is part
+    // of that key) — same reasoning as the title test above.
     const calibre = makeCalibре({ isbn: "9780000000001", seriesName: "Gaunt's Ghosts", seriesIndex: 9 });
     const bookshelf = makeBookshelf({
       isbn: "9780000000001",
