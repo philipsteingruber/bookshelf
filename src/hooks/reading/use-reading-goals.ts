@@ -66,6 +66,7 @@ export const useReadingGoals = ({ includePrivate }: { includePrivate: boolean })
     onSuccess: () => {
       trpcUtils.user.getReadingGoal.invalidate();
       trpcUtils.user.getReadingGoalHistory.invalidate();
+      trpcUtils.user.getDashboardCharts.invalidate();
     },
   });
   const setReadingGoal = useCallback(

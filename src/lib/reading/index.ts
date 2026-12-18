@@ -71,5 +71,7 @@ export {
   transformProgressHistory,
 } from "./reading-stats-utils";
 export type { FinishedBook, StreakRun } from "./reading-stats-utils";
+export { buildGoalPace } from "./goal-pace";
+export type { GoalPace, GoalPacePoint } from "./goal-pace";
 export { buildWeeklyPages } from "./weekly-pages";
 export type { WeeklyPages } from "./weekly-pages";

@@ -18,10 +18,14 @@ const setWindowWidth = (width: number): void => {
   Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
 };
 
+vi.mock("./goal-pace-chart", () => ({
+  default: () => <div data-testid="goal-pace-chart" />,
+}));
+
 describe("DashboardCharts", () => {
   beforeEach(() => {
     vi.mocked(trpc.user.getDashboardCharts.useQuery).mockReturnValue(
-      createMockUseQueryReturn({ data: { weeklyPages: [] } }),
+      createMockUseQueryReturn({ data: { weeklyPages: [], goalPace: { year: 2026, goal: null, points: [] } } }),
     );
   });
   afterEach(() => {
@@ -31,7 +35,7 @@ describe("DashboardCharts", () => {
   it("sends no chart query below the xl breakpoint, first render included", () => {
     setWindowWidth(1000);
 
-    render(<DashboardCharts includePrivate={false} />);
+    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
 
     expect(trpc.user.getDashboardCharts.useQuery).not.toHaveBeenCalled();
   });
@@ -39,7 +43,7 @@ describe("DashboardCharts", () => {
   it("renders no charts below the xl breakpoint", () => {
     setWindowWidth(1000);
 
-    render(<DashboardCharts includePrivate={false} />);
+    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
 
     expect(screen.queryByTestId("weekly-pages-chart")).toBeNull();
   });
@@ -47,7 +51,7 @@ describe("DashboardCharts", () => {
   it("renders the charts from the xl breakpoint up", () => {
     setWindowWidth(1280);
 
-    render(<DashboardCharts includePrivate={false} />);
+    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
 
     expect(screen.getByTestId("weekly-pages-chart")).toBeTruthy();
   });
@@ -55,14 +59,14 @@ describe("DashboardCharts", () => {
   it("asks for the charts with the private-books choice", () => {
     setWindowWidth(1280);
 
-    render(<DashboardCharts includePrivate />);
+    render(<DashboardCharts includePrivate onSetGoal={vi.fn()} />);
 
     expect(trpc.user.getDashboardCharts.useQuery).toHaveBeenCalledWith({ includePrivate: true });
   });
 
   it("shows the row when the window is widened across xl", () => {
     setWindowWidth(1000);
-    render(<DashboardCharts includePrivate={false} />);
+    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
 
     act(() => {
       setWindowWidth(1400);
@@ -74,7 +78,7 @@ describe("DashboardCharts", () => {
 
   it("hides the row when the window is narrowed across xl", () => {
     setWindowWidth(1400);
-    render(<DashboardCharts includePrivate={false} />);
+    render(<DashboardCharts includePrivate={false} onSetGoal={vi.fn()} />);
 
     act(() => {
       setWindowWidth(1000);

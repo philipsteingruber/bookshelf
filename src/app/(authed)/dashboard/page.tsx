@@ -228,7 +228,7 @@ const Page = (): React.ReactElement => {
           ))}
         </div>
         <div className="mt-4 md:pr-4">
-          <DashboardCharts includePrivate={showPrivateBooks} />
+          <DashboardCharts includePrivate={showPrivateBooks} onSetGoal={() => setIsReadingGoalDialogOpen(true)} />
         </div>
       </div>
     </>

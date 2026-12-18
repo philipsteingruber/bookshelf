@@ -1655,6 +1655,193 @@ describe("userRouter", () => {
       expect(weekOf(result, "2026-03-02")?.pages).toBe(25);
     });
 
+    describe("goalPace", () => {
+      const finishedBook = (id: number, finishedAt: string, overrides: FakeBookOverrides = {}): FakeBookWithProgress =>
+        bookWithProgress(id, [], { status: "READ", finishedAt: new Date(finishedAt), pageCount: 300, ...overrides });
+
+      const setup = (
+        books: FakeBookWithProgress[],
+        { goal = 24, user = utcReader }: { goal?: number | null; user?: ReturnType<typeof createFakeUser> } = {},
+      ): ReturnType<typeof createMockCaller<typeof userRouter>> => {
+        const mocked = createMockCaller(userRouter, { mockUser: user });
+        vi.mocked(mocked.mockDb.book.findMany).mockResolvedValue(books);
+        vi.mocked(mocked.mockDb.readingGoal.findUnique).mockResolvedValue(
+          goal === null ? null : createFakeReadingGoal({ year: 2026, goal }),
+        );
+        return mocked;
+      };
+
+      const finishedOn = (
+        result: { goalPace: { points: { date: string; finished: number | null }[] } },
+        date: string,
+      ): number | null | undefined => result.goalPace.points.find((point) => point.date === date)?.finished;
+
+      it("returns no goal when none is set for the current year", async () => {
+        const { caller } = setup([], { goal: null });
+
+        const { goalPace } = await caller.getDashboardCharts();
+
+        expect(goalPace.goal).toBeNull();
+      });
+
+      it("returns the goal set for the current year", async () => {
+        const { caller, mockDb } = setup([], { goal: 24 });
+
+        const { goalPace } = await caller.getDashboardCharts();
+
+        expect(goalPace.goal).toBe(24);
+        expect(mockDb.readingGoal.findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({ where: { userId_year: { userId: utcReader.id, year: 2026 } } }),
+        );
+      });
+
+      it("returns one point per day of the reader's year", async () => {
+        const { caller } = setup([]);
+
+        const { goalPace } = await caller.getDashboardCharts();
+
+        expect(goalPace.points).toHaveLength(365);
+        expect(goalPace.points[0].date).toBe("2026-01-01");
+        expect(goalPace.points.at(-1)?.date).toBe("2026-12-31");
+      });
+
+      it("expects the goal scaled by the day of the year on each date", async () => {
+        const { caller } = setup([], { goal: 73 });
+
+        const { goalPace } = await caller.getDashboardCharts();
+
+        expect(goalPace.points[99].expected).toBe(20);
+        expect(goalPace.points.at(-1)?.expected).toBe(73);
+      });
+
+      it("steps the count up on each day a book was finished", async () => {
+        const { caller } = setup([
+          finishedBook(1, "2026-02-01T12:00:00Z"),
+          finishedBook(2, "2026-02-01T18:00:00Z"),
+          finishedBook(3, "2026-02-05T12:00:00Z"),
+        ]);
+
+        const result = await caller.getDashboardCharts();
+
+        expect([
+          finishedOn(result, "2026-01-31"),
+          finishedOn(result, "2026-02-01"),
+          finishedOn(result, "2026-02-04"),
+          finishedOn(result, "2026-02-05"),
+        ]).toEqual([0, 2, 2, 3]);
+      });
+
+      it("leaves the reader's count empty for days after today", async () => {
+        const { caller } = setup([finishedBook(1, "2026-02-01T12:00:00Z")]);
+
+        const result = await caller.getDashboardCharts();
+
+        expect([finishedOn(result, "2026-03-10"), finishedOn(result, "2026-03-11")]).toEqual([1, null]);
+      });
+
+      it("counts only books that meet the Reading Threshold", async () => {
+        const reader = createFakeUser({ timezone: "UTC", defaultReadingThreshold: 100 });
+        const { caller } = setup(
+          [
+            finishedBook(1, "2026-02-01T12:00:00Z", { pageCount: 99 }),
+            finishedBook(2, "2026-02-02T12:00:00Z", { pageCount: 100 }),
+            finishedBook(3, "2026-02-03T12:00:00Z", { pageCount: null }),
+          ],
+          { user: reader },
+        );
+
+        const result = await caller.getDashboardCharts();
+
+        expect(finishedOn(result, "2026-03-10")).toBe(1);
+      });
+
+      it("leaves out books that are not read", async () => {
+        const { caller } = setup([
+          finishedBook(1, "2026-02-01T12:00:00Z", { status: "DNF" }),
+          finishedBook(2, "2026-02-02T12:00:00Z", { status: "READING" }),
+        ]);
+
+        const result = await caller.getDashboardCharts();
+
+        expect(finishedOn(result, "2026-03-10")).toBe(0);
+      });
+
+      it("leaves out books finished in another year", async () => {
+        const { caller } = setup([finishedBook(1, "2025-12-20T12:00:00Z")]);
+
+        const result = await caller.getDashboardCharts();
+
+        expect(finishedOn(result, "2026-03-10")).toBe(0);
+      });
+
+      it("dates a finish on the day it falls in the reader's timezone", async () => {
+        const reader = createFakeUser({ timezone: "Europe/Stockholm" });
+        const { caller } = setup([finishedBook(1, "2026-02-01T23:30:00Z")], { user: reader });
+
+        const result = await caller.getDashboardCharts();
+
+        expect([finishedOn(result, "2026-02-01"), finishedOn(result, "2026-02-02")]).toEqual([0, 1]);
+      });
+
+      it("counts a finish late on the last evening of the year in local time on the last day of the year", async () => {
+        vi.setSystemTime(new Date("2026-12-31T22:45:00Z"));
+        const reader = createFakeUser({ timezone: "Europe/Stockholm" });
+        const { caller } = setup([finishedBook(1, "2026-12-31T22:30:00Z")], { user: reader });
+
+        const result = await caller.getDashboardCharts();
+
+        expect(finishedOn(result, "2026-12-31")).toBe(1);
+      });
+
+      it("counts a finish that is already the new year in local time in the new year", async () => {
+        vi.setSystemTime(new Date("2027-01-01T10:00:00Z"));
+        const reader = createFakeUser({ timezone: "Europe/Stockholm" });
+        const { caller } = setup([finishedBook(1, "2026-12-31T23:30:00Z")], { user: reader });
+
+        const result = await caller.getDashboardCharts();
+
+        expect(finishedOn(result, "2027-01-01")).toBe(1);
+      });
+
+      it("ends on the count the reading goal card shows", async () => {
+        const { caller } = setup([
+          finishedBook(1, "2026-02-01T12:00:00Z"),
+          finishedBook(2, "2026-03-01T12:00:00Z", { pageCount: 10 }),
+          finishedBook(3, "2025-12-31T12:00:00Z"),
+          finishedBook(4, "2026-03-05T12:00:00Z"),
+        ]);
+
+        const { goalPace } = await caller.getDashboardCharts();
+        const { booksFinishedByYear } = await caller.getYearlyBookStats();
+
+        const todayPoint = goalPace.points.find((point) => point.date === "2026-03-10");
+        expect(todayPoint?.finished).toBe(booksFinishedByYear.find(({ year }) => year === 2026)?.count);
+      });
+
+      describe("Private Books", () => {
+        const privateBooks = (): FakeBookWithProgress[] => [
+          finishedBook(1, "2026-02-01T12:00:00Z"),
+          finishedBook(2, "2026-02-02T12:00:00Z", { privacyMode: "PRIVATE" }),
+        ];
+
+        it("leaves Private Books out when includePrivate is false", async () => {
+          const { caller } = setup(privateBooks());
+
+          const result = await caller.getDashboardCharts({ includePrivate: false });
+
+          expect(finishedOn(result, "2026-03-10")).toBe(1);
+        });
+
+        it("includes Private Books when includePrivate is true", async () => {
+          const { caller } = setup(privateBooks());
+
+          const result = await caller.getDashboardCharts({ includePrivate: true });
+
+          expect(finishedOn(result, "2026-03-10")).toBe(2);
+        });
+      });
+    });
+
     describe("Private Books", () => {
       const books = (): ReturnType<typeof bookWithProgress>[] => [
         bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 20 }]),

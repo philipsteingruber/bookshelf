@@ -7,6 +7,7 @@ import { performanceLogger } from "@/lib/common/logger";
 import { ImportRowError, importFromCSV, importFromJSON } from "@/lib/import";
 import {
   buildCurrentYearReadingCalendar,
+  buildGoalPace,
   buildWeeklyPages,
   calculatePagesReadByYear,
   calculateYearlyStats,
@@ -219,8 +220,16 @@ export const userRouter = createTRPCRouter({
       input?.includePrivate ?? false,
     );
 
+    const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
+    const now = new Date();
+    // Read only: unlike getReadingGoal, a year without a goal stays without one
+    const readingGoal = await ctx.db.readingGoal.findUnique({
+      where: { userId_year: { userId: ctx.currentUser.id, year: getYearInTimezone(now, timezone) } },
+    });
+
     return {
-      weeklyPages: buildWeeklyPages({ now: new Date(), timezone: ctx.currentUser.timezone, books, progress }),
+      weeklyPages: buildWeeklyPages({ now, timezone, books, progress }),
+      goalPace: buildGoalPace({ now, timezone, threshold, goal: readingGoal?.goal ?? null, books }),
     };
   }),
 
