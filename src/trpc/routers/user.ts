@@ -45,6 +45,9 @@ const findCountedBooksWithProgress = async (
   return { books: countedBooks, progress: countedBooks.flatMap((book) => book.readingProgresses) };
 };
 
+/** The dashboard passes its private-books toggle; every other caller omits the input and leaves Private Books out. */
+const includePrivateInput = z.object({ includePrivate: z.boolean().default(false) }).optional();
+
 type CountedBook = ReadingCalendarBook & { title: string; readingProgresses: ReadingProgress[] };
 
 export const userRouter = createTRPCRouter({
@@ -138,13 +141,17 @@ export const userRouter = createTRPCRouter({
       return { newThreshold };
     }),
 
-  getYearlyBookStats: authedProcedure.query(async ({ ctx }) => {
+  getYearlyBookStats: authedProcedure.input(includePrivateInput).query(async ({ ctx, input }) => {
     ctx.logger.debug("Getting yearly book stats");
 
     const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
 
     // Every book, not only finished ones: Pages Read counts books still being read and Abandoned Books
-    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, false);
+    const { books, progress } = await findCountedBooksWithProgress(
+      ctx.db,
+      ctx.currentUser.id,
+      input?.includePrivate ?? false,
+    );
 
     const now = new Date();
     const stats = calculateYearlyStats(books, threshold, timezone);
@@ -158,14 +165,18 @@ export const userRouter = createTRPCRouter({
     };
   }),
 
-  getUserStats: authedProcedure.query(async ({ ctx }) => {
+  getUserStats: authedProcedure.input(includePrivateInput).query(async ({ ctx, input }) => {
     ctx.logger.debug("Getting user stats");
 
     const { minimumPagesForStreak, timezone } = ctx.currentUser;
 
     // Every counted book, with or without progress: a Read book with none still counts toward the total, as in the
     // Year in Review. Progress on Private Books counts toward none of the reading stats (ADR 0003).
-    const { books: countedBooks } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, false);
+    const { books: countedBooks } = await findCountedBooksWithProgress(
+      ctx.db,
+      ctx.currentUser.id,
+      input?.includePrivate ?? false,
+    );
     const countedProgress = countedBooks
       .flatMap(({ readingProgresses, ...book }) => readingProgresses.map((entry) => ({ ...entry, book })))
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
