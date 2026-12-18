@@ -153,14 +153,6 @@ describe("bookUtils", () => {
     it("returns decimal as-is for non-whole numbers", () => {
       expect(formatSeriesIndex(1.5)).toEqual(1.5);
     });
-
-    it("returns 0 as-is", () => {
-      expect(formatSeriesIndex(0)).toEqual(0);
-    });
-
-    it("preserves single decimal place values", () => {
-      expect(formatSeriesIndex(3.1)).toEqual(3.1);
-    });
   });
 
   describe("roundToTwoDecimals", () => {

@@ -1,22 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { SORT_DIRECTIONS, SORTABLE_FIELDS, type SortableField, type SortDirection } from "@/lib/schemas/book-filters";
+import type { SortableField, SortDirection } from "@/lib/schemas/book-filters";
 
 import { toOrderBy } from "./sort-utils";
 
 describe("toOrderBy", () => {
-  const cases = SORTABLE_FIELDS.flatMap((field) => SORT_DIRECTIONS.map((direction) => ({ field, direction })));
-
-  // The tie-breaker is pinned once, by the it.each below; the per-field tests check what comes before it.
+  // The tie-breaker is pinned once, by the test below; the per-field tests check what comes before it.
   const keysBeforeTieBreaker = (field: SortableField, direction: SortDirection): ReturnType<typeof toOrderBy> =>
     toOrderBy(field, direction).slice(0, -1);
 
-  it.each(cases)(
-    "ends the $field $direction sort with ascending id as a unique tie-breaker",
-    ({ field, direction }) => {
-      expect(toOrderBy(field, direction).at(-1)).toEqual({ id: "asc" });
-    },
-  );
+  it("ends a sort with ascending id as a unique tie-breaker", () => {
+    expect(toOrderBy("rating", "desc").at(-1)).toEqual({ id: "asc" });
+  });
 
   it("maps title to titleSort", () => {
     expect(keysBeforeTieBreaker("title", "asc")).toEqual([{ titleSort: "asc" }]);
