@@ -4,17 +4,10 @@ import { formatInTimeZone } from "date-fns-tz";
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, XAxis, YAxis } from "recharts";
 
 import type { ChartConfig } from "@/components/ui/chart";
-import {
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { WeeklyPages } from "@/lib/reading";
 
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import ChartCard, { CHART_AXIS_PROPS } from "./chart-card";
 
 const chartConfig = {
   pages: { label: "Pages", color: "var(--chart-1)" },
@@ -43,78 +36,53 @@ const WeeklyPagesChart = ({
   }));
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-sm font-semibold">Weekly pages read</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {isPending ? (
-          <Skeleton className="h-60 w-full" />
-        ) : !hasReading ? (
-          <p className="text-muted-foreground flex h-60 items-center justify-center text-center text-sm">
-            No reading in the last 12 weeks.
-          </p>
-        ) : (
-          <>
-            <ChartContainer config={chartConfig} className="aspect-auto h-60 w-full">
-              <ComposedChart data={data} accessibilityLayer>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval="preserveStartEnd" />
-                <YAxis tickLine={false} axisLine={false} tickMargin={8} width={36} allowDecimals={false} />
-                <ChartTooltip
-                  content={
-                    <ChartTooltipContent
-                      labelFormatter={(_, payload) => {
-                        const week = payload?.[0]?.payload as (typeof data)[number] | undefined;
-                        return week ? `Week of ${week.label}${week.isCurrentWeek ? " (so far)" : ""}` : "";
-                      }}
-                      formatter={(value, name) => [
-                        Math.round(Number(value)).toLocaleString(),
-                        chartConfig[name as keyof typeof chartConfig]?.label ?? name,
-                      ]}
-                    />
-                  }
-                />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar dataKey="pages" fill="var(--color-pages)" radius={[4, 4, 0, 0]} maxBarSize={24}>
-                  {data.map((week) => (
-                    <Cell key={week.weekStart} fillOpacity={week.isCurrentWeek ? CURRENT_WEEK_OPACITY : 1} />
-                  ))}
-                </Bar>
-                <Line
-                  dataKey="rollingAverage"
-                  type="monotone"
-                  stroke="var(--color-rollingAverage)"
-                  strokeWidth={2}
-                  dot={false}
-                  activeDot={{ r: 4 }}
-                  connectNulls={false}
-                />
-              </ComposedChart>
-            </ChartContainer>
-            <table className="sr-only">
-              <caption>Pages read per week</caption>
-              <thead>
-                <tr>
-                  <th>Week of</th>
-                  <th>Pages</th>
-                  <th>4-week average</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((week) => (
-                  <tr key={week.weekStart}>
-                    <td>{week.label}</td>
-                    <td>{week.pages}</td>
-                    <td>{week.rollingAverage === undefined ? "" : Math.round(week.rollingAverage)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <ChartCard
+      title="Weekly pages read"
+      config={chartConfig}
+      isPending={isPending}
+      emptyMessage={hasReading ? undefined : "No reading in the last 12 weeks."}
+      tableCaption="Pages read per week"
+      tableHeaders={["Week of", "Pages", "4-week average"]}
+      tableRows={data.map((week) => ({
+        key: week.weekStart,
+        cells: [week.label, week.pages, week.rollingAverage === undefined ? "" : Math.round(week.rollingAverage)],
+      }))}
+    >
+      <ComposedChart data={data} accessibilityLayer>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="label" {...CHART_AXIS_PROPS} interval="preserveStartEnd" />
+        <YAxis {...CHART_AXIS_PROPS} width={36} allowDecimals={false} />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(_, payload) => {
+                const week = payload?.[0]?.payload as (typeof data)[number] | undefined;
+                return week ? `Week of ${week.label}${week.isCurrentWeek ? " (so far)" : ""}` : "";
+              }}
+              formatter={(value, name) => [
+                Math.round(Number(value)).toLocaleString(),
+                chartConfig[name as keyof typeof chartConfig]?.label ?? name,
+              ]}
+            />
+          }
+        />
+        <ChartLegend content={<ChartLegendContent />} />
+        <Bar dataKey="pages" fill="var(--color-pages)" radius={[4, 4, 0, 0]} maxBarSize={24}>
+          {data.map((week) => (
+            <Cell key={week.weekStart} fillOpacity={week.isCurrentWeek ? CURRENT_WEEK_OPACITY : 1} />
+          ))}
+        </Bar>
+        <Line
+          dataKey="rollingAverage"
+          type="monotone"
+          stroke="var(--color-rollingAverage)"
+          strokeWidth={2}
+          dot={false}
+          activeDot={{ r: 4 }}
+          connectNulls={false}
+        />
+      </ComposedChart>
+    </ChartCard>
   );
 };
 
