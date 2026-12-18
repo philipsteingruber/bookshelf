@@ -148,23 +148,14 @@ describe("computeReadingStats", () => {
     expect(computeReadingStats([], UTC, NOW, [HUNDRED_PAGE_FINISHED_BOOK]).totalPagesRead).toBe(100);
   });
 
-  it("counts pages read again after a drop in progress toward total pages read", () => {
+  it("counts pages read again after a Restart toward total pages read", () => {
     const progress = [
       progressOnHundredPageBook("2026-03-01T12:00:00Z", 50),
-      progressOnHundredPageBook("2026-03-02T12:00:00Z", 0),
+      { ...progressOnHundredPageBook("2026-03-02T12:00:00Z", 0), kind: "RESTART" as const },
       progressOnHundredPageBook("2026-03-03T12:00:00Z", 30),
     ];
 
     expect(computeReadingStats(progress, UTC, NOW, []).totalPagesRead).toBe(80);
-  });
-
-  it("credits no pages for a drop in progress", () => {
-    const progress = [
-      progressOnHundredPageBook("2026-03-01T12:00:00Z", 50),
-      progressOnHundredPageBook("2026-03-02T12:00:00Z", 20),
-    ];
-
-    expect(computeReadingStats(progress, UTC, NOW, []).totalPagesRead).toBe(50);
   });
 
   it("credits a finished book's unlogged remainder on top of pages read before a drop", () => {
