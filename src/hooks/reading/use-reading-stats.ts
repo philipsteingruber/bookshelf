@@ -1,8 +1,7 @@
 import { useMemo } from "react";
 
 import { useTimezone } from "@/hooks/ui";
-import { calculateDailyStats, calculateWeeklyStats } from "@/lib/reading";
-import type { DailyStats, WeeklyStats } from "@/lib/types";
+import { calculateDailyStats } from "@/lib/reading";
 import { trpc } from "@/trpc/client";
 
 interface UseReadingStatsReturn {
@@ -21,16 +20,6 @@ interface UseReadingStatsReturn {
   avgPagesPerWeek: number;
 }
 
-const defaultDailyStats: DailyStats = {
-  pagesToday: 0,
-  pagesYesterday: 0,
-  averagePagesPerDay: 0,
-};
-const defaultWeeklyStats: WeeklyStats = {
-  pagesThisWeek: 0,
-  pagesLastWeek: 0,
-};
-
 export const useReadingStats = ({ includePrivate }: { includePrivate: boolean }): UseReadingStatsReturn => {
   const statsQuery = trpc.user.getUserStats.useQuery({ includePrivate });
   const recentProgressQuery = trpc.readingProgress.getRecentReadingProgress.useQuery({
@@ -39,19 +28,10 @@ export const useReadingStats = ({ includePrivate }: { includePrivate: boolean })
   });
   const timezone = useTimezone();
 
-  const { daily, weekly } = useMemo(() => {
-    if (!recentProgressQuery.data) {
-      return {
-        daily: defaultDailyStats,
-        weekly: defaultWeeklyStats,
-      };
-    }
-
-    return {
-      daily: calculateDailyStats(recentProgressQuery.data, timezone, new Date()),
-      weekly: calculateWeeklyStats(recentProgressQuery.data, timezone),
-    };
-  }, [recentProgressQuery.data, timezone]);
+  const avgPagesPerDay = useMemo(
+    () => (recentProgressQuery.data ? calculateDailyStats(recentProgressQuery.data, timezone).averagePagesPerDay : 0),
+    [recentProgressQuery.data, timezone],
+  );
 
   const avgPagesPerWeek = useMemo(() => {
     if (!statsQuery.data) return 0;
@@ -69,11 +49,11 @@ export const useReadingStats = ({ includePrivate }: { includePrivate: boolean })
     isStreakActive: statsQuery.data?.isActiveToday ?? false,
     totalPagesRead: statsQuery.data?.totalPagesRead ?? 0,
     activeDays: statsQuery.data?.totalActiveDays ?? 0,
-    pagesToday: daily.pagesToday ?? 0,
-    pagesYesterday: daily.pagesYesterday ?? 0,
-    avgPagesPerDay: Math.round(daily.averagePagesPerDay ?? 0),
+    pagesToday: statsQuery.data?.pagesToday ?? 0,
+    pagesYesterday: statsQuery.data?.pagesYesterday ?? 0,
+    avgPagesPerDay: Math.round(avgPagesPerDay),
     avgPagesPerWeek,
-    pagesThisWeek: weekly.pagesThisWeek ?? 0,
-    pagesLastWeek: weekly.pagesLastWeek ?? 0,
+    pagesThisWeek: statsQuery.data?.pagesThisWeek ?? 0,
+    pagesLastWeek: statsQuery.data?.pagesLastWeek ?? 0,
   };
 };

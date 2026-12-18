@@ -13,7 +13,6 @@ import type {
   ReadingProgressWithBook,
   ReadingProgressWithProgressSinceLast,
   StreakDetails,
-  WeeklyStats,
   YearlyStats,
 } from "@/lib/types/reading";
 
@@ -53,10 +52,6 @@ const loggedPagesByPeriod = (
   });
   return pagesByPeriod;
 };
-
-/** The Monday-based week (YYYY-MM-DD of its Monday) a moment falls in, in the reader's timezone. */
-const toWeekKey = (date: Date, timezone: string): string =>
-  formatInTimeZone(startOfWeek(toZonedTime(date, timezone), { weekStartsOn: 1 }), timezone, "yyyy-MM-dd");
 
 export const getYearInTimezone = (date: Date, timezone: string): number =>
   parseInt(formatInTimeZone(date, timezone, "yyyy"), 10);
@@ -166,21 +161,15 @@ const calculatePagesPerDay = (
   return new Map(readingDays.map((day) => [day, pagesByDay.get(day) ?? 0]));
 };
 
-export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezone: string, now: Date): DailyStats => {
+export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezone: string): DailyStats => {
   const validProgress = countedReadingRows(progress);
 
   if (validProgress.length === 0) {
-    return { pagesToday: 0, pagesYesterday: 0, averagePagesPerDay: 0 };
+    return { averagePagesPerDay: 0 };
   }
 
   const progressByDay = groupByDay(validProgress, timezone);
   const pagesPerDay = calculatePagesPerDay(progress, timezone);
-
-  const today = getTodayKey(timezone, now);
-  const yesterday = getYesterdayKey(timezone, now);
-
-  const pagesToday = pagesPerDay.get(today) ?? 0;
-  const pagesYesterday = pagesPerDay.get(yesterday) ?? 0;
 
   // Each entry's page credit on the active days, by the Pages Read rule: pages read again after a Restart count
   // again, and a book finished on an active day is credited its unlogged pages
@@ -192,35 +181,7 @@ export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezon
   const activeDays = progressByDay.size;
   const averagePagesPerDay = activeDays > 0 ? totalPages / activeDays : 0;
 
-  return { pagesToday, pagesYesterday, averagePagesPerDay };
-};
-
-export const calculateWeeklyStats = (
-  progress: ReadingProgressWithBook[],
-  timezone: string = DEFAULT_TIMEZONE,
-): WeeklyStats => {
-  // Restarts included: a week's pages are measured from the Restart's 0, though a Restart alone credits nothing
-  const validProgress = countedBaselineRows(progress);
-
-  if (validProgress.length === 0) {
-    return {
-      pagesThisWeek: 0,
-      pagesLastWeek: 0,
-    };
-  }
-
-  const now = new Date();
-  const thisWeekKey = toWeekKey(now, timezone);
-  const lastWeekKey = toWeekKey(subDays(now, 7), timezone);
-
-  const pagesByWeek = loggedPagesByPeriod(validProgress, (date) => toWeekKey(date, timezone));
-  const pagesThisWeek = pagesByWeek.get(thisWeekKey) ?? 0;
-  const pagesLastWeek = pagesByWeek.get(lastWeekKey) ?? 0;
-
-  return {
-    pagesThisWeek,
-    pagesLastWeek,
-  };
+  return { averagePagesPerDay };
 };
 
 export const calculateYearlyStats = (

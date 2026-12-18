@@ -1,7 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import z from "zod";
 
-import type { PrismaClient, ReadingProgress } from "@/generated/prisma/client";
+import type { PrismaClient, ReadingGoal, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, notPrivateBookWhere, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { ImportRowError, importFromCSV, importFromJSON } from "@/lib/import";
@@ -9,6 +9,7 @@ import {
   buildCurrentYearReadingCalendar,
   buildBooksPerMonth,
   buildGoalPace,
+  buildRecentPages,
   buildWeeklyPages,
   calculatePagesReadByYear,
   calculateYearlyStats,
@@ -49,7 +50,16 @@ const findCountedBooksWithProgress = async (
 };
 
 /** The dashboard passes its private-books toggle; every other caller omits the input and leaves Private Books out. */
-const includePrivateInput = z.object({ includePrivate: z.boolean().default(false) }).optional();
+const includePrivateInput = z.object({ includePrivate: z.boolean().default(false) }).default({ includePrivate: false });
+
+/** The reader's goal for a year, created with the schema's default when the year has none. */
+const findOrCreateReadingGoal = (db: PrismaClient, userId: string, year: number): Promise<ReadingGoal> =>
+  db.readingGoal.upsert({
+    where: { userId_year: { userId, year } },
+    // goal defaults to 20 (specified in schema)
+    create: { userId, year },
+    update: {},
+  });
 
 type CountedBook = ReadingCalendarBook & { title: string; readingProgresses: ReadingProgress[] };
 
@@ -90,15 +100,7 @@ export const userRouter = createTRPCRouter({
     );
 
     getReadingGoalTimer.start();
-    const readingGoal = await ctx.db.readingGoal.upsert({
-      where: { userId_year: { userId: ctx.currentUser.id, year: currentYear } },
-      create: {
-        userId: ctx.currentUser.id,
-        year: currentYear,
-        // goal defaults to 20 (specified in schema)
-      },
-      update: {},
-    });
+    const readingGoal = await findOrCreateReadingGoal(ctx.db, ctx.currentUser.id, currentYear);
     getReadingGoalTimer.end();
 
     return {
@@ -150,11 +152,7 @@ export const userRouter = createTRPCRouter({
     const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
 
     // Every book, not only finished ones: Pages Read counts books still being read and Abandoned Books
-    const { books, progress } = await findCountedBooksWithProgress(
-      ctx.db,
-      ctx.currentUser.id,
-      input?.includePrivate ?? false,
-    );
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, input.includePrivate);
 
     const now = new Date();
     const stats = calculateYearlyStats(books, threshold, timezone);
@@ -174,19 +172,22 @@ export const userRouter = createTRPCRouter({
     const { minimumPagesForStreak, timezone } = ctx.currentUser;
 
     // Every counted book, with or without progress: a Read book with none still counts toward the total, as in the
-    // Year in Review. Progress on Private Books counts toward none of the reading stats (ADR 0003).
-    const { books: countedBooks } = await findCountedBooksWithProgress(
+    // Year in Review. Progress on Private Books counts toward none of the reading stats unless the dashboard's toggle asks for it (ADR 0003, ADR 0007).
+    const { books: countedBooks, progress } = await findCountedBooksWithProgress(
       ctx.db,
       ctx.currentUser.id,
-      input?.includePrivate ?? false,
+      input.includePrivate,
     );
     const countedProgress = countedBooks
       .flatMap(({ readingProgresses, ...book }) => readingProgresses.map((entry) => ({ ...entry, book })))
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
-    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, new Date(), countedBooks);
+    const now = new Date();
+    const stats = computeReadingStats(countedProgress, { minimumPagesForStreak, timezone }, now, countedBooks);
+    const recentPages = buildRecentPages({ now, timezone, books: countedBooks, progress });
 
     return {
+      ...recentPages,
       currentStreak: stats.currentStreak,
       longestStreak: stats.longestStreak,
       lastReadingDate: stats.lastReadingDate,
@@ -211,26 +212,19 @@ export const userRouter = createTRPCRouter({
     });
   }),
 
-  /** The dashboard's trend charts, one series per chart; each chart ticket adds its own series here. */
+  /** The dashboard's trend charts: one series per chart, from the same counted books as the stats cards. */
   getDashboardCharts: authedProcedure.input(includePrivateInput).query(async ({ ctx, input }) => {
     ctx.logger.debug("Getting dashboard charts");
 
-    const { books, progress } = await findCountedBooksWithProgress(
-      ctx.db,
-      ctx.currentUser.id,
-      input?.includePrivate ?? false,
-    );
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, input.includePrivate);
 
     const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
     const now = new Date();
-    // Read only: unlike getReadingGoal, a year without a goal stays without one
-    const readingGoal = await ctx.db.readingGoal.findUnique({
-      where: { userId_year: { userId: ctx.currentUser.id, year: getYearInTimezone(now, timezone) } },
-    });
+    const readingGoal = await findOrCreateReadingGoal(ctx.db, ctx.currentUser.id, getYearInTimezone(now, timezone));
 
     return {
       weeklyPages: buildWeeklyPages({ now, timezone, books, progress }),
-      goalPace: buildGoalPace({ now, timezone, threshold, goal: readingGoal?.goal ?? null, books }),
+      goalPace: buildGoalPace({ now, timezone, threshold, goal: readingGoal.goal, books }),
       booksPerMonth: buildBooksPerMonth({ now, timezone, threshold, books }),
     };
   }),

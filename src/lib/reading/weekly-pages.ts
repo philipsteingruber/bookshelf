@@ -1,22 +1,18 @@
+import { addWeeks, format, parseISO, startOfWeek } from "date-fns";
+
 import { creditPagesRead } from "./page-credits";
 import type { ReadingCalendarBook, ReadingCalendarProgress } from "./reading-calendar";
 import { toDateKey } from "./reading-stats-utils";
 
+const DATE_KEY_FORMAT = "yyyy-MM-dd";
+
 export const WEEKLY_PAGES_WEEK_COUNT = 12;
-/** A week's rolling average covers it and the weeks before it. */
+/** A week's rolling average covers it and the three weeks before it, which may fall before the weeks shown. */
 const ROLLING_AVERAGE_WEEKS = 4;
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/** The Monday that starts the week of a YYYY-MM-DD date, as YYYY-MM-DD. Calendar arithmetic in UTC, so no machine timezone enters. */
-const mondayOf = (dateKey: string): string => {
-  const day = new Date(`${dateKey}T00:00:00Z`);
-  const daysSinceMonday = (day.getUTCDay() + 6) % 7;
-  return new Date(day.getTime() - daysSinceMonday * DAY_MS).toISOString().slice(0, 10);
-};
-
-const addDays = (dateKey: string, days: number): string =>
-  new Date(new Date(`${dateKey}T00:00:00Z`).getTime() + days * DAY_MS).toISOString().slice(0, 10);
+/** The Monday that starts the week of a YYYY-MM-DD date, as YYYY-MM-DD. */
+const mondayOf = (dateKey: string): string =>
+  format(startOfWeek(parseISO(dateKey), { weekStartsOn: 1 }), DATE_KEY_FORMAT);
 
 export interface WeeklyPagesInput {
   /** The current time; the current week is taken from it in the reader's timezone. */
@@ -34,7 +30,7 @@ export interface WeeklyPages {
   pages: number;
   /** The current week is still going, so its pages are partial. */
   isCurrentWeek: boolean;
-  /** Mean pages of this week and the three before it; null for the current week and for the first three weeks. */
+  /** Mean pages of this week and the three before it; null for the current week, which is still partial. */
   rollingAverage: number | null;
 }
 
@@ -50,22 +46,23 @@ export const buildWeeklyPages = ({ now, timezone, books, progress }: WeeklyPages
     pagesByWeek.set(week, (pagesByWeek.get(week) ?? 0) + pages);
   });
 
-  const currentWeekStart = mondayOf(toDateKey(now, timezone));
-  const weekStarts = Array.from({ length: WEEKLY_PAGES_WEEK_COUNT }, (_, index) =>
-    addDays(currentWeekStart, -7 * (WEEKLY_PAGES_WEEK_COUNT - 1 - index)),
+  const currentWeek = parseISO(mondayOf(toDateKey(now, timezone)));
+  // The weeks before the first one shown feed its rolling average
+  const weekStarts = Array.from({ length: WEEKLY_PAGES_WEEK_COUNT + ROLLING_AVERAGE_WEEKS - 1 }, (_, index) =>
+    format(addWeeks(currentWeek, index - (WEEKLY_PAGES_WEEK_COUNT + ROLLING_AVERAGE_WEEKS - 2)), DATE_KEY_FORMAT),
   );
   const weeklyPages = weekStarts.map((weekStart) => pagesByWeek.get(weekStart) ?? 0);
 
-  return weekStarts.map((weekStart, index) => {
-    const isCurrentWeek = index === weekStarts.length - 1;
-    const windowStart = index - (ROLLING_AVERAGE_WEEKS - 1);
-    const window = windowStart < 0 ? [] : weeklyPages.slice(windowStart, index + 1);
+  return weekStarts.slice(ROLLING_AVERAGE_WEEKS - 1).map((weekStart, shownIndex) => {
+    const index = shownIndex + ROLLING_AVERAGE_WEEKS - 1;
+    const isCurrentWeek = shownIndex === WEEKLY_PAGES_WEEK_COUNT - 1;
+    const window = weeklyPages.slice(index - (ROLLING_AVERAGE_WEEKS - 1), index + 1);
 
     return {
       weekStart,
       pages: weeklyPages[index],
       isCurrentWeek,
-      rollingAverage: isCurrentWeek || window.length === 0 ? null : window.reduce((a, b) => a + b, 0) / window.length,
+      rollingAverage: isCurrentWeek ? null : window.reduce((a, b) => a + b, 0) / window.length,
     };
   });
 };

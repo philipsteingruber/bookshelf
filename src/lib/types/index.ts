@@ -18,7 +18,6 @@ export type {
   ReadingProgressWithBook,
   ReadingProgressWithProgressSinceLast,
   StreakDetails,
-  WeeklyStats,
   YearlyStats,
 } from "./reading";
 export type { SortItem, SortOptions, StatusFilterOption } from "./sorting";
