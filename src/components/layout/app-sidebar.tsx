@@ -20,7 +20,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useMounted } from "@/hooks/ui";
-import { cn } from "@/lib/utils";
 
 import AppearanceToggle from "../appearance-toggle";
 import { Button } from "../ui/button";
@@ -59,8 +58,8 @@ export const AppSidebar = (): React.ReactElement => {
       <SidebarContent className="justify-between overflow-hidden">
         <SidebarGroup className="px-1 group-data-[collapsible=icon]:px-2">
           <SidebarGroupContent>
-            <SidebarMenu className="gap-0">
-              <SidebarMenuItem className="mb-8 flex h-10 items-center justify-center">
+            <SidebarMenu className="gap-4">
+              <SidebarMenuItem className="mb-4 flex h-10 items-center justify-center">
                 <SidebarMenuButton
                   onClick={toggleSidebar}
                   aria-label={isMobile ? "Close sidebar" : open ? "Collapse sidebar" : "Expand sidebar"}
@@ -72,12 +71,13 @@ export const AppSidebar = (): React.ReactElement => {
                 </SidebarMenuButton>
               </SidebarMenuItem>
               {sidebarItems.map((item) => (
-                <SidebarMenuItem
-                  key={item.title}
-                  className={cn(currentPathName === item.href ? "bg-muted" : null, "rounded-md")}
-                >
-                  <SidebarMenuButton asChild tooltip={item.title}>
-                    <Link href={item.href} className="mb-4 text-lg font-semibold" onClick={handleNavClick}>
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton asChild tooltip={item.title} isActive={currentPathName === item.href}>
+                    <Link
+                      href={item.href}
+                      className="text-lg font-semibold data-[active=true]:font-semibold"
+                      onClick={handleNavClick}
+                    >
                       <item.icon className="size-4" /> <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
