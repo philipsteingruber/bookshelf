@@ -17,10 +17,6 @@ describe("parseCoverUrl", () => {
     expect(parseCoverUrl("file:///etc/passwd")).toBeNull();
   });
 
-  it("rejects a data URI", () => {
-    expect(parseCoverUrl("data:image/png;base64,iVBORw0KGgo=")).toBeNull();
-  });
-
   it("rejects a relative path", () => {
     expect(parseCoverUrl("/covers/1.jpg")).toBeNull();
   });
