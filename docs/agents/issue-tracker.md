@@ -30,6 +30,10 @@ When set to `yes`, PRs run through the same labels and states as issues, using t
 
 GitHub shares one number space across issues and PRs, so a bare `#42` may be either: resolve with `gh pr view 42` and fall back to `gh issue view 42`.
 
+## How code work closes issues
+
+Code changes land on `master` through pull requests, and the PR closes its issues (`Closes #n` in the body). When a skill builds code on an integration branch, push it and open a PR (draft until its review is done): Vercel builds a preview for every pushed branch, and the preview is where UI work gets checked. Close an issue by comment only when no code lands for it.
+
 ## When a skill says "publish to the issue tracker"
 
 Create a GitHub issue.
