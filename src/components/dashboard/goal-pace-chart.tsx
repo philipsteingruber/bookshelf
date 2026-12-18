@@ -27,11 +27,7 @@ const GoalPaceChart = ({
   goalPace: GoalPace | undefined;
   isPending: boolean;
 }): React.ReactElement => {
-  const data = (goalPace ? expandGoalPace(goalPace) : []).map((point) => ({
-    ...point,
-    // Recharts leaves a gap in the line for undefined values
-    finished: point.finished ?? undefined,
-  }));
+  const data = goalPace ? expandGoalPace(goalPace) : [];
   const monthStarts = data.filter((point) => point.date.endsWith("-01")).map((point) => point.date);
   const changeDays = data.filter(
     (point, index) => point.finished !== undefined && point.finished !== data[index - 1]?.finished,
@@ -77,14 +73,26 @@ const GoalPaceChart = ({
           dot={false}
           activeDot={{ r: 4 }}
         />
+        {/* The drawn line: a point only on finish days, joined smoothly across the days between */}
         <Line
-          dataKey="finished"
-          type="stepAfter"
+          dataKey="line"
+          name="finished"
+          type="monotone"
           stroke="var(--color-finished)"
           strokeWidth={2}
           dot={false}
-          activeDot={{ r: 4 }}
-          connectNulls={false}
+          activeDot={false}
+          connectNulls
+          tooltipType="none"
+        />
+        {/* Invisible: carries the count of every day to the tooltip and the hover dot */}
+        <Line
+          dataKey="finished"
+          type="linear"
+          stroke="transparent"
+          dot={false}
+          activeDot={{ r: 4, fill: "var(--color-finished)" }}
+          legendType="none"
         />
       </ComposedChart>
     </ChartCard>

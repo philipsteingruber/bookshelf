@@ -129,14 +129,14 @@ const Page = (): React.ReactElement => {
       <div className="flex h-full w-full flex-col p-4 pl-4 md:pl-8">
         <ReviewBanner />
         {readingBooksToShow.length > 0 && (
-          <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
+          <div className="mb-4 flex w-full shrink-0 flex-col items-center gap-y-2 md:items-start xl:w-4/5">
             <StatusCategoryHeader
               text="Currently reading"
               count={readingBooksCount}
               visibleCount={readingBooksToShow.length}
               href={serializeLibraryUrl("/books", { status: "READING" })}
             />
-            <div className="flex h-full flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
+            <div className="flex flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
               {readingBooksToShow.map((book) =>
                 breakPoint === "sm" ? (
                   <BookCard book={book} key={book.id} showStatusButton={false} className="w-64" />
@@ -144,7 +144,7 @@ const Page = (): React.ReactElement => {
                   <ReadingProgressCard
                     book={book}
                     key={book.id}
-                    className="w-full min-w-[240px] md:w-[450px] md:max-w-[500px] xl:h-full"
+                    className="w-full min-w-[240px] md:w-[450px] md:max-w-[500px] xl:h-68"
                   />
                 ),
               )}
