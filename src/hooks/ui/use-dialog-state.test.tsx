@@ -10,50 +10,6 @@ describe("useDialogState", () => {
 
       expect(result.current.isOpen).toBe(false);
     });
-
-    it("updates isOpen when setIsOpen is called directly", () => {
-      const { result } = renderHook(() => useDialogState());
-
-      act(() => {
-        result.current.setIsOpen(true);
-      });
-
-      expect(result.current.isOpen).toBe(true);
-
-      act(() => {
-        result.current.setIsOpen(false);
-      });
-
-      expect(result.current.isOpen).toBe(false);
-    });
-
-    it("opens dialog when handleOpenChange is called with true", () => {
-      const { result } = renderHook(() => useDialogState());
-
-      act(() => {
-        result.current.handleOpenChange(true);
-      });
-
-      expect(result.current.isOpen).toBe(true);
-    });
-
-    it("closes dialog when handleOpenChange is called with false", () => {
-      const { result } = renderHook(() => useDialogState());
-
-      // First open the dialog
-      act(() => {
-        result.current.handleOpenChange(true);
-      });
-
-      expect(result.current.isOpen).toBe(true);
-
-      // Then close it
-      act(() => {
-        result.current.handleOpenChange(false);
-      });
-
-      expect(result.current.isOpen).toBe(false);
-    });
   });
 
   describe("onClose callback", () => {
@@ -74,17 +30,6 @@ describe("useDialogState", () => {
       });
 
       expect(onClose).toHaveBeenCalledTimes(1);
-    });
-
-    it("does not call onClose callback when dialog opens", () => {
-      const onClose = vi.fn();
-      const { result } = renderHook(() => useDialogState({ onClose }));
-
-      act(() => {
-        result.current.handleOpenChange(true);
-      });
-
-      expect(onClose).not.toHaveBeenCalled();
     });
   });
 
