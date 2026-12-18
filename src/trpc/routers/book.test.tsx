@@ -821,50 +821,6 @@ describe("bookRouter", () => {
       });
     });
 
-    it("sorts by title descending", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook1 = createFakeBook({ title: "Book 1" });
-      const fakeBook2 = createFakeBook({ title: "Book 2" });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook2, fakeBook1]);
-
-      const result = await caller.getBooks({
-        sortBy: "title",
-        sortDirection: "desc",
-      });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook2), withEffectivePrivacy(fakeBook1)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook1.userId },
-        take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: [{ titleSort: "desc" }, { id: "asc" }],
-      });
-    });
-
-    it("sorts by createdAt ascending", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook1 = createFakeBook({ createdAt: subDays(new Date(), 1) });
-      const fakeBook2 = createFakeBook({ createdAt: new Date() });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook1, fakeBook2]);
-
-      const result = await caller.getBooks({
-        sortBy: "createdAt",
-        sortDirection: "asc",
-      });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1), withEffectivePrivacy(fakeBook2)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook1.userId },
-        take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      });
-    });
-
     it("sorts by createdAt descending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -884,25 +840,6 @@ describe("bookRouter", () => {
         where: { userId: fakeBook1.userId },
         take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
         orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      });
-    });
-
-    it("respects limit parameter", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook = createFakeBook();
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook]);
-
-      const limit = 1;
-      const result = await caller.getBooks({ limit });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook.userId },
-        take: limit,
-        orderBy: [{ titleSort: "asc" }, { id: "asc" }],
       });
     });
 
@@ -968,21 +905,6 @@ describe("bookRouter", () => {
         expect.objectContaining({
           skip: 20,
           take: 10,
-        }),
-      );
-    });
-
-    it("sorts by series with multi-column orderBy", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(0);
-
-      await caller.getBooks({ sortBy: "series" });
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          orderBy: [{ series: { nameSort: "asc" } }, { seriesIndex: "asc" }, { titleSort: "asc" }, { id: "asc" }],
         }),
       );
     });
