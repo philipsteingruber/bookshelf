@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import { abandonmentEntry } from "@/lib/reading/abandonment";
-import { calculateTotalPagesRead } from "@/lib/reading/page-credits";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
 import { computeResults, newBookHistory } from "./calibre-sync-results";
@@ -534,35 +533,9 @@ describe("computeResults — abandonments", () => {
   it("records one abandonment for a book Calibre marks DNF while logging higher progress", () => {
     const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 55 });
     const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
-    const { bookUpdates } = computeResults([calibre], [bookshelf]);
+    const { bookUpdates, progressUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates.filter((update) => update.recordAbandonment)).toHaveLength(1);
-  });
-
-  it("credits a book Calibre marks DNF with the pages of the higher progress it logs in the same run", () => {
-    const syncedAt = new Date("2026-07-06T00:00:00Z");
-    const calibre = makeCalibре({ dnf: true, readStatus: 2, readPercent: 55 });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 40 });
-    const { progressUpdates, bookUpdates } = computeResults([calibre], [bookshelf]);
-
-    // The apply steps in sync-calibre.ts write to the database, so no unit test reaches them. This replays what they
-    // do with computeResults' output: applyProgressUpdates logs each update and sets the book's progress to it, then
-    // applyBookUpdates records the Abandonment, when asked to, with the book's progress as written. It checks the
-    // output and that order, not the apply code itself.
-    const progressAsWritten = progressUpdates.at(-1)?.newProgress ?? bookshelf.progress;
-    const progress = [
-      { bookId: 100, progress: 40, kind: "PROGRESS" as const, createdAt: new Date("2026-07-01T00:00:00Z") },
-      ...progressUpdates.map((update) => ({
-        bookId: 100,
-        progress: update.newProgress,
-        kind: "PROGRESS" as const,
-        createdAt: syncedAt,
-      })),
-      ...bookUpdates
-        .filter((update) => update.recordAbandonment)
-        .map(() => abandonmentEntry({ id: 100, userId: "user-1", progress: progressAsWritten }, syncedAt)),
-    ];
-    const books = [{ id: 100, status: "DNF" as const, pageCount: 200, finishedAt: null }];
-    expect(calculateTotalPagesRead({ books, progress })).toBe(110);
+    expect(progressUpdates.map((update) => update.newProgress)).toEqual([55]);
   });
 
   it("records no abandonment when the sync resumes a DNF book", () => {

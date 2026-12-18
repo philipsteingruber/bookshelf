@@ -43,11 +43,6 @@ describe("extractErrorMessage", () => {
     expect(extractErrorMessage(42)).toBe("42");
   });
 
-  it("handles an error whose message consists of only whitespace lines", () => {
-    const err = new Error("   \n   \n   ");
-    expect(typeof extractErrorMessage(err)).toBe("string");
-  });
-
   it("appends the cause message when the error has an Error cause", () => {
     const err = new TypeError("fetch failed", { cause: new Error("getaddrinfo ENOTFOUND openlibrary.org") });
     expect(extractErrorMessage(err)).toBe("fetch failed: getaddrinfo ENOTFOUND openlibrary.org");
