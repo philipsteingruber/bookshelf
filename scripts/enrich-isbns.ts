@@ -10,9 +10,10 @@ import Database from "better-sqlite3";
 
 import { DEFAULT_CALIBRE_DB, extractErrorMessage } from "./lib/calibre-constants";
 import { startContainer, stopContainer } from "./lib/docker";
-import { partitionExcluded } from "./lib/sync-exclusions";
+import { isLookupFailure, isLookupOutage, resolveIsbn, type LookupResult, type Searcher } from "./lib/isbn-lookup";
 import { isValidIsbn10, isValidIsbn13 } from "./lib/isbn-utils";
-import { titlesMatch } from "./lib/title-utils";
+import { exitOnError } from "./lib/script-exit";
+import { partitionExcluded } from "./lib/sync-exclusions";
 
 const OPENLIBRARY_SEARCH = "https://openlibrary.org/search.json";
 const GOOGLE_BOOKS_SEARCH = "https://www.googleapis.com/books/v1/volumes";
@@ -35,18 +36,8 @@ interface CalibreBook {
   author: string;
 }
 
-interface IsbnMatch {
-  isbn: string;
-  matchTitle: string;
-  source: "openlibrary" | "google";
-}
-
-type MatchConfidence = "exact" | "fuzzy" | "suspicious" | "none";
-
-interface MatchResult {
+interface MatchResult extends LookupResult {
   calibreBook: CalibreBook;
-  match: IsbnMatch | null;
-  confidence: MatchConfidence;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -78,7 +69,7 @@ interface OlDoc {
   isbn?: string[];
 }
 
-async function searchOpenLibrary(title: string, author: string): Promise<IsbnMatch | null> {
+async function searchOpenLibrary(title: string, author: string): Promise<{ isbn: string; matchTitle: string } | null> {
   const authorLastName =
     author
       .split(/[\s,|]+/)
@@ -110,7 +101,6 @@ async function searchOpenLibrary(title: string, author: string): Promise<IsbnMat
   return {
     isbn,
     matchTitle: doc.title,
-    source: "openlibrary",
   };
 }
 
@@ -125,7 +115,7 @@ interface GbItem {
   };
 }
 
-async function searchGoogleBooks(title: string, author: string): Promise<IsbnMatch | null> {
+async function searchGoogleBooks(title: string, author: string): Promise<{ isbn: string; matchTitle: string } | null> {
   const key = process.env.GOOGLE_BOOKS_API_KEY;
   if (!key) throw new Error("GOOGLE_BOOKS_API_KEY is not set");
 
@@ -154,7 +144,6 @@ async function searchGoogleBooks(title: string, author: string): Promise<IsbnMat
   return {
     isbn,
     matchTitle: item.volumeInfo.title,
-    source: "google",
   };
 }
 
@@ -211,57 +200,37 @@ function writeIsbns(calibreDbPath: string, results: MatchResult[]): string[] {
 
 // ─── Matching ─────────────────────────────────────────────────────────────────
 
-async function resolveMatch(book: CalibreBook): Promise<MatchResult> {
-  // 1. OpenLibrary (primary)
-  try {
-    const match = await searchOpenLibrary(book.title, book.author);
-    await sleep(OL_DELAY_MS);
-
-    if (match) {
-      if (!titlesMatch(book.title, match.matchTitle)) {
-        process.stdout.write(`⚠ (OL title mismatch: "${match.matchTitle}")\n`);
-        return { calibreBook: book, match, confidence: "suspicious" };
+/** OpenLibrary first, Google Books as the fallback when a key is set. Each call is followed by its rate-limit delay. */
+function buildSearchers(): Searcher[] {
+  const withDelay = (search: Searcher["search"], delayMs: number): Searcher["search"] => {
+    return async (title, author) => {
+      try {
+        return await search(title, author);
+      } finally {
+        await sleep(delayMs);
       }
-      process.stdout.write(`✓ (OpenLibrary)\n`);
-      return { calibreBook: book, match, confidence: "exact" };
-    }
-  } catch (err) {
-    process.stdout.write(`\n  ⚠ OpenLibrary failed: ${extractErrorMessage(err)}\n`);
-    await sleep(OL_DELAY_MS);
+    };
+  };
+
+  const searchers: Searcher[] = [{ source: "openlibrary", search: withDelay(searchOpenLibrary, OL_DELAY_MS) }];
+  if (process.env.GOOGLE_BOOKS_API_KEY) {
+    searchers.push({ source: "google", search: withDelay(searchGoogleBooks, GB_DELAY_MS) });
   }
-
-  // 2. Google Books (fallback)
-  if (!process.env.GOOGLE_BOOKS_API_KEY) {
-    process.stdout.write("✗ (not found)\n");
-    return { calibreBook: book, match: null, confidence: "none" };
-  }
-
-  try {
-    const match = await searchGoogleBooks(book.title, book.author);
-    await sleep(GB_DELAY_MS);
-
-    if (match) {
-      if (!titlesMatch(book.title, match.matchTitle)) {
-        process.stdout.write(`⚠ (GB title mismatch: "${match.matchTitle}")\n`);
-        return { calibreBook: book, match, confidence: "suspicious" };
-      }
-      process.stdout.write(`✓ (Google Books)\n`);
-      return { calibreBook: book, match, confidence: "exact" };
-    }
-  } catch (err) {
-    process.stdout.write(`\n  ⚠ Google Books failed: ${extractErrorMessage(err)}\n`);
-    await sleep(GB_DELAY_MS);
-  }
-
-  process.stdout.write("✗ (not found)\n");
-  return { calibreBook: book, match: null, confidence: "none" };
+  return searchers;
 }
 
 async function resolveAll(books: CalibreBook[]): Promise<MatchResult[]> {
+  const searchers = buildSearchers();
   const results: MatchResult[] = [];
   for (const book of books) {
     process.stdout.write(`  Searching: ${book.title}… `);
-    results.push(await resolveMatch(book));
+    const result = await resolveIsbn(book, searchers);
+    for (const failure of result.failures) process.stdout.write(`\n  ⚠ ${failure} failed\n`);
+    if (result.match?.source && result.confidence === "exact") process.stdout.write(`✓ (${result.match.source})\n`);
+    else if (result.match) process.stdout.write(`⚠ (title mismatch: "${result.match.matchTitle}")\n`);
+    else if (isLookupFailure(result)) process.stdout.write("✗ (lookup failed)\n");
+    else process.stdout.write("✗ (not found)\n");
+    results.push({ ...result, calibreBook: book });
   }
   return results;
 }
@@ -274,7 +243,8 @@ function printResults(results: MatchResult[], apply: boolean): void {
 
   const exact = results.filter((r) => r.confidence === "exact");
   const suspicious = results.filter((r) => r.confidence === "suspicious");
-  const notFound = results.filter((r) => r.confidence === "none");
+  const lookupFailed = results.filter(isLookupFailure);
+  const notFound = results.filter((r) => r.confidence === "none" && !isLookupFailure(r));
 
   const writeLabel = apply ? "WRITTEN" : "WOULD WRITE";
   console.log(`${writeLabel} (${exact.length})`);
@@ -298,6 +268,14 @@ function printResults(results: MatchResult[], apply: boolean): void {
     }
   }
 
+  if (lookupFailed.length > 0) {
+    console.log(`\nLOOKUP FAILED (${lookupFailed.length})`);
+    for (const { calibreBook, failures } of lookupFailed) {
+      console.log(`  • ${calibreBook.title} — ${calibreBook.author}`);
+      for (const failure of failures) console.log(`    ${failure}`);
+    }
+  }
+
   const pad = (n: number): string => String(n).padStart(3);
   const olCount = exact.filter((r) => r.match?.source === "openlibrary").length;
   const gbCount = exact.filter((r) => r.match?.source === "google").length;
@@ -307,6 +285,7 @@ function printResults(results: MatchResult[], apply: boolean): void {
   console.log(`Via Google Books:   ${pad(gbCount)}`);
   console.log(`Suspicious (skip):  ${pad(suspicious.length)}`);
   console.log(`Not found:          ${pad(notFound.length)}`);
+  console.log(`Lookup failed:      ${pad(lookupFailed.length)}`);
 
   if (!apply && exact.length > 0) {
     console.log("\nRun with --apply to write to Calibre.");
@@ -356,12 +335,17 @@ async function main(): Promise<void> {
 
     printResults(results, apply);
 
+    if (isLookupOutage(results)) {
+      console.error("\nEvery lookup failed: the lookup services look unreachable, so no ISBNs were resolved.");
+      process.exitCode = 1;
+    }
+
     if (apply) {
       const errors = writeIsbns(calibreDbPath, results);
       if (errors.length > 0) {
         console.error(`\n=== Errors (${errors.length}) ===`);
         for (const msg of errors) console.error(`  ✗ ${msg}`);
-        process.exit(1);
+        process.exitCode = 1;
       }
     }
   } finally {
@@ -369,7 +353,4 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+main().catch(exitOnError);
