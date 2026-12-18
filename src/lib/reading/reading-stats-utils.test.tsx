@@ -3,13 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_TIMEZONE, READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { createFakeBook, createFakeReadingProgress, createFakeReadingProgressWithBook } from "@/lib/test-utils";
-import type { DailyStats, OverallStats, ReadingProgressWithBook, StreakDetails, WeeklyStats } from "@/lib/types";
+import type { DailyStats, OverallStats, ReadingProgressWithBook, StreakDetails } from "@/lib/types";
 
 import {
   calculateDailyStats,
   calculateOverallStats,
   calculateStreakDetails,
-  calculateWeeklyStats,
   calculateYearlyStats,
   getQualifyingDays,
   getYearPositionInTimezone,
@@ -388,12 +387,10 @@ describe("reading-stats-utils", () => {
       vi.useRealTimers();
     });
     it("returns zero stats when given empty array", () => {
-      const result = calculateDailyStats([], "UTC", mockDate);
+      const result = calculateDailyStats([], "UTC");
 
       expect(result).toEqual({
         averagePagesPerDay: 0,
-        pagesToday: 0,
-        pagesYesterday: 0,
       } satisfies DailyStats);
     });
 
@@ -404,64 +401,11 @@ describe("reading-stats-utils", () => {
         progress: 100,
       });
 
-      const result = calculateDailyStats([readingProgress], "UTC", mockDate);
+      const result = calculateDailyStats([readingProgress], "UTC");
 
       expect(result).toEqual({
         averagePagesPerDay: 0,
-        pagesToday: 0,
-        pagesYesterday: 0,
       } satisfies DailyStats);
-    });
-
-    it("calculates pages read today for a single book", () => {
-      const fakeBook = createFakeBook();
-
-      const firstReadingProgressWithBook = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 0,
-      });
-      const secondReadingProgressWithBook = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 100,
-      });
-
-      const result = calculateDailyStats(
-        [firstReadingProgressWithBook, secondReadingProgressWithBook],
-        "UTC",
-        mockDate,
-      );
-
-      expect(result.pagesToday).toEqual(fakeBook.pageCount);
-    });
-
-    it("sums pages read today across multiple books", () => {
-      const firstBook = createFakeBook({ id: 1, pageCount: 100 });
-      const secondBook = createFakeBook({ id: 2, pageCount: 200 });
-
-      const firstReadingProgressBook1 = createFakeReadingProgressWithBook({
-        book: firstBook,
-        progress: 0,
-      });
-      const secondReadingProgressBook1 = createFakeReadingProgressWithBook({
-        book: firstBook,
-        progress: 100,
-      });
-      const firstReadingProgressBook2 = createFakeReadingProgressWithBook({
-        book: secondBook,
-        progress: 0,
-      });
-      const secondReadingProgressBook2 = createFakeReadingProgressWithBook({
-        book: secondBook,
-        progress: 100,
-      });
-
-      const result = calculateDailyStats(
-        [firstReadingProgressBook1, firstReadingProgressBook2, secondReadingProgressBook1, secondReadingProgressBook2],
-        "UTC",
-        mockDate,
-      );
-
-      expect(result.pagesToday).toEqual((firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0));
     });
 
     it("calculates average pages per day across multiple days", () => {
@@ -482,95 +426,14 @@ describe("reading-stats-utils", () => {
       const totalPagesRead = (endProgress / 100) * (fakeBook.pageCount ?? 0);
       const activeDays = 2;
 
-      const result = calculateDailyStats([firstProgress, secondProgress], "UTC", mockDate);
+      const result = calculateDailyStats([firstProgress, secondProgress], "UTC");
 
       expect(result.averagePagesPerDay).toEqual(totalPagesRead / activeDays);
     });
 
-    it("handles books with zero page count (filter them out)", () => {
-      const fakeBookWithPages = createFakeBook({
-        id: 1,
-        pageCount: 100,
-        progress: 0,
-      });
-      const fakeBookWithoutPages = createFakeBook({
-        id: 2,
-        pageCount: 0,
-        progress: 0,
-      });
-
-      const firstReadingProgressBook1 = createFakeReadingProgressWithBook({
-        book: fakeBookWithPages,
-        progress: 0,
-      });
-      const secondReadingProgressBook1 = createFakeReadingProgressWithBook({
-        book: fakeBookWithPages,
-        progress: 100,
-      });
-      const firstReadingProgressBook2 = createFakeReadingProgressWithBook({
-        book: fakeBookWithoutPages,
-        progress: 0,
-      });
-      const secondReadingProgressBook2 = createFakeReadingProgressWithBook({
-        book: fakeBookWithoutPages,
-        progress: 100,
-      });
-
-      const result = calculateDailyStats(
-        [firstReadingProgressBook1, firstReadingProgressBook2, secondReadingProgressBook1, secondReadingProgressBook2],
-        "UTC",
-        mockDate,
-      );
-
-      expect(result.pagesToday).toEqual(fakeBookWithPages.pageCount);
-    });
-
-    it("handles multiple progress entries for same book on same day", () => {
-      const startProgress = 0;
-      const endProgress = 20;
-
-      const fakeBook = createFakeBook({ pageCount: 200, progress: 0 });
-
-      const totalPagesRead = ((endProgress - startProgress) / 100) * (fakeBook.pageCount ?? 0);
-
-      const firstReadingProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: (endProgress + startProgress) / 2,
-        createdAt: new Date(),
-      });
-      const secondReadingProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: endProgress,
-        createdAt: new Date(),
-      });
-
-      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress], "UTC", mockDate);
-
-      expect(result.pagesToday).toEqual(totalPagesRead);
-    });
-
-    it("counts pages from previous day's baseline when starting mid-book", () => {
-      const fakeBook = createFakeBook({ progress: 50, pageCount: 200 });
-
-      const firstReadingProgress = createFakeReadingProgressWithBook({
-        progress: 50,
-        book: fakeBook,
-        createdAt: subDays(new Date(), 1),
-      });
-      const secondReadingProgress = createFakeReadingProgressWithBook({
-        progress: 100,
-        book: fakeBook,
-        createdAt: new Date(),
-      });
-
-      const result = calculateDailyStats([firstReadingProgress, secondReadingProgress], "UTC", mockDate);
-
-      expect(result.pagesToday).toEqual(100);
-    });
-
     it("averages the pages credited per entry over the active days, counting pages read again after a Restart", () => {
       // 60 pages before the Restart and 10 after it, over two reading days
-      expect(calculateDailyStats(readRestartedAndReadAgain(), "UTC", mockDate).averagePagesPerDay).toBe(35);
+      expect(calculateDailyStats(readRestartedAndReadAgain(), "UTC").averagePagesPerDay).toBe(35);
     });
 
     it("credits a book finished on an active day its pages left unlogged", () => {
@@ -587,7 +450,7 @@ describe("reading-stats-utils", () => {
         createdAt: new Date("2026-01-10T12:00:00Z"),
       });
 
-      expect(calculateDailyStats([progress], "UTC", mockDate).averagePagesPerDay).toBe(300);
+      expect(calculateDailyStats([progress], "UTC").averagePagesPerDay).toBe(300);
     });
 
     it("clamps a negative day to zero pages when progress drops below an old baseline", () => {
@@ -605,153 +468,9 @@ describe("reading-stats-utils", () => {
         createdAt: new Date("2026-02-01T10:00:00Z"),
       });
 
-      const result = calculateDailyStats([firstProgress, secondProgress], "UTC", mockDate);
+      const result = calculateDailyStats([firstProgress, secondProgress], "UTC");
 
       expect(result.averagePagesPerDay).toBeGreaterThanOrEqual(0);
-    });
-  });
-  describe("calculateWeeklyStats", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(mockDate);
-      vi.clearAllMocks();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-
-    it("returns zero stats when given an empty array", () => {
-      const result = calculateWeeklyStats([]);
-
-      expect(result).toEqual({
-        pagesLastWeek: 0,
-        pagesThisWeek: 0,
-      } satisfies WeeklyStats);
-    });
-
-    it("calculates pages read this week", () => {
-      const firstBook = createFakeBook({ id: 1, pageCount: 100, progress: 0 });
-      const secondBook = createFakeBook({ id: 2, pageCount: 200, progress: 0 });
-
-      const firstReadingProgress = createFakeReadingProgressWithBook({
-        progress: 100,
-        book: firstBook,
-        createdAt: subDays(new Date(), 1),
-      });
-      const secondReadingProgress = createFakeReadingProgressWithBook({
-        progress: 100,
-        book: secondBook,
-        createdAt: new Date(),
-      });
-
-      const result = calculateWeeklyStats([firstReadingProgress, secondReadingProgress]);
-
-      expect(result.pagesThisWeek).toEqual((firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0));
-    });
-
-    it("calculates pages read last week", () => {
-      const firstBook = createFakeBook({ id: 1, pageCount: 100, progress: 0 });
-      const secondBook = createFakeBook({ id: 2, pageCount: 200, progress: 0 });
-
-      const firstReadingProgress = createFakeReadingProgressWithBook({
-        progress: 100,
-        book: firstBook,
-        createdAt: subDays(new Date(), 8),
-      });
-      const secondReadingProgress = createFakeReadingProgressWithBook({
-        progress: 100,
-        book: secondBook,
-        createdAt: subDays(new Date(), 7),
-      });
-
-      const result = calculateWeeklyStats([firstReadingProgress, secondReadingProgress]);
-
-      expect(result.pagesLastWeek).toEqual((firstBook.pageCount ?? 0) + (secondBook.pageCount ?? 0));
-    });
-
-    it("splits pages between weeks at the week boundary", () => {
-      const firstBook = createFakeBook({ id: 1, pageCount: 100, progress: 0 });
-      const secondBook = createFakeBook({ id: 2, pageCount: 200, progress: 0 });
-
-      const firstReadingProgress = createFakeReadingProgressWithBook({
-        progress: 100,
-        book: firstBook,
-        createdAt: subDays(new Date(), 7),
-      });
-      const secondReadingProgress = createFakeReadingProgressWithBook({
-        progress: 100,
-        book: secondBook,
-        createdAt: new Date(),
-      });
-
-      const result = calculateWeeklyStats([firstReadingProgress, secondReadingProgress]);
-
-      expect(result.pagesLastWeek).toEqual(firstBook.pageCount);
-      expect(result.pagesThisWeek).toEqual(secondBook.pageCount);
-    });
-
-    it("uses previous week's baseline for books continued into current week", () => {
-      const fakeBook = createFakeBook({ pageCount: 200 });
-
-      const lastWeekReadingProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 50,
-        createdAt: subDays(new Date(), 7),
-      });
-      const newReadingProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 100,
-        createdAt: new Date(),
-      });
-
-      const result = calculateWeeklyStats([lastWeekReadingProgress, newReadingProgress]);
-
-      expect(result.pagesThisWeek).toEqual(
-        ((newReadingProgress.progress - lastWeekReadingProgress.progress) / 100) * (fakeBook.pageCount ?? 0),
-      );
-    });
-
-    it("handles books with zero page count (filter them out)", () => {
-      const noPagesBook = createFakeBook({ id: 1, pageCount: 0, progress: 0 });
-      const pagesBook = createFakeBook({ id: 2, pageCount: 200, progress: 0 });
-
-      const noPagesProgress = createFakeReadingProgressWithBook({
-        book: noPagesBook,
-        progress: 100,
-      });
-      const pageProgress = createFakeReadingProgressWithBook({
-        book: pagesBook,
-        progress: 100,
-      });
-
-      const result = calculateWeeklyStats([noPagesProgress, pageProgress]);
-
-      expect(result.pagesThisWeek).toEqual(pagesBook.pageCount);
-    });
-
-    it("assigns Sunday reading to previous week (weekStartsOn: Monday)", () => {
-      const sundayBook = createFakeBook({ id: 1, pageCount: 100, progress: 0 });
-      const mondayBook = createFakeBook({ id: 2, pageCount: 200, progress: 0 });
-
-      const sundayProgress = createFakeReadingProgressWithBook({
-        book: sundayBook,
-        progress: 100,
-        createdAt: new Date("2026-01-11T12:00:00"), // Sunday
-      });
-      const mondayProgress = createFakeReadingProgressWithBook({
-        book: mondayBook,
-        progress: 100,
-        createdAt: new Date("2026-01-12T12:00:00"), // Monday (start of current week)
-      });
-
-      const result = calculateWeeklyStats([sundayProgress, mondayProgress]);
-
-      expect(result.pagesLastWeek).toEqual(sundayBook.pageCount);
-      expect(result.pagesThisWeek).toEqual(mondayBook.pageCount);
-    });
-
-    it("credits pages read again after a Restart in an earlier week from zero", () => {
-      expect(calculateWeeklyStats(readRestartedAndReadAgain(), "UTC").pagesThisWeek).toBe(10);
     });
   });
   describe("calculateYearlyStats", () => {

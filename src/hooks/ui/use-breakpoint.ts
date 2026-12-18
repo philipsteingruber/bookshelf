@@ -38,7 +38,8 @@ export const getBreakPointFromWidth = (width: number): BreakPoint => {
   }
 };
 
-export const useBreakPoint = (): BreakPoint => {
+/** The breakpoint of the window, or undefined until the window has been measured (server render and first render). */
+export const useMeasuredBreakPoint = (): BreakPoint | undefined => {
   const [currentBreakPoint, setCurrentBreakPoint] = useState<BreakPoint | undefined>(undefined);
 
   useEffect(() => {
@@ -52,5 +53,12 @@ export const useBreakPoint = (): BreakPoint => {
 
     return () => window.removeEventListener("resize", updateBreakPoint);
   }, []);
-  return currentBreakPoint ?? "xl";
+  return currentBreakPoint;
 };
+
+/** The breakpoint of the window; reports xl until the window has been measured. */
+export const useBreakPoint = (): BreakPoint => useMeasuredBreakPoint() ?? "xl";
+
+/** True from the xl breakpoint up. */
+export const isXlOrWider = (breakPoint: BreakPoint): boolean =>
+  breakPoint === "xl" || breakPoint === "xl-wide" || breakPoint === "2xl";

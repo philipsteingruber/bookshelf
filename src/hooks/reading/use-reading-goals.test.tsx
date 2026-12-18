@@ -75,7 +75,7 @@ describe("useReadingGoals", () => {
       ],
     });
 
-    const { result } = renderHook(() => useReadingGoals());
+    const { result } = renderHook(() => useReadingGoals({ includePrivate: false }));
 
     expect(result.current.booksReadThisYear).toBe(0);
   });
@@ -88,7 +88,7 @@ describe("useReadingGoals", () => {
       ],
     });
 
-    const { result } = renderHook(() => useReadingGoals());
+    const { result } = renderHook(() => useReadingGoals({ includePrivate: false }));
 
     expect(result.current.pagesReadThisYear).toBe(12);
   });
@@ -96,7 +96,7 @@ describe("useReadingGoals", () => {
   it("projects Pages Read from the server's day of the year", () => {
     mockYearlyStats({ pagesReadByYear: [{ year: 2027, pages: 12 }] });
 
-    const { result } = renderHook(() => useReadingGoals());
+    const { result } = renderHook(() => useReadingGoals({ includePrivate: false }));
 
     expect(result.current.onPaceForPages).toBe(12 * 365);
   });
@@ -105,7 +105,7 @@ describe("useReadingGoals", () => {
     mockGoalQueries(1, [{ year: 2027, goal: 1 }]);
     mockYearlyStats({ booksFinishedByYear: [{ year: 2027, count: 1 }] });
 
-    renderHook(() => useReadingGoals());
+    renderHook(() => useReadingGoals({ includePrivate: false }));
 
     expect(localStorage.getItem("goal-celebration-2027")).toBe("1");
   });
@@ -115,7 +115,7 @@ describe("useReadingGoals", () => {
       createMockUseQueryReturn({ data: undefined, isError: true }),
     );
 
-    const { result } = renderHook(() => useReadingGoals());
+    const { result } = renderHook(() => useReadingGoals({ includePrivate: false }));
 
     expect(result.current.goalHistory.map((entry) => entry.year)).toEqual([2027]);
   });

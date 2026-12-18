@@ -60,7 +60,6 @@ export {
   calculateDailyStats,
   calculateOverallStats,
   calculateStreakDetails,
-  calculateWeeklyStats,
   calculateYearlyStats,
   findLongestStreakRun,
   getQualifyingDays,
@@ -71,3 +70,11 @@ export {
   transformProgressHistory,
 } from "./reading-stats-utils";
 export type { FinishedBook, StreakRun } from "./reading-stats-utils";
+export { buildBooksPerMonth } from "./books-per-month";
+export type { BooksPerMonth, BooksPerMonthEntry } from "./books-per-month";
+export { buildGoalPace, expandGoalPace } from "./goal-pace";
+export type { GoalPace, GoalPacePoint } from "./goal-pace";
+export { buildRecentPages } from "./recent-pages";
+export type { RecentPages } from "./recent-pages";
+export { buildWeeklyPages } from "./weekly-pages";
+export type { WeeklyPages } from "./weekly-pages";

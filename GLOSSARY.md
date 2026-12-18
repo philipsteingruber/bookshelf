@@ -41,7 +41,7 @@ The minimum page count a book needs to count toward the reader's yearly goal and
 _Avoid_: Minimum length, page limit
 
 **Private Book**:
-A book whose reading doesn't count: it contributes nothing to any reading stat the app shows (yearly goal, **Pages Read**, streaks, or any part of a **Year in Review**), and is hidden from the dashboard unless the reader chooses to show it. It stays visible everywhere else, marked as private. A book is private either because the reader marked it so, or automatically because it has a **Private Genre** and the reader hasn't marked it public. Any manual choice sticks until the reader hands the book back to its **Genres**.
+A book whose reading doesn't count: it contributes nothing to any reading stat the app shows (yearly goal, **Pages Read**, streaks, or any part of a **Year in Review**), and is hidden from the dashboard. The one exception is the dashboard when the reader chooses to show Private Books there: it then lists them and counts their reading in every stat and chart on the dashboard, and nowhere else. It stays visible everywhere else, marked as private. A book is private either because the reader marked it so, or automatically because it has a **Private Genre** and the reader hasn't marked it public. Any manual choice sticks until the reader hands the book back to its **Genres**.
 _Avoid_: Hidden book, excluded book
 
 **Genre**:

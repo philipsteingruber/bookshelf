@@ -296,6 +296,44 @@ describe("userRouter", () => {
         expect(pagesReadIn(result, 2026)).toBe(20);
       });
 
+      it("leaves books marked private out of Pages Read when includePrivate is false", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
+        ]);
+
+        const result = await caller.getYearlyBookStats({ includePrivate: false });
+
+        expect(pagesReadIn(result, 2026)).toBe(20);
+      });
+
+      it("counts books marked private in Pages Read when includePrivate is true", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
+        ]);
+
+        const result = await caller.getYearlyBookStats({ includePrivate: true });
+
+        expect(pagesReadIn(result, 2026)).toBe(70);
+      });
+
+      it("counts books private through a Private Genre in Pages Read when includePrivate is true", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], {
+            genres: [{ name: "Erotica", isPrivate: true }],
+          }),
+        ]);
+
+        const result = await caller.getYearlyBookStats({ includePrivate: true });
+
+        expect(pagesReadIn(result, 2026)).toBe(70);
+      });
+
       it("reports the current year's Pages Read equal to its Reading Calendar total", async () => {
         const books = [
           bookWithProgress(1, [
@@ -460,6 +498,26 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
+    it("counts Private Books in the books finished per year when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300, privacyMode: "PUBLIC" }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 300, privacyMode: "PRIVATE" }),
+        withoutProgress({
+          status: "READ",
+          finishedAt: new Date("2025-03-10"),
+          pageCount: 300,
+          privacyMode: "AUTOMATIC",
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ]);
+
+      const result = await caller.getYearlyBookStats({ includePrivate: true });
+
+      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 3 }]);
+    });
+
     it("returns empty array when no finished books exist", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
@@ -524,6 +582,44 @@ describe("userRouter", () => {
       const result = await caller.getUserStats();
 
       expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1, isActiveToday: false });
+    });
+
+    it("counts progress on books marked private in the stats when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], { privacyMode: "PRIVATE" }),
+      ]);
+
+      const result = await caller.getUserStats({ includePrivate: true });
+
+      expect(result).toMatchObject({ totalPagesRead: 110, totalActiveDays: 2 });
+    });
+
+    it("counts progress on books private through a Private Genre in the stats when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], {
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ]);
+
+      const result = await caller.getUserStats({ includePrivate: true });
+
+      expect(result).toMatchObject({ totalPagesRead: 110, totalActiveDays: 2 });
+    });
+
+    it("leaves progress on Private Books out of the stats when includePrivate is false", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], { privacyMode: "PRIVATE" }),
+      ]);
+
+      const result = await caller.getUserStats({ includePrivate: false });
+
+      expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1 });
     });
 
     it("counts a Read book with no progress entries toward total pages read", async () => {
@@ -1430,6 +1526,176 @@ describe("userRouter", () => {
       });
 
       expect(result.skipped.progress).toBe(1);
+    });
+  });
+
+  describe("getDashboardCharts", () => {
+    const now = new Date("2026-03-10T12:00:00Z");
+    const utcReader = createFakeUser({ timezone: "UTC" });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const setup = (
+      books: FakeBookWithProgress[],
+      user = utcReader,
+    ): ReturnType<typeof createMockCaller<typeof userRouter>> => {
+      const mocked = createMockCaller(userRouter, { mockUser: user });
+      vi.mocked(mocked.mockDb.book.findMany).mockResolvedValue(books);
+      vi.mocked(mocked.mockDb.readingGoal.upsert).mockResolvedValue(createFakeReadingGoal({ year: 2026, goal: 24 }));
+      return mocked;
+    };
+
+    const finishedBook = (id: number, finishedAt: string, overrides: FakeBookOverrides = {}): FakeBookWithProgress =>
+      bookWithProgress(id, [], { status: "READ", finishedAt: new Date(finishedAt), pageCount: 300, ...overrides });
+
+    const weekOf = (
+      result: { weeklyPages: { weekStart: string; pages: number }[] },
+      weekStart: string,
+    ): { weekStart: string; pages: number } | undefined =>
+      result.weeklyPages.find((week) => week.weekStart === weekStart);
+
+    it("returns the weeks of the reader's progress", async () => {
+      const { caller } = setup([bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 25 }])]);
+
+      const result = await caller.getDashboardCharts();
+
+      expect(weekOf(result, "2026-03-02")?.pages).toBe(25);
+    });
+
+    it("returns the goal set for the reader's current year", async () => {
+      const { caller, mockDb } = setup([]);
+
+      const { goalPace } = await caller.getDashboardCharts();
+
+      expect(goalPace.goal).toBe(24);
+      expect(mockDb.readingGoal.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { userId_year: { userId: utcReader.id, year: 2026 } } }),
+      );
+    });
+
+    it("returns the days a book was finished this year in the goal pace", async () => {
+      const { caller } = setup([finishedBook(1, "2026-02-01T12:00:00Z")]);
+
+      const { goalPace } = await caller.getDashboardCharts();
+
+      expect(goalPace.finishedDays).toEqual([{ date: "2026-02-01", finished: 1 }]);
+    });
+
+    it("returns the months a book was finished in", async () => {
+      const { caller } = setup([finishedBook(1, "2026-02-01T12:00:00Z")]);
+
+      const { booksPerMonth } = await caller.getDashboardCharts();
+
+      expect(booksPerMonth.months[1].thisYear).toBe(1);
+    });
+
+    it("judges Finished Books by the reader's Reading Threshold", async () => {
+      const reader = createFakeUser({ timezone: "UTC", defaultReadingThreshold: 100 });
+      const { caller } = setup([finishedBook(1, "2026-02-01T12:00:00Z", { pageCount: 99 })], reader);
+
+      const { goalPace, booksPerMonth } = await caller.getDashboardCharts();
+
+      expect([goalPace.finishedDays, booksPerMonth.months[1].thisYear]).toEqual([[], 0]);
+    });
+
+    it("reports the current week's pages as the dashboard's Pages this week, unlogged pages of a Read book included", async () => {
+      const { caller } = setup([
+        bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 20 }]),
+        bookWithProgress(2, [{ createdAt: "2026-03-09T09:00:00Z", progress: 35 }], {
+          status: "READ",
+          finishedAt: new Date("2026-03-10T09:00:00Z"),
+        }),
+      ]);
+
+      const charts = await caller.getDashboardCharts();
+      const stats = await caller.getUserStats();
+
+      expect(stats.pagesThisWeek).toBe(100);
+      expect(weekOf(charts, "2026-03-09")?.pages).toBe(stats.pagesThisWeek);
+    });
+
+    it("ends the goal pace on the count the reading goal card shows", async () => {
+      const { caller } = setup([
+        finishedBook(1, "2026-02-01T12:00:00Z"),
+        finishedBook(2, "2026-03-01T12:00:00Z", { pageCount: 10 }),
+        finishedBook(3, "2025-12-31T12:00:00Z"),
+        finishedBook(4, "2026-03-05T12:00:00Z"),
+      ]);
+
+      const { goalPace } = await caller.getDashboardCharts();
+      const { booksFinishedByYear } = await caller.getYearlyBookStats();
+
+      expect(goalPace.finishedDays.at(-1)?.finished).toBe(booksFinishedByYear.find(({ year }) => year === 2026)?.count);
+    });
+
+    it("totals this year's months to the count the reading goal card shows", async () => {
+      const { caller } = setup([
+        finishedBook(1, "2026-02-01T12:00:00Z"),
+        finishedBook(2, "2026-03-01T12:00:00Z", { pageCount: 10 }),
+        finishedBook(3, "2025-12-31T12:00:00Z"),
+        finishedBook(4, "2026-03-05T12:00:00Z"),
+      ]);
+
+      const { booksPerMonth } = await caller.getDashboardCharts();
+      const { booksFinishedByYear } = await caller.getYearlyBookStats();
+
+      const total = booksPerMonth.months.reduce((sum, entry) => sum + entry.thisYear, 0);
+      expect(total).toBe(booksFinishedByYear.find(({ year }) => year === 2026)?.count);
+    });
+
+    describe("Private Books", () => {
+      const books = (privateBook: FakeBookOverrides): FakeBookWithProgress[] => [
+        bookWithProgress(1, [{ createdAt: "2026-03-03T12:00:00Z", progress: 20 }]),
+        bookWithProgress(2, [{ createdAt: "2026-03-03T12:00:00Z", progress: 50 }], privateBook),
+      ];
+      const markedPrivate = { privacyMode: "PRIVATE" } as const;
+      const privateGenre = { genres: [{ name: "Erotica", isPrivate: true }] };
+
+      it("leaves books marked private out when includePrivate is false", async () => {
+        const { caller } = setup(books(markedPrivate));
+
+        const result = await caller.getDashboardCharts({ includePrivate: false });
+
+        expect(weekOf(result, "2026-03-02")?.pages).toBe(20);
+      });
+
+      it("includes books marked private when includePrivate is true", async () => {
+        const { caller } = setup(books(markedPrivate));
+
+        const result = await caller.getDashboardCharts({ includePrivate: true });
+
+        expect(weekOf(result, "2026-03-02")?.pages).toBe(70);
+      });
+
+      it("leaves books private through a Private Genre out when includePrivate is false", async () => {
+        const { caller } = setup(books(privateGenre));
+
+        const result = await caller.getDashboardCharts({ includePrivate: false });
+
+        expect(weekOf(result, "2026-03-02")?.pages).toBe(20);
+      });
+
+      it("includes books private through a Private Genre when includePrivate is true", async () => {
+        const { caller } = setup(books(privateGenre));
+
+        const result = await caller.getDashboardCharts({ includePrivate: true });
+
+        expect(weekOf(result, "2026-03-02")?.pages).toBe(70);
+      });
+
+      it("leaves books marked private out when no input is given", async () => {
+        const { caller } = setup(books(markedPrivate));
+
+        const result = await caller.getDashboardCharts();
+
+        expect(weekOf(result, "2026-03-02")?.pages).toBe(20);
+      });
     });
   });
 });

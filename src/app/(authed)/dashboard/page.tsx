@@ -5,6 +5,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { BookOpenIcon, CalendarIcon, FlameIcon, TrendingUpIcon } from "lucide-react";
 
 import BookCard from "@/components/books/book-card";
+import DashboardCharts from "@/components/dashboard/dashboard-charts";
 import type { DashboardCardProps } from "@/components/dashboard/dashboard-card";
 import DashboardCard from "@/components/dashboard/dashboard-card";
 import ReadingGoalCard from "@/components/dashboard/reading-goal-card";
@@ -42,8 +43,9 @@ const Page = (): React.ReactElement => {
     recentlyReadBooks,
   } = useDashBoardData({ includePrivate: showPrivateBooks });
 
-  const { pagesToday, pagesYesterday, avgPagesPerDay, avgPagesPerWeek, pagesThisWeek, pagesLastWeek } =
-    useReadingStats();
+  const { pagesToday, pagesYesterday, avgPagesPerDay, avgPagesPerWeek, pagesThisWeek, pagesLastWeek } = useReadingStats(
+    { includePrivate: showPrivateBooks },
+  );
 
   const {
     currentGoal,
@@ -57,22 +59,12 @@ const Page = (): React.ReactElement => {
     isSettingGoal,
     setThreshold,
     isSettingThreshold,
-  } = useReadingGoals();
+  } = useReadingGoals({ includePrivate: showPrivateBooks });
 
   const breakPoint = useBreakPoint();
-  // Lists are sized by the books returned, not the counts: the counts always leave out Private Books,
-  // so they can be smaller than the lists when Private Books are shown.
-  const readingBooksToShowCount = Math.min(getDashboardMaxReadingBooksCount(breakPoint), readingBooks.length);
-  const readingBooksToShow = readingBooks.slice(0, readingBooksToShowCount);
-
-  const readNextBooksToShowCount = Math.min(getDashboardMaxReadNextBooksCount(breakPoint), readNextBooks.length);
-  const readNextBooksToShow = readNextBooks.slice(0, readNextBooksToShowCount);
-
-  const recentlyReadBooksToShowCount = Math.min(
-    getDashboardRecentlyReadBooksCount(breakPoint),
-    recentlyReadBooks.length,
-  );
-  const recentlyReadBooksToShow = recentlyReadBooks.slice(0, recentlyReadBooksToShowCount);
+  const readingBooksToShow = readingBooks.slice(0, getDashboardMaxReadingBooksCount(breakPoint));
+  const readNextBooksToShow = readNextBooks.slice(0, getDashboardMaxReadNextBooksCount(breakPoint));
+  const recentlyReadBooksToShow = recentlyReadBooks.slice(0, getDashboardRecentlyReadBooksCount(breakPoint));
 
   const { isOpen: isReadingGoalDialogOpen, setIsOpen: setIsReadingGoalDialogOpen } = useDialogState();
 
@@ -136,15 +128,15 @@ const Page = (): React.ReactElement => {
       />
       <div className="flex h-full w-full flex-col p-4 pl-4 md:pl-8">
         <ReviewBanner />
-        {readingBooksToShowCount > 0 && (
-          <div className="mb-4 flex w-full flex-1 flex-col items-center gap-y-2 md:items-start xl:h-full xl:w-4/5">
+        {readingBooksToShow.length > 0 && (
+          <div className="mb-4 flex w-full shrink-0 flex-col items-center gap-y-2 md:items-start xl:w-4/5">
             <StatusCategoryHeader
               text="Currently reading"
               count={readingBooksCount}
-              visibleCount={readingBooksToShowCount}
+              visibleCount={readingBooksToShow.length}
               href={serializeLibraryUrl("/books", { status: "READING" })}
             />
-            <div className="flex h-full flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
+            <div className="flex flex-wrap justify-center gap-4 lg:justify-start xl:flex-nowrap xl:justify-start xl:gap-x-4 xl:overflow-x-auto">
               {readingBooksToShow.map((book) =>
                 breakPoint === "sm" ? (
                   <BookCard book={book} key={book.id} showStatusButton={false} className="w-64" />
@@ -152,7 +144,7 @@ const Page = (): React.ReactElement => {
                   <ReadingProgressCard
                     book={book}
                     key={book.id}
-                    className="w-full min-w-[240px] md:w-[450px] md:max-w-[500px] xl:h-full"
+                    className="w-full min-w-[240px] md:w-[450px] md:max-w-[500px] xl:h-68"
                   />
                 ),
               )}
@@ -160,12 +152,12 @@ const Page = (): React.ReactElement => {
           </div>
         )}
         <div className="mb-4 flex w-full flex-col items-center gap-y-4 md:items-start md:gap-x-8 md:pr-4 xl:flex-row">
-          {readNextBooksToShowCount > 0 && (
+          {readNextBooksToShow.length > 0 && (
             <div className="flex w-full flex-1 flex-col items-center gap-y-2 md:w-3/5 md:items-start">
               <StatusCategoryHeader
                 text="Up next"
                 count={readNextBooksCount}
-                visibleCount={readNextBooksToShowCount}
+                visibleCount={readNextBooksToShow.length}
                 href={serializeLibraryUrl("/books", { status: "READ_NEXT" })}
               />
               <div className="flex flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
@@ -175,12 +167,12 @@ const Page = (): React.ReactElement => {
               </div>
             </div>
           )}
-          {recentlyReadBooksToShowCount > 0 && (
+          {recentlyReadBooksToShow.length > 0 && (
             <div className="mb-8 flex w-full flex-col items-center gap-y-2 md:w-2/5 md:items-start">
               <StatusCategoryHeader
                 text="Recently finished"
                 count={recentlyReadBooks.length}
-                visibleCount={recentlyReadBooksToShowCount}
+                visibleCount={recentlyReadBooksToShow.length}
                 href={serializeLibraryUrl("/books", { status: "READ", sort: "RECENTLY_FINISHED" })}
               />
               <div className="flex h-full w-full flex-wrap justify-center gap-4 md:flex-nowrap md:justify-start md:gap-x-4">
@@ -200,6 +192,7 @@ const Page = (): React.ReactElement => {
             </div>
           )}
         </div>
+        {showPrivateBooks && <p className="text-muted-foreground mb-2 text-sm">Includes private books</p>}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:flex xl:gap-x-4">
           <ReadingGoalCard
             currentCount={booksReadThisYear}
@@ -223,6 +216,9 @@ const Page = (): React.ReactElement => {
           {dashBoardCardData.map((item) => (
             <DashboardCard {...item} key={item.header} />
           ))}
+        </div>
+        <div className="mt-4 md:pr-4">
+          <DashboardCharts includePrivate={showPrivateBooks} />
         </div>
       </div>
     </>

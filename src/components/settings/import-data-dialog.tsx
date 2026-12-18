@@ -38,6 +38,8 @@ const ImportDataDialog = (): React.ReactElement => {
       setIsOpen(false);
       trpcUtils.book.getDashBoardBooks.invalidate();
       trpcUtils.user.getUserStats.invalidate();
+      trpcUtils.user.getYearlyBookStats.invalidate();
+      trpcUtils.user.getDashboardCharts.invalidate();
       trpcUtils.user.getReadingGoal.invalidate();
       trpcUtils.user.getReadingGoalHistory.invalidate();
       trpcUtils.readingProgress.getRecentReadingProgress.invalidate();

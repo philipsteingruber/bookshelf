@@ -60,7 +60,7 @@ const AppHeader = (): React.ReactElement => {
 };
 
 const StreakIndicator = ({ className }: { className?: string }): React.ReactElement => {
-  const { isStreakActive, currentStreak, isPending } = useReadingStats();
+  const { isStreakActive, currentStreak, isPending } = useReadingStats({ includePrivate: false });
 
   const hasStreak = currentStreak > 0;
 
