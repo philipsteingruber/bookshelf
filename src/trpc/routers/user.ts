@@ -21,16 +21,18 @@ import type { BookForExport, ExportData, ImportResults } from "@/lib/types";
 import { authedProcedure, createTRPCRouter } from "../init";
 
 /**
- * The reader's non-private books with all of their progress, not only this year's: an earlier entry is the
- * baseline for a day's pages. Every Pages Read calculation loads its books here.
+ * The reader's counted books with all of their progress, not only this year's: an earlier entry is the
+ * baseline for a day's pages. Every Pages Read calculation loads its books here. Private Books count toward no
+ * reading stat (ADR 0003) unless the dashboard's toggle asks for them (ADR 0007).
  */
 const findCountedBooksWithProgress = async (
   db: PrismaClient,
   userId: string,
+  includePrivate: boolean,
 ): Promise<{ books: CountedBook[]; progress: ReadingProgress[] }> => {
   const books = await db.book.findMany({
     // Only narrows the rows fetched: isBookPrivate below is the source of truth
-    where: { userId, AND: [notPrivateBookWhere] },
+    where: { userId, AND: includePrivate ? [] : [notPrivateBookWhere] },
     select: {
       ...READING_STATS_BOOK_SELECT,
       ...PRIVACY_SELECT,
@@ -38,8 +40,7 @@ const findCountedBooksWithProgress = async (
       readingProgresses: { orderBy: { createdAt: "asc" } },
     },
   });
-  // Private Books count toward no reading stat (ADR 0003)
-  const countedBooks = books.filter((book) => !isBookPrivate(book));
+  const countedBooks = includePrivate ? books : books.filter((book) => !isBookPrivate(book));
 
   return { books: countedBooks, progress: countedBooks.flatMap((book) => book.readingProgresses) };
 };
@@ -143,7 +144,7 @@ export const userRouter = createTRPCRouter({
     const { defaultReadingThreshold: threshold, timezone } = ctx.currentUser;
 
     // Every book, not only finished ones: Pages Read counts books still being read and Abandoned Books
-    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id);
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, false);
 
     const now = new Date();
     const stats = calculateYearlyStats(books, threshold, timezone);
@@ -164,7 +165,7 @@ export const userRouter = createTRPCRouter({
 
     // Every counted book, with or without progress: a Read book with none still counts toward the total, as in the
     // Year in Review. Progress on Private Books counts toward none of the reading stats (ADR 0003).
-    const { books: countedBooks } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id);
+    const { books: countedBooks } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, false);
     const countedProgress = countedBooks
       .flatMap(({ readingProgresses, ...book }) => readingProgresses.map((entry) => ({ ...entry, book })))
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
@@ -186,7 +187,7 @@ export const userRouter = createTRPCRouter({
   getReadingCalendar: authedProcedure.query(async ({ ctx }) => {
     ctx.logger.debug("Getting the current year's Reading Calendar");
 
-    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id);
+    const { books, progress } = await findCountedBooksWithProgress(ctx.db, ctx.currentUser.id, false);
 
     return buildCurrentYearReadingCalendar({
       now: new Date(),
