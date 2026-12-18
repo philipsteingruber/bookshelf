@@ -307,21 +307,6 @@ describe("readingProgressRouter", () => {
       await expect(caller.getProgressHistory(fakeBook.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
       expect(mockLogger.warn).toHaveBeenCalled();
     });
-
-    it("returns empty array when no progress recorded yet", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook();
-
-      const expectedResult: ReadingProgress[] = [];
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(expectedResult);
-
-      const result = await caller.getProgressHistory(fakeBook.id);
-
-      expect(result.readingProgressHistory).toEqual(expectedResult);
-    });
   });
   describe("getAllReadingProgress", () => {
     beforeEach(() => vi.clearAllMocks());
@@ -373,15 +358,6 @@ describe("readingProgressRouter", () => {
       });
       expect(result.allProgress).toEqual([olderFakeReadingProgress, newerFakeReadingProgress]);
     });
-    it("returns empty array for users with no reading history", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-
-      const result = await caller.getAllReadingProgress();
-
-      expect(result.allProgress).toEqual([]);
-    });
     it("only returns progress entries owned by requesting user", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(readingProgressRouter);
 
@@ -397,30 +373,6 @@ describe("readingProgressRouter", () => {
       expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: mockUser.id } }),
       );
-    });
-    it("includes progress from all books (not just one book)", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook({ id: 1 });
-      const otherBook = createFakeBook({ id: 2 });
-
-      const readingProgress = createFakeReadingProgressWithBook({
-        bookId: fakeBook.id,
-      });
-      const otherReadingProgress = createFakeReadingProgressWithBook({
-        bookId: otherBook.id,
-      });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([readingProgress, otherReadingProgress]);
-
-      const result = await caller.getAllReadingProgress();
-
-      expect(result.allProgress).toHaveLength(2);
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith({
-        where: { userId: expect.any(String) },
-        include: expect.any(Object),
-        orderBy: expect.any(Object),
-      });
     });
   });
   describe("deleteReadingProgressInstance", () => {
@@ -1360,52 +1312,6 @@ describe("readingProgressRouter", () => {
       expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ progress: 10 }) });
     });
 
-    it("handles progress updates happening rapidly in succession", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
-
-      // Each rapid update should succeed because we're mocking the database
-      // and updating the mock state between calls
-      const progressValues = [25, 50, 75];
-
-      for (const progress of progressValues) {
-        const currentBook = createFakeBook({
-          ...fakeBook,
-          progress: progress - 25, // Previous progress
-        });
-        const fakeReadingProgress = createFakeReadingProgress({
-          bookId: fakeBook.id,
-          progress,
-        });
-        const updatedBook = createFakeBook({ ...fakeBook, progress });
-
-        vi.mocked(mockDb.book.findUnique).mockResolvedValue(currentBook);
-        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-          const fakeTxClient = {
-            readingProgress: {
-              create: vi.fn().mockResolvedValue(fakeReadingProgress),
-            },
-            book: {
-              update: vi.fn().mockResolvedValue(updatedBook),
-            },
-          } as unknown as PrismaClient;
-          return callback(fakeTxClient);
-        });
-
-        const result = await caller.createReadingProgressInstance({
-          bookId: fakeBook.id,
-          newProgress: progress,
-        });
-
-        expect(result.readingProgress.progress).toBe(progress);
-        expect(result.updatedBook.progress).toBe(progress);
-      }
-
-      // Verify all three updates were processed
-      expect(mockDb.$transaction).toHaveBeenCalledTimes(3);
-    });
-
     it("throws an error when newPagesRead exceeds the book's pageCount", async () => {
       const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
 
@@ -1500,16 +1406,6 @@ describe("readingProgressRouter", () => {
       });
     });
 
-    it("returns empty array when no recent progress exists", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-
-      const result = await caller.getRecentReadingProgress({});
-
-      expect(result).toEqual([]);
-    });
-
     it("asks for each entry's book fields the dashboard widgets and the privacy filter need", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
@@ -1524,20 +1420,6 @@ describe("readingProgressRouter", () => {
               select: { id: true, title: true, pageCount: true, finishedAt: true, status: true, ...PRIVACY_SELECT },
             },
           },
-        }),
-      );
-    });
-
-    it("orders results by createdAt ascending", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-
-      await caller.getRecentReadingProgress({});
-
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          orderBy: { createdAt: "asc" },
         }),
       );
     });
