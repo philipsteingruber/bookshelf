@@ -11,5 +11,5 @@ A book's privacy has three modes rather than a yes/no flag: **Automatic** (priva
 ## Consequences
 
 - Privacy is Bookshelf-only and never written back to Calibre.
-- Private reading is left out of every stat shown in the app, both the dashboard and the Year in Review, so the two always agree (the same principle as ADR 0002). Marking a book private changes past years' stats too.
+- Private reading is left out of every stat shown in the app, both the dashboard and the Year in Review, so the two always agree (the same principle as ADR 0002). The one exception is the dashboard when the reader turns on "Show private books" (ADR 0007). Marking a book private changes past years' stats too.
 - The automation APIs (`/api/automations/*`) ignore privacy entirely: they list every book and count private reading in their own numbers, because Concordance and Nucleus depend on complete data. As a result, Nucleus can show different pages and streak numbers from Bookshelf.
