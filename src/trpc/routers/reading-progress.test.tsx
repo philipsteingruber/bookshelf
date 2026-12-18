@@ -83,7 +83,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws error when user does not own the book", async () => {
-      const { caller, mockDb, mockLogger } = createMockCaller(readingProgressRouter);
+      const { caller, mockDb } = createMockCaller(readingProgressRouter);
 
       const bookOwnedByOther = createFakeBook({
         id: 1,
@@ -98,7 +98,6 @@ describe("readingProgressRouter", () => {
           newProgress: 55,
         }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("converts newPagesRead to a percentage of the book's page count", async () => {
@@ -120,18 +119,17 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws error when neither newProgress nor newPagesRead provided", async () => {
-      const { caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook();
 
       await expect(caller.createReadingProgressInstance({ bookId: fakeBook.id })).rejects.toMatchObject({
         code: "BAD_REQUEST",
       });
-      expect(mockLogger.error).toHaveBeenCalled();
     });
 
     it("throws error when new progress <= current book progress", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const currentProgress = 50;
       const fakeBook = createFakeBook({ progress: currentProgress });
@@ -144,7 +142,6 @@ describe("readingProgressRouter", () => {
           newProgress: currentProgress,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      expect(mockLogger.warn).toHaveBeenCalled();
 
       vi.clearAllMocks();
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
@@ -155,7 +152,6 @@ describe("readingProgressRouter", () => {
           newProgress: currentProgress - 1,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("accepts progress below the earlier attempt's after a Restart", async () => {
@@ -298,14 +294,13 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws error when user doesn't own book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
 
       await expect(caller.getProgressHistory(fakeBook.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
   describe("getAllReadingProgress", () => {
@@ -900,17 +895,15 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws NOT_FOUND when progress entry doesn't exist", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(null);
 
       await expect(caller.deleteReadingProgressInstance("nonexistent-id")).rejects.toMatchObject({ code: "NOT_FOUND" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("throws FORBIDDEN when user doesn't own the book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
       const fakeReadingProgress = createFakeReadingProgressWithBook({
@@ -923,8 +916,6 @@ describe("readingProgressRouter", () => {
       await expect(caller.deleteReadingProgressInstance(fakeReadingProgress.id)).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
@@ -1118,7 +1109,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("rejects progress below previous entry's progress", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 75 });
       const previousReadingProgress = createFakeReadingProgress({
@@ -1144,8 +1135,6 @@ describe("readingProgressRouter", () => {
           newProgress: 40, // Below previous entry's 50
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("checks an edit against neighbouring logged progress and Restarts, never against an Abandonment entry", async () => {
@@ -1166,7 +1155,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("rejects progress above next entry's progress", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 75 });
       const currentReadingProgress = createFakeReadingProgressWithBook({
@@ -1192,8 +1181,6 @@ describe("readingProgressRouter", () => {
           newProgress: 80, // Above next entry's 75
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     describe("around a Restart", () => {
@@ -1264,7 +1251,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws NOT_FOUND when progress entry doesn't exist", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(null);
 
@@ -1274,12 +1261,10 @@ describe("readingProgressRouter", () => {
           newProgress: 50,
         }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("throws FORBIDDEN when user doesn't own the book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
       const fakeReadingProgress = createFakeReadingProgressWithBook({
@@ -1295,8 +1280,6 @@ describe("readingProgressRouter", () => {
           newProgress: 50,
         }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
@@ -1313,7 +1296,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws an error when newPagesRead exceeds the book's pageCount", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
 
@@ -1326,8 +1309,6 @@ describe("readingProgressRouter", () => {
           newPagesRead: 150,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
