@@ -723,14 +723,6 @@ describe("userRouter", () => {
       });
       expect(result.success).toBe(true);
     });
-
-    it("returns success on valid input", async () => {
-      const { caller } = createMockCaller(userRouter);
-
-      const result = await caller.setStreakThreshold(100);
-
-      expect(result).toEqual({ success: true });
-    });
   });
 
   describe("setTimezone", () => {
@@ -738,12 +730,13 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
-      await caller.setTimezone("America/New_York");
+      const result = await caller.setTimezone("America/New_York");
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
         where: { id: mockUser.id },
         data: { timezone: "America/New_York" },
       });
+      expect(result).toEqual({ success: true });
     });
 
     it("does not update user's timezone when it hasn't changed", async () => {
@@ -761,15 +754,6 @@ describe("userRouter", () => {
       await expect(caller.setTimezone("")).rejects.toMatchObject({
         code: "BAD_REQUEST",
       });
-    });
-
-    it("returns success on valid input", async () => {
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { caller } = createMockCaller(userRouter, { mockUser });
-
-      const result = await caller.setTimezone("Asia/Tokyo");
-
-      expect(result).toEqual({ success: true });
     });
   });
 
