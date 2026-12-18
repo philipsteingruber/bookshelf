@@ -1,9 +1,10 @@
+import { TRPCError } from "@trpc/server";
 import z from "zod";
 
 import type { PrismaClient, ReadingProgress } from "@/generated/prisma/client";
 import { isBookPrivate, notPrivateBookWhere, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
-import { importFromCSV, importFromJSON } from "@/lib/import";
+import { ImportRowError, importFromCSV, importFromJSON } from "@/lib/import";
 import {
   buildCurrentYearReadingCalendar,
   calculatePagesReadByYear,
@@ -357,16 +358,28 @@ export const userRouter = createTRPCRouter({
       const results: ImportResults = {
         created: { books: 0, progress: 0, goals: 0 },
         skipped: { books: 0, progress: 0, goals: 0 },
-        errors: [],
       };
 
-      await ctx.db.$transaction(async (tx) => {
-        if (input.format === "json") {
-          await importFromJSON(tx, ctx, input.data.json as unknown as ExportData, results);
-        } else {
-          await importFromCSV(tx, ctx, input.data, results);
-        }
-      });
+      try {
+        await ctx.db.$transaction(async (tx) => {
+          if (input.format === "json") {
+            await importFromJSON(tx, ctx, input.data.json as unknown as ExportData, results);
+          } else {
+            await importFromCSV(tx, ctx, input.data, results);
+          }
+        });
+      } catch (error) {
+        if (!(error instanceof ImportRowError)) throw error;
+
+        ctx.logger.error({ err: error, row: error.row }, "Data import failed; nothing was saved");
+        // P2002 is Prisma's unique constraint violation: the data conflicts, so it is the caller's to fix.
+        const isConflict = (error.cause as { code?: string } | undefined)?.code === "P2002";
+        throw new TRPCError({
+          code: isConflict ? "BAD_REQUEST" : "INTERNAL_SERVER_ERROR",
+          message: `${error.message}. Nothing was imported.`,
+          cause: error,
+        });
+      }
 
       return results;
     }),

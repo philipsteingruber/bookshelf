@@ -64,3 +64,23 @@ export const missingAbandonment = (
   );
   return alreadyRecorded ? null : { progress: book.progress, kind: "ABANDONMENT", createdAt: dnfAt };
 };
+
+/** A failure while saving one imported row; `row` names it for the reader (e.g. `book "Title"`). */
+export class ImportRowError extends Error {
+  constructor(
+    readonly row: string,
+    cause: unknown,
+  ) {
+    super(`Failed to import ${row}: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+    this.name = "ImportRowError";
+  }
+}
+
+/** Runs one row's work and, if it throws, rethrows it as an `ImportRowError` naming the row. */
+export const atRow = async <T>(row: string, work: () => Promise<T>): Promise<T> => {
+  try {
+    return await work();
+  } catch (error) {
+    throw new ImportRowError(row, error);
+  }
+};

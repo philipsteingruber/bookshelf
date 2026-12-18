@@ -40,10 +40,17 @@ const formatErrorLog = (error: unknown, context?: string): ErrorData => {
  * Centralized TRPC error handler for consistent error messaging
  * @param error - The TRPC error from a mutation or query
  * @param context - Optional context string to include in console error (e.g., "Book creation")
+ * @param options - `showServerMessage` shows the server's own message instead of a generic one, for procedures whose messages are written for the reader
  */
-export const handleTRPCError = (error: TRPCClientErrorLike<AppRouter>, context?: string): void => {
+export const handleTRPCError = (
+  error: TRPCClientErrorLike<AppRouter>,
+  context?: string,
+  options?: { showServerMessage?: boolean },
+): void => {
   // Handle different error types with user-friendly messages
-  if (error.data?.code === "CONFLICT") {
+  if (options?.showServerMessage) {
+    toast.error(error.message);
+  } else if (error.data?.code === "CONFLICT") {
     // Server sends specific messages for conflicts (ISBN, series, etc.)
     toast.error(error.message);
   } else if (error.message.includes("unique constraint")) {

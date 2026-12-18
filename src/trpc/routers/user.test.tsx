@@ -1330,5 +1330,95 @@ describe("userRouter", () => {
         where: expect.objectContaining({ title: "The Left Hand of Darkness", author: "Ursula K. Le Guin" }),
       });
     });
+
+    describe("when a row fails to save", () => {
+      const secondBookRow = (): z.input<typeof bookCSVSchema> => ({
+        ...csvBookRow("READING"),
+        title: "The Dispossessed",
+        calibreId: "318",
+      });
+
+      it("rejects with a message naming the failing row", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost"));
+
+        await expect(caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } })).rejects.toThrow(
+          /book "The Left Hand of Darkness"/,
+        );
+      });
+
+      it("rejects with INTERNAL_SERVER_ERROR for an unexpected failure", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost"));
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+      });
+
+      it("rejects with BAD_REQUEST for a unique constraint conflict", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(
+          Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
+        );
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+      });
+
+      it("does not attempt the rows after the failing row", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(new Error("connection lost"));
+
+        await caller
+          .importData({ format: "csv", data: { books: [csvBookRow("READING"), secondBookRow()] } })
+          .catch(() => undefined);
+
+        expect(mockDb.book.create).toHaveBeenCalledTimes(1);
+      });
+
+      it("names a failing goal by its year", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.readingGoal.upsert).mockRejectedValue(new Error("connection lost"));
+
+        await expect(
+          caller.importData({
+            format: "csv",
+            data: { goals: [{ id: "cjld2cjxh0000qzrmn831i7rn", year: "2025", goal: "20" }] },
+          }),
+        ).rejects.toThrow(/goal for 2025/);
+      });
+    });
+
+    it("counts a CSV progress row whose book does not exist as skipped", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      mockImportTransaction(mockDb);
+      vi.mocked(mockDb.book.findFirst).mockResolvedValue(null);
+
+      const result = await caller.importData({
+        format: "csv",
+        data: {
+          progress: [
+            {
+              id: "cjld2cjxh0000qzrmn831i7rn",
+              bookId: "1",
+              bookTitle: "The Left Hand of Darkness",
+              bookAuthor: "Ursula K. Le Guin",
+              progress: "40",
+              comments: "",
+              createdAt: "2025-08-01T10:00:00.000Z",
+            },
+          ],
+        },
+      });
+
+      expect(result.skipped.progress).toBe(1);
+    });
   });
 });

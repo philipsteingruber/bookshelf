@@ -43,7 +43,8 @@ const ImportDataDialog = (): React.ReactElement => {
       trpcUtils.readingProgress.getRecentReadingProgress.invalidate();
     },
     onError: (error) => {
-      handleTRPCError(error);
+      // The server names the failing row, so show its message rather than a generic one.
+      handleTRPCError(error, "Data import", { showServerMessage: true });
     },
   });
   const { isOpen, setIsOpen, handleOpenChange } = useDialogState({

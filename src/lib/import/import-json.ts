@@ -7,7 +7,7 @@ import {
   syncBookGenres,
   upsertSeries,
 } from "@/lib/book";
-import { findConflictingBook, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
+import { atRow, findConflictingBook, importedFinishedAt, missingAbandonment } from "@/lib/import/import-utils";
 import type { ExportData, ImportResults } from "@/lib/types";
 import type { AuthedContext } from "@/trpc/init";
 
@@ -22,25 +22,23 @@ export const importFromJSON = async (
 
   // Genres go first so the books below link to them with their private flags already restored.
   for (const genre of data.genres) {
-    try {
-      await tx.genre.upsert({
+    await atRow(`genre "${genre.name}"`, () =>
+      tx.genre.upsert({
         where: { userId_name: { userId: ctx.currentUser.id, name: genre.name } },
         create: { userId: ctx.currentUser.id, name: genre.name, isPrivate: genre.isPrivate },
         update: { isPrivate: genre.isPrivate },
-      });
-    } catch (error) {
-      results.errors.push(`Failed to import genre "${genre.name}": ${(error as Error).message}`);
-    }
+      }),
+    );
   }
 
   for (const book of data.books) {
-    try {
+    await atRow(`book "${book.title}"`, async () => {
       const existing = await findConflictingBook(tx, ctx.currentUser.id, book);
 
       if (existing) {
         results.skipped.books++;
         bookIdMap.set(book.id, existing.id);
-        continue;
+        return;
       }
 
       const authorNames = parseAuthorString(book.author);
@@ -85,22 +83,19 @@ export const importFromJSON = async (
       bookIdMap.set(book.id, newBook.id);
       createdBooks.push({ exportedBook: book, newBookId: newBook.id });
       results.created.books++;
-    } catch (error) {
-      results.errors.push(`Failed to import book "${book.title}": ${(error as Error).message}`);
-    }
+    });
   }
 
   for (const progress of data.readingProgress) {
-    try {
-      const newBookId = bookIdMap.get(progress.bookId);
+    const newBookId = bookIdMap.get(progress.bookId);
 
-      if (!newBookId) {
-        results.errors.push(`Book not found for progress entry`);
-        results.skipped.progress++;
-        continue;
-      }
+    if (!newBookId) {
+      results.skipped.progress++;
+      continue;
+    }
 
-      await tx.readingProgress.create({
+    await atRow("progress entry", () =>
+      tx.readingProgress.create({
         data: {
           userId: ctx.currentUser.id,
           bookId: newBookId,
@@ -109,12 +104,10 @@ export const importFromJSON = async (
           comments: progress.comments,
           createdAt: progress.createdAt,
         },
-      });
+      }),
+    );
 
-      results.created.progress++;
-    } catch (error) {
-      results.errors.push(`Failed to import progress: ${(error as Error).message}`);
-    }
+    results.created.progress++;
   }
 
   for (const { exportedBook, newBookId } of createdBooks) {
@@ -124,19 +117,17 @@ export const importFromJSON = async (
     );
     if (!abandonment) continue;
 
-    try {
-      await tx.readingProgress.create({
+    await atRow(`abandonment of "${exportedBook.title}"`, () =>
+      tx.readingProgress.create({
         data: { userId: ctx.currentUser.id, bookId: newBookId, ...abandonment },
-      });
-      results.created.progress++;
-    } catch (error) {
-      results.errors.push(`Failed to record the abandonment of "${exportedBook.title}": ${(error as Error).message}`);
-    }
+      }),
+    );
+    results.created.progress++;
   }
 
   for (const goal of data.readingGoals) {
-    try {
-      await tx.readingGoal.upsert({
+    await atRow(`goal for ${goal.year}`, () =>
+      tx.readingGoal.upsert({
         where: {
           userId_year: {
             userId: ctx.currentUser.id,
@@ -149,11 +140,9 @@ export const importFromJSON = async (
           goal: goal.goal,
         },
         update: { goal: goal.goal },
-      });
+      }),
+    );
 
-      results.created.goals++;
-    } catch (error) {
-      results.errors.push(`Failed to import goal for ${goal.year}: ${(error as Error).message}`);
-    }
+    results.created.goals++;
   }
 };
