@@ -3,6 +3,7 @@
 import { isXlOrWider, useMeasuredBreakPoint } from "@/hooks/ui";
 import { trpc } from "@/trpc/client";
 
+import BooksPerMonthChart from "./books-per-month-chart";
 import GoalPaceChart from "./goal-pace-chart";
 import WeeklyPagesChart from "./weekly-pages-chart";
 
@@ -22,6 +23,7 @@ const DashboardChartsRow = ({
     <div className="grid grid-cols-3 gap-4">
       <WeeklyPagesChart weeks={data?.weeklyPages} isPending={isPending} />
       <GoalPaceChart goalPace={data?.goalPace} isPending={isPending} onSetGoal={onSetGoal} />
+      <BooksPerMonthChart booksPerMonth={data?.booksPerMonth} isPending={isPending} />
     </div>
   );
 };
