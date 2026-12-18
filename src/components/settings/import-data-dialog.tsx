@@ -42,7 +42,6 @@ const ImportDataDialog = (): React.ReactElement => {
       trpcUtils.user.getDashboardCharts.invalidate();
       trpcUtils.user.getReadingGoal.invalidate();
       trpcUtils.user.getReadingGoalHistory.invalidate();
-      trpcUtils.readingProgress.getRecentReadingProgress.invalidate();
     },
     onError: (error) => {
       // The server names the failing row, so show its message rather than a generic one.

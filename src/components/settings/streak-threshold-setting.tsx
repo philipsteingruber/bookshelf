@@ -26,7 +26,6 @@ const StreakThresholdSetting = ({ children }: { children: React.ReactNode }): Re
     onSuccess: () => {
       toast.success("Streak Minimum updated");
       utils.user.getUserStats.invalidate();
-      utils.readingProgress.getRecentReadingProgress.invalidate();
       setIsOpen(false);
     },
     onError: (error) => {

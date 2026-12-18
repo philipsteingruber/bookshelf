@@ -8,9 +8,6 @@ export type ReadingProgressWithBook = ReadingProgress & {
   book: Pick<Book, "pageCount" | "id" | "title" | "finishedAt" | "status">;
 };
 
-export interface DailyStats {
-  averagePagesPerDay: number;
-}
 export interface YearlyStats {
   booksFinishedByYear: { year: number; count: number }[];
 }

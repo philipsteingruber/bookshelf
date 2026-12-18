@@ -6,9 +6,8 @@ import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import type { YearPosition } from "@/lib/types/goals";
 
 import type { PageCreditBook } from "./page-credits";
-import { calculateTotalPagesRead, creditLoggedPages, creditPagesRead } from "./page-credits";
+import { calculateTotalPagesRead, creditLoggedPages } from "./page-credits";
 import type {
-  DailyStats,
   OverallStats,
   ReadingProgressWithBook,
   ReadingProgressWithProgressSinceLast,
@@ -159,29 +158,6 @@ const calculatePagesPerDay = (
   const pagesByDay = loggedPagesByPeriod(progress, (date) => toDateKey(date, timezone));
 
   return new Map(readingDays.map((day) => [day, pagesByDay.get(day) ?? 0]));
-};
-
-export const calculateDailyStats = (progress: ReadingProgressWithBook[], timezone: string): DailyStats => {
-  const validProgress = countedReadingRows(progress);
-
-  if (validProgress.length === 0) {
-    return { averagePagesPerDay: 0 };
-  }
-
-  const progressByDay = groupByDay(validProgress, timezone);
-  const pagesPerDay = calculatePagesPerDay(progress, timezone);
-
-  // Each entry's page credit on the active days, by the Pages Read rule: pages read again after a Restart count
-  // again, and a book finished on an active day is credited its unlogged pages
-  const baselineProgress = countedBaselineRows(progress);
-  const totalPages = creditPagesRead({ books: booksOf(baselineProgress), progress: baselineProgress })
-    .filter((credit) => pagesPerDay.has(toDateKey(credit.createdAt, timezone)))
-    .reduce((sum, credit) => sum + credit.pages, 0);
-
-  const activeDays = progressByDay.size;
-  const averagePagesPerDay = activeDays > 0 ? totalPages / activeDays : 0;
-
-  return { averagePagesPerDay };
 };
 
 export const calculateYearlyStats = (

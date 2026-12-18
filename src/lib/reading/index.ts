@@ -57,7 +57,6 @@ export {
   enrichGoalHistory,
 } from "./reading-goal-utils";
 export {
-  calculateDailyStats,
   calculateOverallStats,
   calculateStreakDetails,
   calculateYearlyStats,
