@@ -87,3 +87,9 @@ _Avoid_: Style, skin, variant
 **Appearance**:
 Whether the app is shown light or dark, or follows the device's setting. Independent of the **Theme**.
 _Avoid_: Theme, color mode, dark mode (as the setting's name)
+
+## Companions
+
+**Reading Companion**:
+A spoiler-sealed guide to one book: its characters, chapter summaries, content flags and analysis. Made and kept outside Bookshelf; Bookshelf only points the reader to it.
+_Avoid_: Book companion, guide, companion (on its own)

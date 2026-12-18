@@ -48,7 +48,7 @@ export const computeReadingStats = (
    * The reader's counted books, with or without progress: a Read book is credited its unlogged pages toward the
    * total as in Pages Read, so the total agrees with the Year in Review even for a book with no progress entries.
    */
-  countedBooks: PageCreditBook[] = [],
+  countedBooks: PageCreditBook[],
 ): ComputedReadingStats => {
   const { currentStreak, longestStreak } = calculateStreakDetails(
     countedProgress,

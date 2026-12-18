@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { PrismaClient } from "@/generated/prisma/client";
+import { READING_ROW_WHERE, RESTART_WHERE } from "@/lib/reading/progress-kind";
 import { createFakeBook, createFakeReadingProgressWithBook, createFakeUser, createMockDb } from "@/lib/test-utils";
 
 import { GET } from "./route";
@@ -79,8 +80,37 @@ describe("GET /api/automations/reading-status", () => {
         status: "READING",
         isbn: privateBook.isbn,
         progressBefore: null,
+        restartedAt: null,
       },
     ]);
+  });
+
+  it("reports restartedAt as null for a book that was never restarted", async () => {
+    const body = await (await GET(request())).json();
+
+    expect(body.books[0].restartedAt).toBeNull();
+  });
+
+  it("reports a restarted book's Restart time as an ISO timestamp", async () => {
+    vi.mocked(db.current!.readingProgress.groupBy).mockResolvedValue([
+      { bookId: privateBook.id, _max: { createdAt: new Date("2026-03-09T18:30:00Z") } },
+    ] as never);
+
+    const body = await (await GET(request())).json();
+
+    expect(body.books[0].restartedAt).toBe("2026-03-09T18:30:00.000Z");
+  });
+
+  it("takes a book's restartedAt from the latest of its Restart entries only", async () => {
+    await GET(request());
+
+    expect(db.current!.readingProgress.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ["bookId"],
+        where: expect.objectContaining(RESTART_WHERE),
+        _max: { createdAt: true },
+      }),
+    );
   });
 
   it("judges a book recently active from logged progress only, never from an Abandonment entry", async () => {
@@ -88,7 +118,7 @@ describe("GET /api/automations/reading-status", () => {
 
     const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
     expect(bookQuery?.where?.OR).toContainEqual({
-      readingProgresses: { some: expect.objectContaining({ kind: "PROGRESS" }) },
+      readingProgresses: { some: expect.objectContaining(READING_ROW_WHERE) },
     });
   });
 
@@ -96,7 +126,7 @@ describe("GET /api/automations/reading-status", () => {
     await GET(request());
 
     const bookQuery = vi.mocked(db.current!.book.findMany).mock.calls[0][0];
-    expect(bookQuery?.select?.readingProgresses).toMatchObject({ where: { kind: "PROGRESS" } });
+    expect(bookQuery?.select?.readingProgresses).toMatchObject({ where: READING_ROW_WHERE });
   });
 
   it("bounds a book's progressBefore by its latest Restart", async () => {

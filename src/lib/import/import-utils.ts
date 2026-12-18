@@ -1,6 +1,7 @@
 import type { Book } from "@/generated/prisma/client";
 import type { ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
 import type { TransactionClient } from "@/generated/prisma/internal/prismaNamespace";
+import { isAbandonmentEntry } from "@/lib/reading/progress-kind";
 
 export const findConflictingBook = async (
   tx: TransactionClient,
@@ -59,7 +60,7 @@ export const missingAbandonment = (
   if (book.status !== "DNF" || !dnfAt) return null;
 
   const alreadyRecorded = entries.some(
-    (entry) => entry.kind === "ABANDONMENT" && entry.createdAt.getTime() === dnfAt.getTime(),
+    (entry) => isAbandonmentEntry(entry) && entry.createdAt.getTime() === dnfAt.getTime(),
   );
   return alreadyRecorded ? null : { progress: book.progress, kind: "ABANDONMENT", createdAt: dnfAt };
 };

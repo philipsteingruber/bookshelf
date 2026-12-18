@@ -17,7 +17,6 @@ export type {
   OverallStats,
   ReadingProgressWithBook,
   ReadingProgressWithProgressSinceLast,
-  ReadingStats,
   StreakDetails,
   WeeklyStats,
   YearlyStats,

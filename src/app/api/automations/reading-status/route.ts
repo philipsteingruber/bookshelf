@@ -8,7 +8,7 @@ import { computeAutomationStreak } from "@/lib/automations/streak";
 import { logger, performanceLogger } from "@/lib/common/logger";
 import prisma from "@/lib/prisma";
 import { READING_STATS_BOOK_SELECT } from "@/lib/reading";
-import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
+import { LATEST_READING_ROW_QUERY, READING_ROW_WHERE, RESTART_WHERE } from "@/lib/reading/progress-kind";
 
 /**
  * Read-only status for external personal-app widgets — currently just
@@ -72,7 +72,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     prisma.book.findMany({
       where: {
         userId: user.id,
-        // A history marker (an Abandonment) is no reading activity
+        // A history marker (an Abandonment or a Restart) is no reading activity, however recent
         OR: [
           { status: "READING" },
           { readingProgresses: { some: { createdAt: { gte: recentCutoff }, ...READING_ROW_WHERE } } },
@@ -93,14 +93,9 @@ export async function GET(req: NextRequest): Promise<Response> {
         // resetAt bounds which rows can anchor progressBefore — see
         // getProgressBefore.
         resetAt: true,
-        // take: 1: only the most-recent entry, used to decide recency.
+        // Only the most-recent reading row, used to decide recency.
         // progressBefore's anchor row is fetched separately.
-        readingProgresses: {
-          where: READING_ROW_WHERE,
-          take: 1,
-          orderBy: { createdAt: "desc" },
-          select: { createdAt: true, progress: true },
-        },
+        readingProgresses: { ...LATEST_READING_ROW_QUERY, select: { createdAt: true, progress: true } },
       },
     }),
     // Each book's latest Restart bounds which rows can anchor progressBefore,
@@ -108,7 +103,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     // readingProgresses relation is already filtered to reading rows.
     prisma.readingProgress.groupBy({
       by: ["bookId"],
-      where: { userId: user.id, kind: "RESTART" },
+      where: { userId: user.id, ...RESTART_WHERE },
       _max: { createdAt: true },
     }),
   ]);
@@ -120,24 +115,27 @@ export async function GET(req: NextRequest): Promise<Response> {
   // "Vengeful Spirit" showed one despite its last log being 4 days old).
   // One small query per recently active book, usually a handful.
   const books = await Promise.all(
-    booksRaw.map(async ({ id, title, author, progress, status, isbn, resetAt, readingProgresses }) => ({
-      id,
-      title,
-      author,
-      progress,
-      status,
-      isbn,
-      progressBefore: await getProgressBefore(
-        prisma,
-        {
-          id,
-          resetAt,
-          restartedAt: restartedAtByBook.get(id) ?? null,
-          latestProgressAt: readingProgresses[0]?.createdAt,
-        },
-        recentCutoff,
-      ),
-    })),
+    booksRaw.map(async ({ id, title, author, progress, status, isbn, resetAt, readingProgresses }) => {
+      const restartedAt = restartedAtByBook.get(id) ?? null;
+      return {
+        id,
+        title,
+        author,
+        progress,
+        status,
+        isbn,
+        progressBefore: await getProgressBefore(
+          prisma,
+          { id, resetAt, restartedAt, latestProgressAt: readingProgresses[0]?.createdAt },
+          recentCutoff,
+        ),
+        // For Concordance: after a Restart, CWA and ABS keep the old position
+        // until the book is opened again, so a position write whose leading
+        // side is no newer than this would carry the old attempt into the new
+        // one. Serialised as an ISO string.
+        restartedAt,
+      };
+    }),
   );
 
   timer.end({ window: recentWindow, bookCount: books.length });

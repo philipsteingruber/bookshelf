@@ -11,6 +11,7 @@ import {
   withEffectivePrivacy,
 } from "@/lib/book";
 import { VALIDATION_LIMITS } from "@/lib/constants";
+import { READING_ROW_WHERE } from "@/lib/reading/progress-kind";
 import { createFakeBook, createFakeReadingProgress, createFakeUser, createMockCaller } from "@/lib/test-utils";
 
 import { bookRouter } from "./book";
@@ -312,7 +313,7 @@ describe("bookRouter", () => {
 
       await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READING" });
 
-      expect(findFirst).toHaveBeenCalledWith({ where: { bookId: fakeBook.id, progress: 0, kind: "PROGRESS" } });
+      expect(findFirst).toHaveBeenCalledWith({ where: { bookId: fakeBook.id, progress: 0, ...READING_ROW_WHERE } });
     });
 
     it("does not create duplicate 0% ReadingProgress entry if one already exists", async () => {
@@ -617,18 +618,6 @@ describe("bookRouter", () => {
         [{ data: expect.objectContaining({ bookId: 1, progress: 0, kind: "RESTART" }) }],
       ]);
     });
-
-    it.each(["DNF", "READING"] as const)(
-      "records on the Restart entry that the book was restarted from %s",
-      async (status) => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        const { create } = mockRestartTransaction(mockDb, createFakeBook({ status, progress: 60 }));
-
-        await caller.restartBook({ bookId: 1 });
-
-        expect(create.mock.calls[0][0].data.restartedFrom).toBe(status);
-      },
-    );
 
     it("dates the book's start to the Restart", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
@@ -1334,7 +1323,7 @@ describe("bookRouter", () => {
         expect.objectContaining({
           where: expect.objectContaining({ status: "READING" }),
           include: expect.objectContaining({
-            readingProgresses: expect.objectContaining({ where: { kind: "PROGRESS" } }),
+            readingProgresses: expect.objectContaining({ where: READING_ROW_WHERE }),
           }),
         }),
       );

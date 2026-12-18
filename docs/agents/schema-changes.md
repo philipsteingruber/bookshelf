@@ -1,6 +1,11 @@
 # Schema changes
 
-The project has no migrations: the maintainer applies `prisma/schema.prisma` to the database with `prisma db push`. Additive changes (new optional column, new table) are pushed before merging, so the deployed code finds them. Destructive changes are pushed after the deploy, because `db push` drops data immediately and the deployed app may still query what you removed.
+The project has no migrations: `prisma/schema.prisma` is applied to the database with `prisma db push`, by the **Schema push** workflow (`.github/workflows/schema-push.yml`). It runs on every push to master, and its job is a Vercel Deployment Check, so a production deploy goes live only after the schema is in place.
+
+- **Additive changes** (new optional column, new table) are applied by the workflow before the deploy goes live. Nothing to do by hand.
+- **Destructive changes** are never applied automatically: `db push` refuses them, the job passes with a warning, and the deploy goes live. The maintainer then runs the workflow by hand with "accept data loss" ticked, because the deployed app may still query what you removed until the new deploy is live.
+
+Don't mix additive and destructive changes in one PR. `db push` applies nothing when any part would lose data, so the additive part would be missing when the code that needs it goes live.
 
 ## Rollout order for dropping a column or table
 
@@ -10,8 +15,8 @@ An agent's part ends at step 2 (writing the PR). Steps 3 to 7 are the maintainer
 2. **Remove every use, then the field.** Code stops reading and writing the column, and the field leaves `schema.prisma`, in the same PR.
 3. **Run the dry run** against production and keep its output, before anything is dropped.
 4. **Merge.**
-5. **Wait for the Vercel production deploy to finish.** Until it does, the previous deploy still queries the column, and dropping it first breaks the live app.
-6. **`prisma db push`.** Read its data-loss warnings (below) before confirming.
+5. **Wait for the Vercel production deploy to go live.** Until it does, the previous deploy still queries the column, and dropping it first breaks the live app. The Schema push job for the merge commit passes with a "not applied" warning.
+6. **Run Schema push by hand** (Actions → Schema push → Run workflow, on master, "accept data loss" ticked). Read the data-loss warnings (below) in the warning run's log first.
 7. **Run backfills** that depend on the new shape, last.
 
 ### A backfill that reads the column the same PR drops

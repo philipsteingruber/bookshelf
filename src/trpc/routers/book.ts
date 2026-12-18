@@ -26,7 +26,7 @@ import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
-import { READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
+import { LATEST_READING_ROW_QUERY, READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
 
@@ -330,15 +330,13 @@ export const bookRouter = createTRPCRouter({
     try {
       updatedBook = await ctx.db.$transaction(async (tx) => {
         // A dated event in the book's history (ADR 0006). It carries 0, so it credits no pages and progress
-        // logged after it is credited from zero again. Every earlier entry is kept. It records the status the book
-        // was restarted from, which undoing the Restart puts back.
+        // logged after it is credited from zero again. Every earlier entry is kept.
         await tx.readingProgress.create({
           data: {
             bookId,
             userId: ctx.currentUser.id,
             progress: 0,
             kind: "RESTART",
-            restartedFrom: book.status,
             createdAt: restartedAt,
           },
         });
@@ -657,12 +655,7 @@ export const bookRouter = createTRPCRouter({
             take: 10,
             include: {
               ...BOOK_WITH_PRIVACY_INCLUDE,
-              readingProgresses: {
-                where: READING_ROW_WHERE,
-                take: 1,
-                orderBy: { createdAt: "desc" },
-                select: { createdAt: true },
-              },
+              readingProgresses: { ...LATEST_READING_ROW_QUERY, select: { createdAt: true } },
             },
           }),
           // The counts never include Private Books, whatever the lists show.

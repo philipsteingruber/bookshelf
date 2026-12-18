@@ -4,7 +4,7 @@ Setup for an agent in a fresh clone or git worktree. Agent worktrees live under 
 
 ## Setup
 
-1. **Check the base.** `master` is the only long-lived branch. Run `pnpm check:base` (or `pnpm check:base origin/<integration-branch>`): it fetches origin and prints `OK` or `STALE`. On `STALE` with no commits of your own yet, `git reset --hard origin/master` (or onto the integration branch your brief names). Worktrees often start on a stale commit.
+1. **Check the base.** `master` is the only long-lived branch. Before installing, check with git alone: `git fetch origin && git merge-base --is-ancestor origin/master HEAD && echo OK || echo STALE` (swap in `origin/<integration-branch>` if your brief names one). `pnpm check:base` does the same but needs `tsx`, so it only works after step 2. On `STALE` with no commits of your own yet, `git reset --hard origin/master` (or onto the integration branch). Worktrees often start on a stale commit.
 2. **Install.** `pnpm install --frozen-lockfile`. Postinstall runs `prisma generate`, which needs no `.env` and no `DATABASE_URL`.
 3. **Regenerate after schema edits.** After changing `prisma/schema.prisma`, run `pnpm exec prisma generate`.
 

@@ -16,7 +16,9 @@ const renderInteractiveGrid = (): void => {
   render(<ReadingCalendarGrid year={2026} days={[readingDay]} today="2026-03-06" interactive />);
 };
 
-const dayButton = (name: RegExp): HTMLElement => screen.getByRole("button", { name });
+// Looked up by label, not role: a role query works out the role and name of all 365 day buttons,
+// which takes ten times as long and timed tests out on a busy machine. Every labelled day is a button.
+const dayButton = (name: RegExp): HTMLElement => screen.getByLabelText(name);
 const readingDayButton = (): HTMLElement => dayButton(/Wednesday 4 February 2026/);
 
 describe("ReadingCalendarGrid", () => {
