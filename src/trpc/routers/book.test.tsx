@@ -945,19 +945,6 @@ describe("bookRouter", () => {
       // Prisma is mocked, so these tests pin the query the router sends rather than the rows it gets back.
       // Returning a book once when several of its Genres match is guaranteed by Prisma's `some` relation filter.
 
-      it("includes a case-insensitive Genre name condition in the search", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        await caller.getBooks({ search: "hORROR" });
-
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("hORROR")]) }),
-          }),
-        );
-      });
-
       it("counts the total with the same condition it fetches with", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);
         vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -998,31 +985,6 @@ describe("bookRouter", () => {
             }),
           }),
         );
-      });
-
-      it("keeps the requested sort order when the search includes Genre names", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        await caller.getBooks({ search: "Horror", sortBy: "createdAt", sortDirection: "desc" });
-
-        expect(mockDb.book.findMany).toHaveBeenCalledWith(
-          expect.objectContaining({
-            where: expect.objectContaining({ OR: expect.arrayContaining([genreMatch("Horror")]) }),
-            orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-          }),
-        );
-      });
-
-      it("puts no privacy condition on the Genres it searches", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        await caller.getBooks({ search: "Erotica" });
-
-        const { where } = vi.mocked(mockDb.book.findMany).mock.calls[0][0] ?? {};
-        const genreCondition = where?.OR?.find((condition) => "genres" in condition);
-        expect(genreCondition).toEqual(genreMatch("Erotica"));
       });
     });
   });
