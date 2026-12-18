@@ -32,7 +32,7 @@ describe("DashboardCharts", () => {
       createMockUseQueryReturn({
         data: {
           weeklyPages: [],
-          goalPace: { year: 2026, goal: 20, points: [] },
+          goalPace: { year: 2026, goal: 20, today: "2026-03-10", finishedDays: [] },
           booksPerMonth: { year: 2026, lastYearHasBooks: false, months: [] },
         },
       }),

@@ -8,11 +8,8 @@ import GoalPaceChart from "./goal-pace-chart";
 const goalPace = (goal: number): GoalPace => ({
   year: 2026,
   goal,
-  points: [
-    { date: "2026-01-01", finished: 0, expected: 1 },
-    { date: "2026-01-02", finished: 2, expected: 2 },
-    { date: "2026-01-03", finished: null, expected: 3 },
-  ],
+  today: "2026-01-03",
+  finishedDays: [{ date: "2026-01-02", finished: 2 }],
 });
 
 describe("GoalPaceChart", () => {
@@ -29,6 +26,6 @@ describe("GoalPaceChart", () => {
     );
     render(<GoalPaceChart goalPace={goalPace(12)} isPending={false} />);
 
-    expect(screen.getByRole("row", { name: "Jan 2 2 2" })).toBeTruthy();
+    expect(screen.getByRole("row", { name: "Jan 2 2 0.1" })).toBeTruthy();
   });
 });

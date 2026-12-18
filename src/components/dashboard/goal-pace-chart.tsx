@@ -12,6 +12,7 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 import { Skeleton } from "@/components/ui/skeleton";
+import { expandGoalPace } from "@/lib/reading";
 import type { GoalPace } from "@/lib/reading";
 
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
@@ -33,7 +34,7 @@ const GoalPaceChart = ({
   goalPace: GoalPace | undefined;
   isPending: boolean;
 }): React.ReactElement => {
-  const data = (goalPace?.points ?? []).map((point) => ({
+  const data = (goalPace ? expandGoalPace(goalPace) : []).map((point) => ({
     ...point,
     // Recharts leaves a gap in the line for undefined values
     finished: point.finished ?? undefined,
