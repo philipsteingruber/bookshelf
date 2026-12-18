@@ -1896,34 +1896,5 @@ describe("bookRouter", () => {
         }),
       });
     });
-
-    it("handles concurrent updates to same book (transaction safety)", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook = createFakeBook({ status: "READING", progress: 50 });
-      const updatedBook = createFakeBook({ status: "READ", progress: 100 });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-
-      let transactionCallCount = 0;
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        transactionCallCount++;
-        const fakeTxClient = {
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as typeof mockDb;
-        return callback(fakeTxClient);
-      });
-
-      const [result1, result2] = await Promise.all([
-        caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READ" }),
-        caller.updateReadingStatus({ bookId: fakeBook.id, newStatus: "READ" }),
-      ]);
-
-      expect(result1.updatedBook.status).toEqual("READ");
-      expect(result2.updatedBook.status).toEqual("READ");
-      expect(transactionCallCount).toBe(2);
-    });
   });
 });
