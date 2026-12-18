@@ -13,7 +13,6 @@ export type {
 export type { BookCSVRow, CSVImportData, GoalCSVRow, ImportFormat, ImportResults, ProgressCSVRow } from "./import";
 export type {
   ChartDataPoint,
-  DailyStats,
   OverallStats,
   ReadingProgressWithBook,
   ReadingProgressWithProgressSinceLast,

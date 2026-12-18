@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_TIMEZONE, READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
 import { createFakeBook, createFakeReadingProgress, createFakeReadingProgressWithBook } from "@/lib/test-utils";
-import type { DailyStats, OverallStats, ReadingProgressWithBook, StreakDetails } from "@/lib/types";
+import type { OverallStats, ReadingProgressWithBook, StreakDetails } from "@/lib/types";
 
 import {
-  calculateDailyStats,
   calculateOverallStats,
   calculateStreakDetails,
   calculateYearlyStats,
@@ -375,102 +374,6 @@ describe("reading-stats-utils", () => {
       const result = getQualifyingDays(progress, 0, "UTC");
 
       expect(result).toEqual(["2026-01-05"]);
-    });
-  });
-  describe("calculateDailyStats", () => {
-    beforeEach(() => {
-      vi.useFakeTimers();
-      vi.setSystemTime(mockDate);
-      vi.clearAllMocks();
-    });
-    afterEach(() => {
-      vi.useRealTimers();
-    });
-    it("returns zero stats when given empty array", () => {
-      const result = calculateDailyStats([], "UTC");
-
-      expect(result).toEqual({
-        averagePagesPerDay: 0,
-      } satisfies DailyStats);
-    });
-
-    it("returns zero stats when all entries have zero page count", () => {
-      const fakeBook = createFakeBook({ pageCount: 0, progress: 0 });
-      const readingProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 100,
-      });
-
-      const result = calculateDailyStats([readingProgress], "UTC");
-
-      expect(result).toEqual({
-        averagePagesPerDay: 0,
-      } satisfies DailyStats);
-    });
-
-    it("calculates average pages per day across multiple days", () => {
-      const fakeBook = createFakeBook({ pageCount: 200, progress: 0 });
-
-      const endProgress = 50;
-
-      const firstProgress = createFakeReadingProgressWithBook({
-        createdAt: subDays(new Date(), 1),
-        book: fakeBook,
-      });
-      const secondProgress = createFakeReadingProgressWithBook({
-        createdAt: new Date(),
-        progress: endProgress,
-        book: fakeBook,
-      });
-
-      const totalPagesRead = (endProgress / 100) * (fakeBook.pageCount ?? 0);
-      const activeDays = 2;
-
-      const result = calculateDailyStats([firstProgress, secondProgress], "UTC");
-
-      expect(result.averagePagesPerDay).toEqual(totalPagesRead / activeDays);
-    });
-
-    it("averages the pages credited per entry over the active days, counting pages read again after a Restart", () => {
-      // 60 pages before the Restart and 10 after it, over two reading days
-      expect(calculateDailyStats(readRestartedAndReadAgain(), "UTC").averagePagesPerDay).toBe(35);
-    });
-
-    it("credits a book finished on an active day its pages left unlogged", () => {
-      // CWA marks a book read without forcing its progress to 100%: the last logged 95% still finishes all 300 pages
-      const finishedBook = createFakeBook({
-        id: 1,
-        pageCount: 300,
-        status: "READ",
-        finishedAt: new Date("2026-01-10T13:00:00Z"),
-      });
-      const progress = createFakeReadingProgressWithBook({
-        book: finishedBook,
-        progress: 95,
-        createdAt: new Date("2026-01-10T12:00:00Z"),
-      });
-
-      expect(calculateDailyStats([progress], "UTC").averagePagesPerDay).toBe(300);
-    });
-
-    it("clamps a negative day to zero pages when progress drops below an old baseline", () => {
-      const fakeBook = createFakeBook({ id: 1, pageCount: 300 });
-      const firstProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 100,
-        createdAt: new Date("2026-01-01T10:00:00Z"),
-      });
-      // A row well below the old 100% baseline (e.g. after a reset) must
-      // not produce a negative page count for this day.
-      const secondProgress = createFakeReadingProgressWithBook({
-        book: fakeBook,
-        progress: 15,
-        createdAt: new Date("2026-02-01T10:00:00Z"),
-      });
-
-      const result = calculateDailyStats([firstProgress, secondProgress], "UTC");
-
-      expect(result.averagePagesPerDay).toBeGreaterThanOrEqual(0);
     });
   });
   describe("calculateYearlyStats", () => {

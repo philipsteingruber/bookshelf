@@ -159,7 +159,6 @@ goal      Int      (Target number of books, Default: 20)
 | -------------------------------------- | -------- | ------------------------------------------------------- |
 | `getAllReadingProgress()`              | Query    | Get all reading progress entries for statistics         |
 | `getProgressHistory(bookId)`           | Query    | Get reading progress history for a specific book        |
-| `getRecentReadingProgress(input)`      | Query    | Get progress entries within a recent time window        |
 | `createReadingProgressInstance(input)` | Mutation | Create new progress entry (by page count or percentage) |
 | `updateReadingProgressInstance(input)` | Mutation | Edit an existing progress entry's value or comment      |
 | `deleteReadingProgressInstance(id)`    | Mutation | Delete a progress entry                                 |

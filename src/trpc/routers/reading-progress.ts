@@ -1,9 +1,7 @@
 import { TRPCError } from "@trpc/server";
-import { subDays } from "date-fns";
 import z from "zod";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
-import { isBookPrivate, PRIVACY_SELECT } from "@/lib/book";
 import { performanceLogger } from "@/lib/common/logger";
 import { bookUpdateForDeletion, type HistoryDeletionPlan, planHistoryDeletion } from "@/lib/reading/history-deletion";
 import { CREDIT_BASELINE_WHERE, isReadingRow, isRestartEntry } from "@/lib/reading/progress-kind";
@@ -440,36 +438,5 @@ export const readingProgressRouter = createTRPCRouter({
       );
 
       return { updatedProgress };
-    }),
-
-  getRecentReadingProgress: authedProcedure
-    .input(
-      z.object({
-        sinceDays: z.number().int().positive().max(90).default(14),
-        includePrivate: z.boolean().default(false),
-      }),
-    )
-    .query(async ({ ctx, input }) => {
-      const sinceDate = subDays(new Date(), input.sinceDays);
-
-      const recentProgress = await ctx.db.readingProgress.findMany({
-        where: { userId: ctx.currentUser.id, createdAt: { gte: sinceDate } },
-        include: {
-          book: {
-            select: {
-              id: true,
-              title: true,
-              pageCount: true,
-              finishedAt: true,
-              status: true,
-              ...PRIVACY_SELECT,
-            },
-          },
-        },
-        orderBy: { createdAt: "asc" },
-      });
-
-      // Feeds the dashboard pages widgets: private reading counts only when the toggle asks for it (ADR 0007).
-      return input.includePrivate ? recentProgress : recentProgress.filter((entry) => !isBookPrivate(entry.book));
     }),
 });
