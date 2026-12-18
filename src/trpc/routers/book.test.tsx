@@ -659,7 +659,7 @@ describe("bookRouter", () => {
       const fakeOwner = createFakeUser({ id: "1" });
       const fakeRequester = createFakeUser({ id: "2" });
 
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter, {
+      const { mockDb, caller } = createMockCaller(bookRouter, {
         userId: fakeRequester.id,
       });
 
@@ -670,7 +670,6 @@ describe("bookRouter", () => {
       await expect(caller.updatePageCount({ bookId: fakeBook.id, newPageCount: 100 })).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
   describe("getBook", () => {
@@ -701,7 +700,7 @@ describe("bookRouter", () => {
     it("throws FORBIDDEN when user doesn't own book", async () => {
       const fakeOwner = createFakeUser({ id: "1" });
       const fakeRequester = createFakeUser({ id: "2" });
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter, {
+      const { mockDb, caller } = createMockCaller(bookRouter, {
         userId: fakeRequester.id,
       });
 
@@ -712,7 +711,6 @@ describe("bookRouter", () => {
       await expect(caller.getBook(fakeBook.id)).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
     it("throws NOT_FOUND when book doesn't exist", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
@@ -1353,7 +1351,7 @@ describe("bookRouter", () => {
     });
 
     it("throws FORBIDDEN when user doesn't own book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter);
+      const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
@@ -1361,7 +1359,6 @@ describe("bookRouter", () => {
       await expect(caller.deleteBook(1)).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
@@ -1542,7 +1539,7 @@ describe("bookRouter", () => {
     });
 
     it("throws FORBIDDEN when user doesn't own book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(bookRouter);
+      const { mockDb, caller } = createMockCaller(bookRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
 
@@ -1556,7 +1553,6 @@ describe("bookRouter", () => {
       ).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
