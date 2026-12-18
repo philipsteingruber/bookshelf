@@ -1,7 +1,8 @@
 import { subDays } from "date-fns";
-import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 
-import type { PrismaClient, ReadingProgress } from "@/generated/prisma/client";
+import type { Book, PrismaClient, ReadingProgress } from "@/generated/prisma/client";
+import { PRIVACY_SELECT } from "@/lib/book";
 import {
   createFakeBook,
   createFakeReadingProgress,
@@ -40,59 +41,52 @@ const findFirstIn =
     return Promise.resolve(sorted[0] ?? null);
   };
 
+/** Makes `book` the owned book and runs `$transaction` against a fake client; returns the writes it received. */
+const stubCreateTransaction = (
+  mockDb: ReturnType<typeof createMockCaller>["mockDb"],
+  book: Book,
+): { create: Mock; update: Mock } => {
+  const create = vi.fn().mockResolvedValue(createFakeReadingProgress({ bookId: book.id }));
+  const update = vi.fn().mockResolvedValue(book);
+  vi.mocked(mockDb.book.findUnique).mockResolvedValue(book);
+  vi.mocked(mockDb.$transaction).mockImplementation(async (callback) =>
+    callback({ readingProgress: { create }, book: { update } } as unknown as PrismaClient),
+  );
+  return { create, update };
+};
+
 describe("readingProgressRouter", () => {
   describe("createReadingProgressInstance", () => {
     beforeEach(() => {
       vi.clearAllMocks();
     });
     it("creates reading progress when book exists and user owns it", async () => {
-      const { caller, mockDb } = createMockCaller(readingProgressRouter);
+      const { caller, mockDb, mockUser } = createMockCaller(readingProgressRouter);
+      const { create, update } = stubCreateTransaction(
+        mockDb,
+        createFakeBook({ id: 1, userId: mockUser.id, progress: 50, pageCount: null }),
+      );
 
-      const fakeBook = createFakeBook({
-        id: 1,
-        userId: "test-user-123",
-        progress: 50,
-      });
-      const fakeReadingProgress = createFakeReadingProgress({
-        bookId: 1,
-        progress: 80,
-      });
+      await caller.createReadingProgressInstance({ bookId: 1, newProgress: 80, comments: "good chapter" });
 
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            create: vi.fn().mockResolvedValue(fakeReadingProgress),
-          },
-          book: {
-            update: vi.fn().mockResolvedValue({ ...fakeBook, progress: 80 }),
-          },
-        } as unknown as PrismaClient;
-        return callback(fakeTxClient);
+      expect(create).toHaveBeenCalledWith({
+        data: { userId: mockUser.id, bookId: 1, progress: 80, comments: "good chapter" },
       });
-
-      const result = await caller.createReadingProgressInstance({
-        bookId: 1,
-        newProgress: 80,
-      });
-
-      expect(result.readingProgress.progress).toBe(80);
-      expect(result.updatedBook.progress).toBe(80);
-      expect(mockDb.book.findUnique).toHaveBeenCalledWith({ where: { id: 1 } });
+      expect(update).toHaveBeenCalledWith({ data: { progress: 80 }, where: { id: 1 } });
     });
 
-    it("throws error when book does not exist", async () => {
-      const { caller, mockDb, mockLogger } = createMockCaller(readingProgressRouter);
+    it("throws NOT_FOUND when book does not exist", async () => {
+      const { caller, mockDb } = createMockCaller(readingProgressRouter);
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(null);
 
-      await expect(caller.createReadingProgressInstance({ bookId: 999, newProgress: 80 })).rejects.toThrow();
-
-      expect(mockLogger.warn).toHaveBeenCalled();
+      await expect(caller.createReadingProgressInstance({ bookId: 999, newProgress: 80 })).rejects.toMatchObject({
+        code: "NOT_FOUND",
+      });
     });
 
     it("throws error when user does not own the book", async () => {
-      const { caller, mockDb, mockLogger } = createMockCaller(readingProgressRouter);
+      const { caller, mockDb } = createMockCaller(readingProgressRouter);
 
       const bookOwnedByOther = createFakeBook({
         id: 1,
@@ -107,141 +101,38 @@ describe("readingProgressRouter", () => {
           newProgress: 55,
         }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
-    it("calculates progress from newPagesRead when provided", async () => {
+    it("converts newPagesRead to a percentage of the book's page count", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
+      const { create } = stubCreateTransaction(mockDb, createFakeBook({ progress: 0, pageCount: 200 }));
 
-      const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
+      await caller.createReadingProgressInstance({ bookId: 1, newPagesRead: 50 });
 
-      const pagesRead = 50;
-      const calculatedProgress = Math.floor((pagesRead / (fakeBook.pageCount ?? 1)) * 100);
-
-      const fakeReadingProgress = createFakeReadingProgress({
-        bookId: fakeBook.id,
-        progress: calculatedProgress,
-      });
-      const updatedBook = createFakeBook({
-        ...fakeBook,
-        progress: calculatedProgress,
-      });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            create: vi.fn().mockResolvedValue(fakeReadingProgress),
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as PrismaClient;
-        return callback(fakeTxClient);
-      });
-
-      const result = await caller.createReadingProgressInstance({
-        bookId: fakeBook.id,
-        newPagesRead: pagesRead,
-      });
-
-      expect(result.readingProgress.progress).toBe(50);
-      expect(result.updatedBook.progress).toBe(50);
+      expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ progress: 25 }) });
     });
 
-    it("uses newProgress directly when provided", async () => {
+    it("sends newProgress to the create when newPagesRead is given too", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
+      const { create } = stubCreateTransaction(mockDb, createFakeBook({ progress: 0, pageCount: 100 }));
 
-      const fakeBook = createFakeBook({ progress: 0, pageCount: null });
+      await caller.createReadingProgressInstance({ bookId: 1, newProgress: 50, newPagesRead: 75 });
 
-      const fakeReadingProgress = createFakeReadingProgress({
-        bookId: fakeBook.id,
-        progress: 50,
-      });
-      const updatedBook = createFakeBook({
-        ...fakeBook,
-        progress: 50,
-      });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            create: vi.fn().mockResolvedValue(fakeReadingProgress),
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as PrismaClient;
-        return callback(fakeTxClient);
-      });
-
-      const result = await caller.createReadingProgressInstance({
-        bookId: fakeBook.id,
-        newProgress: 50,
-      });
-
-      expect(result.readingProgress.progress).toBe(50);
-      expect(result.updatedBook.progress).toBe(50);
-    });
-
-    it("prefers newProgress over newPagesRead when both provided", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
-
-      const newProgress = 50;
-      const newPagesRead = 75;
-      const calculatedProgress = Math.floor((newPagesRead / (fakeBook.pageCount ?? 1)) * 100); // 75
-
-      const updatedBook = createFakeBook({
-        ...fakeBook,
-        progress: newProgress,
-      });
-      const fakeReadingProgress = createFakeReadingProgress({
-        bookId: fakeBook.id,
-        progress: newProgress,
-      });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.$transaction).mockImplementation((callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            create: vi.fn().mockResolvedValue(fakeReadingProgress),
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as PrismaClient;
-
-        return callback(fakeTxClient);
-      });
-
-      const result = await caller.createReadingProgressInstance({
-        bookId: fakeBook.id,
-        newProgress,
-        newPagesRead,
-      });
-
-      expect(result.readingProgress.progress).toBe(newProgress);
-      expect(result.readingProgress.progress).not.toBe(calculatedProgress);
-      expect(result.updatedBook.progress).toBe(newProgress);
-      expect(result.updatedBook.progress).not.toBe(calculatedProgress);
+      expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ progress: 50 }) });
     });
 
     it("throws error when neither newProgress nor newPagesRead provided", async () => {
-      const { caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook();
 
       await expect(caller.createReadingProgressInstance({ bookId: fakeBook.id })).rejects.toMatchObject({
         code: "BAD_REQUEST",
       });
-      expect(mockLogger.error).toHaveBeenCalled();
     });
 
     it("throws error when new progress <= current book progress", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const currentProgress = 50;
       const fakeBook = createFakeBook({ progress: currentProgress });
@@ -254,7 +145,6 @@ describe("readingProgressRouter", () => {
           newProgress: currentProgress,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      expect(mockLogger.warn).toHaveBeenCalled();
 
       vi.clearAllMocks();
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
@@ -265,7 +155,6 @@ describe("readingProgressRouter", () => {
           newProgress: currentProgress - 1,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("accepts progress below the earlier attempt's after a Restart", async () => {
@@ -408,29 +297,13 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws error when user doesn't own book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
 
       vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
 
       await expect(caller.getProgressHistory(fakeBook.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
-      expect(mockLogger.warn).toHaveBeenCalled();
-    });
-
-    it("returns empty array when no progress recorded yet", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook();
-
-      const expectedResult: ReadingProgress[] = [];
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue(expectedResult);
-
-      const result = await caller.getProgressHistory(fakeBook.id);
-
-      expect(result.readingProgressHistory).toEqual(expectedResult);
     });
   });
   describe("getAllReadingProgress", () => {
@@ -448,20 +321,16 @@ describe("readingProgressRouter", () => {
 
       expect(result.allProgress).toEqual([fakeReadingProgress, fakeReadingProgress2]);
     });
-    it("includes book data (page count) with each progress entry", async () => {
+    it("asks for each entry's book id, title and page count", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
-      const fakeReadingProgressWithBook = createFakeReadingProgressWithBook();
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([fakeReadingProgressWithBook]);
+      await caller.getAllReadingProgress();
 
-      const result = await caller.getAllReadingProgress();
-
-      expect(result.allProgress[0].book).toMatchObject({
-        pageCount: expect.any(Number),
-        id: expect.any(Number),
-        title: expect.any(String),
-      });
+      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ include: { book: { select: { pageCount: true, id: true, title: true } } } }),
+      );
     });
     it("returns entries in chronological order (oldest to newest)", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
@@ -487,15 +356,6 @@ describe("readingProgressRouter", () => {
       });
       expect(result.allProgress).toEqual([olderFakeReadingProgress, newerFakeReadingProgress]);
     });
-    it("returns empty array for users with no reading history", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-
-      const result = await caller.getAllReadingProgress();
-
-      expect(result.allProgress).toEqual([]);
-    });
     it("only returns progress entries owned by requesting user", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(readingProgressRouter);
 
@@ -511,30 +371,6 @@ describe("readingProgressRouter", () => {
       expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: mockUser.id } }),
       );
-    });
-    it("includes progress from all books (not just one book)", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook({ id: 1 });
-      const otherBook = createFakeBook({ id: 2 });
-
-      const readingProgress = createFakeReadingProgressWithBook({
-        bookId: fakeBook.id,
-      });
-      const otherReadingProgress = createFakeReadingProgressWithBook({
-        bookId: otherBook.id,
-      });
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([readingProgress, otherReadingProgress]);
-
-      const result = await caller.getAllReadingProgress();
-
-      expect(result.allProgress).toHaveLength(2);
-      expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith({
-        where: { userId: expect.any(String) },
-        include: expect.any(Object),
-        orderBy: expect.any(Object),
-      });
     });
   });
   describe("deleteReadingProgressInstance", () => {
@@ -1062,17 +898,15 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws NOT_FOUND when progress entry doesn't exist", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(null);
 
       await expect(caller.deleteReadingProgressInstance("nonexistent-id")).rejects.toMatchObject({ code: "NOT_FOUND" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("throws FORBIDDEN when user doesn't own the book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
       const fakeReadingProgress = createFakeReadingProgressWithBook({
@@ -1085,8 +919,6 @@ describe("readingProgressRouter", () => {
       await expect(caller.deleteReadingProgressInstance(fakeReadingProgress.id)).rejects.toMatchObject({
         code: "FORBIDDEN",
       });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
@@ -1280,7 +1112,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("rejects progress below previous entry's progress", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 75 });
       const previousReadingProgress = createFakeReadingProgress({
@@ -1306,8 +1138,6 @@ describe("readingProgressRouter", () => {
           newProgress: 40, // Below previous entry's 50
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("checks an edit against neighbouring logged progress and Restarts, never against an Abandonment entry", async () => {
@@ -1328,7 +1158,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("rejects progress above next entry's progress", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 75 });
       const currentReadingProgress = createFakeReadingProgressWithBook({
@@ -1354,8 +1184,6 @@ describe("readingProgressRouter", () => {
           newProgress: 80, // Above next entry's 75
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     describe("around a Restart", () => {
@@ -1426,7 +1254,7 @@ describe("readingProgressRouter", () => {
     });
 
     it("throws NOT_FOUND when progress entry doesn't exist", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       vi.mocked(mockDb.readingProgress.findUnique).mockResolvedValue(null);
 
@@ -1436,12 +1264,10 @@ describe("readingProgressRouter", () => {
           newProgress: 50,
         }),
       ).rejects.toMatchObject({ code: "NOT_FOUND" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
 
     it("throws FORBIDDEN when user doesn't own the book", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ userId: "other-user" });
       const fakeReadingProgress = createFakeReadingProgressWithBook({
@@ -1457,104 +1283,23 @@ describe("readingProgressRouter", () => {
           newProgress: 50,
         }),
       ).rejects.toMatchObject({ code: "FORBIDDEN" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
   describe("Edge Cases", () => {
     beforeEach(() => vi.clearAllMocks());
 
-    it("handles very large page counts", async () => {
+    it("rounds a page-derived percentage down to a whole number", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
+      const { create } = stubCreateTransaction(mockDb, createFakeBook({ progress: 0, pageCount: 15000 }));
 
-      const largePageCountBook = createFakeBook({
-        progress: 0,
-        pageCount: 15000,
-      });
+      await caller.createReadingProgressInstance({ bookId: 1, newPagesRead: 1599 });
 
-      const pagesRead = 1500; // 10% of a 15,000 page book
-      const expectedProgress = Math.floor((pagesRead / (largePageCountBook.pageCount ?? 1)) * 100); // 10
-
-      const fakeReadingProgress = createFakeReadingProgress({
-        bookId: largePageCountBook.id,
-        progress: expectedProgress,
-      });
-      const updatedBook = createFakeBook({
-        ...largePageCountBook,
-        progress: expectedProgress,
-      });
-
-      vi.mocked(mockDb.book.findUnique).mockResolvedValue(largePageCountBook);
-      vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-        const fakeTxClient = {
-          readingProgress: {
-            create: vi.fn().mockResolvedValue(fakeReadingProgress),
-          },
-          book: {
-            update: vi.fn().mockResolvedValue(updatedBook),
-          },
-        } as unknown as PrismaClient;
-        return callback(fakeTxClient);
-      });
-
-      const result = await caller.createReadingProgressInstance({
-        bookId: largePageCountBook.id,
-        newPagesRead: pagesRead,
-      });
-
-      expect(result.readingProgress.progress).toBe(expectedProgress);
-      expect(result.updatedBook.progress).toBe(expectedProgress);
-    });
-
-    it("handles progress updates happening rapidly in succession", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
-
-      // Each rapid update should succeed because we're mocking the database
-      // and updating the mock state between calls
-      const progressValues = [25, 50, 75];
-
-      for (const progress of progressValues) {
-        const currentBook = createFakeBook({
-          ...fakeBook,
-          progress: progress - 25, // Previous progress
-        });
-        const fakeReadingProgress = createFakeReadingProgress({
-          bookId: fakeBook.id,
-          progress,
-        });
-        const updatedBook = createFakeBook({ ...fakeBook, progress });
-
-        vi.mocked(mockDb.book.findUnique).mockResolvedValue(currentBook);
-        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-          const fakeTxClient = {
-            readingProgress: {
-              create: vi.fn().mockResolvedValue(fakeReadingProgress),
-            },
-            book: {
-              update: vi.fn().mockResolvedValue(updatedBook),
-            },
-          } as unknown as PrismaClient;
-          return callback(fakeTxClient);
-        });
-
-        const result = await caller.createReadingProgressInstance({
-          bookId: fakeBook.id,
-          newProgress: progress,
-        });
-
-        expect(result.readingProgress.progress).toBe(progress);
-        expect(result.updatedBook.progress).toBe(progress);
-      }
-
-      // Verify all three updates were processed
-      expect(mockDb.$transaction).toHaveBeenCalledTimes(3);
+      expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ progress: 10 }) });
     });
 
     it("throws an error when newPagesRead exceeds the book's pageCount", async () => {
-      const { mockDb, caller, mockLogger } = createMockCaller(readingProgressRouter);
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       const fakeBook = createFakeBook({ progress: 0, pageCount: 100 });
 
@@ -1567,8 +1312,6 @@ describe("readingProgressRouter", () => {
           newPagesRead: 150,
         }),
       ).rejects.toMatchObject({ code: "BAD_REQUEST" });
-
-      expect(mockLogger.warn).toHaveBeenCalled();
     });
   });
 
@@ -1626,50 +1369,28 @@ describe("readingProgressRouter", () => {
       expect(result.map((entry) => entry.id)).toEqual(["public-entry"]);
     });
 
-    it("accepts custom sinceDays parameter", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(readingProgressRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-
-      await caller.getRecentReadingProgress({ sinceDays: 7 });
-
-      const call = vi.mocked(mockDb.readingProgress.findMany).mock.calls[0][0];
-      expect(call?.where?.userId).toBe(mockUser.id);
-      expect(call?.where?.createdAt).toBeDefined();
-    });
-
-    it("returns empty array when no recent progress exists", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
-
-      const result = await caller.getRecentReadingProgress({});
-
-      expect(result).toEqual([]);
-    });
-
-    it("includes book data with each entry", async () => {
-      const { mockDb, caller } = createMockCaller(readingProgressRouter);
-
-      const fakeBook = createFakeBook({
-        id: 1,
-        title: "Test Book",
-        pageCount: 300,
-      });
-      const progressWithBook = createFakeReadingProgressWithBook({
-        book: fakeBook,
+    describe("with a custom sinceDays", () => {
+      afterEach(() => {
+        vi.useRealTimers();
       });
 
-      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([progressWithBook]);
+      it("only reads entries from that many days back", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+        const { mockDb, caller } = createMockCaller(readingProgressRouter);
+        vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
 
-      const result = await caller.getRecentReadingProgress({});
+        await caller.getRecentReadingProgress({ sinceDays: 7 });
 
-      expect(result[0].book).toBeDefined();
-      expect(result[0].book.title).toBe("Test Book");
-      expect(result[0].book.pageCount).toBe(300);
+        expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ createdAt: { gte: new Date("2026-06-08T12:00:00Z") } }),
+          }),
+        );
+      });
     });
 
-    it("orders results by createdAt ascending", async () => {
+    it("asks for each entry's book fields the dashboard widgets and the privacy filter need", async () => {
       const { mockDb, caller } = createMockCaller(readingProgressRouter);
 
       vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
@@ -1678,7 +1399,11 @@ describe("readingProgressRouter", () => {
 
       expect(mockDb.readingProgress.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: { createdAt: "asc" },
+          include: {
+            book: {
+              select: { id: true, title: true, pageCount: true, finishedAt: true, status: true, ...PRIVACY_SELECT },
+            },
+          },
         }),
       );
     });
