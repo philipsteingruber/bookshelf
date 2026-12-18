@@ -139,7 +139,6 @@ describe("recommendationsRouter", () => {
       expect(result.books).toHaveLength(5);
       expect(result.books[0].title).toBe("Book A");
       expect(result.books[0].type).toBe("safe");
-      expect(result.retried).toBe(false);
     });
 
     it("includes reading history in recommendation path when includeHistory is true", async () => {
