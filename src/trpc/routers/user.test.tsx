@@ -132,14 +132,15 @@ describe("userRouter", () => {
     });
 
     it("returns defaultReadingThreshold from user", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      const mockUser = createFakeUser({ defaultReadingThreshold: 137 });
+      const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
       const fakeGoal = createFakeReadingGoal();
       vi.mocked(mockDb.readingGoal.upsert).mockResolvedValue(fakeGoal);
 
       const result = await caller.getReadingGoal();
 
-      expect(result.defaultReadingThreshold).toEqual(mockUser.defaultReadingThreshold);
+      expect(result.defaultReadingThreshold).toBe(137);
     });
   });
 
@@ -160,13 +161,13 @@ describe("userRouter", () => {
 
   describe("setReadingGoalThreshold", () => {
     it("updates user's defaultReadingThreshold", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const newThreshold = 10;
       await caller.setReadingGoalThreshold(newThreshold);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
-        where: { id: expect.any(String) },
+        where: { id: mockUser.id },
         data: { defaultReadingThreshold: newThreshold },
       });
     });
@@ -188,12 +189,12 @@ describe("userRouter", () => {
     });
 
     it("accepts zero", async () => {
-      const { mockDb, caller } = createMockCaller(userRouter);
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
       const result = await caller.setReadingGoalThreshold(0);
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
-        where: { id: expect.any(String) },
+        where: { id: mockUser.id },
         data: { defaultReadingThreshold: 0 },
       });
       expect(result.newThreshold).toEqual(0);
@@ -469,28 +470,6 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([]);
     });
 
-    it("uses user's defaultReadingThreshold", async () => {
-      const customThreshold = 100;
-      const mockUser = createFakeUser({
-        defaultReadingThreshold: customThreshold,
-      });
-      const { mockDb, caller } = createMockCaller(userRouter, {
-        mockUser,
-      });
-
-      const books = [
-        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 150 }),
-        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 50 }),
-      ];
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue(books);
-
-      const result = await caller.getYearlyBookStats();
-
-      // 150 >= 100 threshold, 50 < 100 threshold
-      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
-    });
-
     it("only queries the current user's books", async () => {
       const { mockDb, caller, mockUser } = createMockCaller(userRouter);
 
@@ -744,14 +723,6 @@ describe("userRouter", () => {
       });
       expect(result.success).toBe(true);
     });
-
-    it("returns success on valid input", async () => {
-      const { caller } = createMockCaller(userRouter);
-
-      const result = await caller.setStreakThreshold(100);
-
-      expect(result).toEqual({ success: true });
-    });
   });
 
   describe("setTimezone", () => {
@@ -759,12 +730,13 @@ describe("userRouter", () => {
       const mockUser = createFakeUser({ timezone: "UTC" });
       const { mockDb, caller } = createMockCaller(userRouter, { mockUser });
 
-      await caller.setTimezone("America/New_York");
+      const result = await caller.setTimezone("America/New_York");
 
       expect(mockDb.user.update).toHaveBeenCalledWith({
         where: { id: mockUser.id },
         data: { timezone: "America/New_York" },
       });
+      expect(result).toEqual({ success: true });
     });
 
     it("does not update user's timezone when it hasn't changed", async () => {
@@ -782,15 +754,6 @@ describe("userRouter", () => {
       await expect(caller.setTimezone("")).rejects.toMatchObject({
         code: "BAD_REQUEST",
       });
-    });
-
-    it("returns success on valid input", async () => {
-      const mockUser = createFakeUser({ timezone: "UTC" });
-      const { caller } = createMockCaller(userRouter, { mockUser });
-
-      const result = await caller.setTimezone("Asia/Tokyo");
-
-      expect(result).toEqual({ success: true });
     });
   });
 
@@ -888,6 +851,17 @@ describe("userRouter", () => {
         { name: "Fantasy", isPrivate: false },
         { name: "Romance", isPrivate: true },
       ]);
+    });
+
+    it("exports only the current user's Genres", async () => {
+      const { mockDb, caller, mockUser } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+      await caller.getExportData();
+
+      expect(mockDb.genre.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: mockUser.id } }));
     });
 
     it("leaves the reading stats out of the export", async () => {

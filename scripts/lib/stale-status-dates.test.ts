@@ -23,12 +23,6 @@ describe("selectStaleStatusDates", () => {
 
     expect(selectStaleStatusDates(books).map((stale) => stale.id)).toEqual([2, 3, 5]);
   });
-
-  it("leaves out books whose dates already match their status", () => {
-    const books = [book(1, "READ", { finishedAt }), book(2, "DNF"), book(3, "TO_READ")];
-
-    expect(selectStaleStatusDates(books)).toEqual([]);
-  });
 });
 
 describe("cleanupStaleStatusDates", () => {

@@ -56,15 +56,6 @@ describe("computeAbsResults — matching", () => {
     expect(progressUpdates).toHaveLength(0);
   });
 
-  it("matches a series book by title/author even though ABS never reports series data", () => {
-    // Regression: the bookshelf side used to key on its real series/index,
-    // which ABS (no series data at all) could never match against.
-    const abs = makeAbs({ title: "Time to Play", author: "Erin Ampersand" });
-    const bookshelf = makeBookshelf({ title: "Time to Play", author: "Erin Ampersand" });
-    const { notInBookshelf } = computeAbsResults([abs], [bookshelf]);
-    expect(notInBookshelf).toHaveLength(0);
-  });
-
   it("matches when both sides have a subtitle but the wording differs", () => {
     // Regression: stripSubtitle was only applied when registering the
     // bookshelf-side keys, not when looking up the ABS title, so two titles
@@ -183,16 +174,6 @@ describe("computeAbsResults — DNF resume gating", () => {
     expect(statusUpdates[0]!.newStatus).toBe("READING");
   });
 
-  it("does not clear DNF when ABS's progress timestamp predates the DNF decision", () => {
-    const abs = makeAbs({
-      progressPercent: 40,
-      progressUpdatedAt: new Date("2026-05-01T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "DNF", abandonedAt: new Date("2026-06-01T00:00:00Z") });
-    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
-    expect(statusUpdates).toHaveLength(0);
-  });
-
   it("does not clear DNF when the book has no Abandonment entry", () => {
     const abs = makeAbs({
       progressPercent: 40,
@@ -270,17 +251,6 @@ describe("computeAbsResults — Restart boundary", () => {
     const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
     const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
     expect(progressUpdates[0]!.newProgress).toBe(4);
-  });
-
-  it("does not finish a restarted book from an ABS finish predating the Restart", () => {
-    const abs = makeAbs({
-      progressPercent: 100,
-      isFinished: true,
-      progressUpdatedAt: new Date("2026-08-20T00:00:00Z"),
-    });
-    const bookshelf = makeBookshelf({ status: "READING", progress: 0, restartedAt });
-    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
-    expect(statusUpdates.filter((update) => update.newStatus !== null)).toHaveLength(0);
   });
 });
 

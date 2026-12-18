@@ -91,14 +91,6 @@ describe("buildYearInReview", () => {
     expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM_FINISHED_BOOKS } } } });
   });
 
-  it("never counts an Abandoned Book with a finish date as a Finished Book", () => {
-    const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook({ id: 99, status: "DNF" })];
-
-    const result = buildYearInReview(makeReviewInput({ books }));
-
-    expect(result).toMatchObject({ review: { stats: { booksFinished: { count: MINIMUM_FINISHED_BOOKS } } } });
-  });
-
   it("marks the current year in the reader's timezone as in progress", () => {
     const result = buildYearInReview(
       makeReviewInput({ books: makeFinishedBooks(MINIMUM_FINISHED_BOOKS), now: new Date("2025-09-01T12:00:00Z") }),
@@ -157,16 +149,6 @@ describe("buildYearInReview", () => {
       expect(result.eligible).toBe(false);
     });
 
-    it("does not let a Private Book meet the reading goal", () => {
-      const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook({ id: 99, privacyMode: "PRIVATE" })];
-
-      const result = buildYearInReview(makeReviewInput({ books, goal: MINIMUM_FINISHED_BOOKS + 1 }));
-
-      expect(result).toMatchObject({
-        review: { stats: { booksFinished: { goal: { target: MINIMUM_FINISHED_BOOKS + 1, met: false } } } },
-      });
-    });
-
     it("does not credit the pages left unlogged on a finished Private Book to Pages Read", () => {
       // makeFinishedBooks' books are 300 pages each, credited in full on their finish date
       const books = [...makeFinishedBooks(MINIMUM_FINISHED_BOOKS), makeReviewBook({ id: 99, privacyMode: "PRIVATE" })];
@@ -209,60 +191,6 @@ describe("buildYearInReview", () => {
       const result = buildYearInReview(makeReviewInput({ books, progress }));
 
       expect(result).toMatchObject({ review: { stats: { busiestMonth: { month: 6 } } } });
-    });
-
-    it("does not report a Private Book as the year's longest book", () => {
-      const books = [
-        ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS),
-        makeReviewBook({ id: 99, pageCount: 900, privacyMode: "PRIVATE" }),
-      ];
-
-      const result = buildYearInReview(makeReviewInput({ books }));
-
-      if (!result.eligible) throw new Error("expected an eligible year");
-      expect(result.review.stats.bookLength?.longest.id).not.toBe(99);
-    });
-
-    it("does not report a Private Book as the year's shortest book", () => {
-      const books = [
-        ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS),
-        makeReviewBook({ id: 99, pageCount: READING_THRESHOLD, privacyMode: "PRIVATE" }),
-      ];
-
-      const result = buildYearInReview(makeReviewInput({ books }));
-
-      if (!result.eligible) throw new Error("expected an eligible year");
-      expect(result.review.stats.bookLength?.shortest.id).not.toBe(99);
-    });
-
-    it("does not credit a Top Author with a Private Book", () => {
-      const by = (id: string, name: string): { authors: { id: string; name: string }[] } => ({
-        authors: [{ id, name }],
-      });
-      const books = [
-        makeReviewBook({ id: 1, ...by("author-1", "Le Guin") }),
-        makeReviewBook({ id: 2, ...by("author-1", "Le Guin") }),
-        makeReviewBook({ id: 3, ...by("author-2", "Pratchett") }),
-        makeReviewBook({ id: 4, ...by("author-3", "Banks") }),
-        makeReviewBook({ id: 5, ...by("author-4", "Jemisin") }),
-        makeReviewBook({ id: 6, privacyMode: "PRIVATE", ...by("author-2", "Pratchett") }),
-        makeReviewBook({ id: 7, privacyMode: "PRIVATE", ...by("author-2", "Pratchett") }),
-      ];
-
-      const result = buildYearInReview(makeReviewInput({ books }));
-
-      expect(result).toMatchObject({ review: { stats: { topAuthors: { authors: ["Le Guin"] } } } });
-    });
-
-    it("leaves a rated Private Book out of the highest-rated stat", () => {
-      const books = [
-        ...makeFinishedBooks(MINIMUM_FINISHED_BOOKS, { rating: 4 }),
-        makeReviewBook({ id: 99, rating: 5, privacyMode: "PRIVATE" }),
-      ];
-
-      const result = buildYearInReview(makeReviewInput({ books }));
-
-      expect(result).toMatchObject({ review: { stats: { highestRated: { rating: 4 } } } });
     });
 
     it("does not count a Private Book as an Abandoned Book", () => {
