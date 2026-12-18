@@ -443,7 +443,12 @@ export const readingProgressRouter = createTRPCRouter({
     }),
 
   getRecentReadingProgress: authedProcedure
-    .input(z.object({ sinceDays: z.number().int().positive().max(90).default(14) }))
+    .input(
+      z.object({
+        sinceDays: z.number().int().positive().max(90).default(14),
+        includePrivate: z.boolean().default(false),
+      }),
+    )
     .query(async ({ ctx, input }) => {
       const sinceDate = subDays(new Date(), input.sinceDays);
 
@@ -464,7 +469,7 @@ export const readingProgressRouter = createTRPCRouter({
         orderBy: { createdAt: "asc" },
       });
 
-      // Feeds the dashboard pages widgets, where private reading never counts (ADR 0003).
-      return recentProgress.filter((entry) => !isBookPrivate(entry.book));
+      // Feeds the dashboard pages widgets: private reading counts only when the toggle asks for it (ADR 0007).
+      return input.includePrivate ? recentProgress : recentProgress.filter((entry) => !isBookPrivate(entry.book));
     }),
 });

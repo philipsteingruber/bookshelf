@@ -1369,6 +1369,48 @@ describe("readingProgressRouter", () => {
       expect(result.map((entry) => entry.id)).toEqual(["public-entry"]);
     });
 
+    it("leaves out progress on books private through a Private Genre", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const publicEntry = createFakeReadingProgressWithBook({
+        id: "public-entry",
+        book: createFakeBook({ id: 1, privacyMode: "PUBLIC" }),
+        createdAt: subDays(new Date(), 2),
+      });
+      const genreEntry = createFakeReadingProgressWithBook({
+        id: "genre-entry",
+        book: createFakeBook({ id: 2, privacyMode: "AUTOMATIC", genres: [{ name: "Erotica", isPrivate: true }] }),
+        createdAt: subDays(new Date(), 1),
+      });
+
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([publicEntry, genreEntry]);
+
+      const result = await caller.getRecentReadingProgress({ includePrivate: false });
+
+      expect(result.map((entry) => entry.id)).toEqual(["public-entry"]);
+    });
+
+    it("keeps progress on Private Books when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(readingProgressRouter);
+
+      const markedEntry = createFakeReadingProgressWithBook({
+        id: "marked-entry",
+        book: createFakeBook({ id: 1, privacyMode: "PRIVATE" }),
+        createdAt: subDays(new Date(), 2),
+      });
+      const genreEntry = createFakeReadingProgressWithBook({
+        id: "genre-entry",
+        book: createFakeBook({ id: 2, privacyMode: "AUTOMATIC", genres: [{ name: "Erotica", isPrivate: true }] }),
+        createdAt: subDays(new Date(), 1),
+      });
+
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([markedEntry, genreEntry]);
+
+      const result = await caller.getRecentReadingProgress({ includePrivate: true });
+
+      expect(result.map((entry) => entry.id)).toEqual(["marked-entry", "genre-entry"]);
+    });
+
     describe("with a custom sinceDays", () => {
       afterEach(() => {
         vi.useRealTimers();

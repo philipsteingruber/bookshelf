@@ -1278,20 +1278,33 @@ describe("bookRouter", () => {
       expect(result.recentlyReadBooks[0]?.privacy).toEqual(expectedPrivacy);
     });
 
-    it("leaves Private Books out of the Up Next count even when includePrivate is set", async () => {
+    it("leaves Private Books out of the Up Next count by default", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
       vi.mocked(mockDb.book.count).mockResolvedValue(0);
 
-      await caller.getDashBoardBooks({ includePrivate: true });
+      await caller.getDashBoardBooks();
 
       expect(mockDb.book.count).toHaveBeenCalledWith({
         where: { status: "READ_NEXT", userId: expect.any(String), AND: [notPrivateBookWhere] },
       });
     });
 
-    it("leaves Private Books out of the Currently Reading count even when includePrivate is set", async () => {
+    it("leaves Private Books out of the Currently Reading count by default", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks();
+
+      expect(mockDb.book.count).toHaveBeenCalledWith({
+        where: { status: "READING", userId: expect.any(String), AND: [notPrivateBookWhere] },
+      });
+    });
+
+    it("counts Private Books in the Up Next count when includePrivate is set", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
@@ -1300,7 +1313,20 @@ describe("bookRouter", () => {
       await caller.getDashBoardBooks({ includePrivate: true });
 
       expect(mockDb.book.count).toHaveBeenCalledWith({
-        where: { status: "READING", userId: expect.any(String), AND: [notPrivateBookWhere] },
+        where: { status: "READ_NEXT", userId: expect.any(String), AND: [] },
+      });
+    });
+
+    it("counts Private Books in the Currently Reading count when includePrivate is set", async () => {
+      const { mockDb, caller } = createMockCaller(bookRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.book.count).mockResolvedValue(0);
+
+      await caller.getDashBoardBooks({ includePrivate: true });
+
+      expect(mockDb.book.count).toHaveBeenCalledWith({
+        where: { status: "READING", userId: expect.any(String), AND: [] },
       });
     });
   });

@@ -42,8 +42,9 @@ const Page = (): React.ReactElement => {
     recentlyReadBooks,
   } = useDashBoardData({ includePrivate: showPrivateBooks });
 
-  const { pagesToday, pagesYesterday, avgPagesPerDay, avgPagesPerWeek, pagesThisWeek, pagesLastWeek } =
-    useReadingStats();
+  const { pagesToday, pagesYesterday, avgPagesPerDay, avgPagesPerWeek, pagesThisWeek, pagesLastWeek } = useReadingStats(
+    { includePrivate: showPrivateBooks },
+  );
 
   const {
     currentGoal,
@@ -57,7 +58,7 @@ const Page = (): React.ReactElement => {
     isSettingGoal,
     setThreshold,
     isSettingThreshold,
-  } = useReadingGoals();
+  } = useReadingGoals({ includePrivate: showPrivateBooks });
 
   const breakPoint = useBreakPoint();
   // Lists are sized by the books returned, not the counts: the counts always leave out Private Books,
@@ -200,6 +201,7 @@ const Page = (): React.ReactElement => {
             </div>
           )}
         </div>
+        {showPrivateBooks && <p className="text-muted-foreground mb-2 text-sm">Includes private books</p>}
         <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:flex xl:gap-x-4">
           <ReadingGoalCard
             currentCount={booksReadThisYear}

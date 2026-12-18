@@ -658,9 +658,9 @@ export const bookRouter = createTRPCRouter({
               readingProgresses: { ...LATEST_READING_ROW_QUERY, select: { createdAt: true } },
             },
           }),
-          // The counts never include Private Books, whatever the lists show.
+          // The counts follow the lists: Private Books are in them only when asked for (ADR 0007).
           ctx.db.book.count({
-            where: { status: "READING", userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
+            where: { status: "READING", userId: ctx.currentUser.id, AND: listPrivacyFilters },
           }),
           ctx.db.book.findMany({
             where: { status: "READ_NEXT", userId: ctx.currentUser.id, AND: listPrivacyFilters },
@@ -669,7 +669,7 @@ export const bookRouter = createTRPCRouter({
             include: BOOK_WITH_PRIVACY_INCLUDE,
           }),
           ctx.db.book.count({
-            where: { status: "READ_NEXT", userId: ctx.currentUser.id, AND: [notPrivateBookWhere] },
+            where: { status: "READ_NEXT", userId: ctx.currentUser.id, AND: listPrivacyFilters },
           }),
           ctx.db.book.findMany({
             where: {

@@ -296,6 +296,44 @@ describe("userRouter", () => {
         expect(pagesReadIn(result, 2026)).toBe(20);
       });
 
+      it("leaves books marked private out of Pages Read when includePrivate is false", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
+        ]);
+
+        const result = await caller.getYearlyBookStats({ includePrivate: false });
+
+        expect(pagesReadIn(result, 2026)).toBe(20);
+      });
+
+      it("counts books marked private in Pages Read when includePrivate is true", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], { privacyMode: "PRIVATE" }),
+        ]);
+
+        const result = await caller.getYearlyBookStats({ includePrivate: true });
+
+        expect(pagesReadIn(result, 2026)).toBe(70);
+      });
+
+      it("counts books private through a Private Genre in Pages Read when includePrivate is true", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter, { mockUser: utcReader });
+        vi.mocked(mockDb.book.findMany).mockResolvedValue([
+          bookWithProgress(1, [{ createdAt: "2026-02-01T12:00:00Z", progress: 20 }]),
+          bookWithProgress(2, [{ createdAt: "2026-02-01T12:00:00Z", progress: 50 }], {
+            genres: [{ name: "Erotica", isPrivate: true }],
+          }),
+        ]);
+
+        const result = await caller.getYearlyBookStats({ includePrivate: true });
+
+        expect(pagesReadIn(result, 2026)).toBe(70);
+      });
+
       it("reports the current year's Pages Read equal to its Reading Calendar total", async () => {
         const books = [
           bookWithProgress(1, [
@@ -460,6 +498,26 @@ describe("userRouter", () => {
       expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 1 }]);
     });
 
+    it("counts Private Books in the books finished per year when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-06-15"), pageCount: 300, privacyMode: "PUBLIC" }),
+        withoutProgress({ status: "READ", finishedAt: new Date("2025-09-01"), pageCount: 300, privacyMode: "PRIVATE" }),
+        withoutProgress({
+          status: "READ",
+          finishedAt: new Date("2025-03-10"),
+          pageCount: 300,
+          privacyMode: "AUTOMATIC",
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ]);
+
+      const result = await caller.getYearlyBookStats({ includePrivate: true });
+
+      expect(result.booksFinishedByYear).toEqual([{ year: 2025, count: 3 }]);
+    });
+
     it("returns empty array when no finished books exist", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
 
@@ -524,6 +582,44 @@ describe("userRouter", () => {
       const result = await caller.getUserStats();
 
       expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1, isActiveToday: false });
+    });
+
+    it("counts progress on books marked private in the stats when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], { privacyMode: "PRIVATE" }),
+      ]);
+
+      const result = await caller.getUserStats({ includePrivate: true });
+
+      expect(result).toMatchObject({ totalPagesRead: 110, totalActiveDays: 2 });
+    });
+
+    it("counts progress on books private through a Private Genre in the stats when includePrivate is true", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], {
+          genres: [{ name: "Erotica", isPrivate: true }],
+        }),
+      ]);
+
+      const result = await caller.getUserStats({ includePrivate: true });
+
+      expect(result).toMatchObject({ totalPagesRead: 110, totalActiveDays: 2 });
+    });
+
+    it("leaves progress on Private Books out of the stats when includePrivate is false", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([
+        bookWithProgress(1, [{ createdAt: daysAgo(1), progress: 30 }]),
+        bookWithProgress(2, [{ createdAt: daysAgo(0), progress: 80 }], { privacyMode: "PRIVATE" }),
+      ]);
+
+      const result = await caller.getUserStats({ includePrivate: false });
+
+      expect(result).toMatchObject({ totalPagesRead: 30, totalActiveDays: 1 });
     });
 
     it("counts a Read book with no progress entries toward total pages read", async () => {
