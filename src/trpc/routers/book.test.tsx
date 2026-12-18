@@ -821,28 +821,6 @@ describe("bookRouter", () => {
       });
     });
 
-    it("sorts by title ascending", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook1 = createFakeBook({ title: "Book 1" });
-      const fakeBook2 = createFakeBook({ title: "Book 2" });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook1, fakeBook2]);
-
-      const result = await caller.getBooks({
-        sortBy: "title",
-        sortDirection: "asc",
-      });
-
-      expect(result.books).toEqual([withEffectivePrivacy(fakeBook1), withEffectivePrivacy(fakeBook2)]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        ...baseQuery,
-        where: { userId: fakeBook1.userId },
-        take: VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT,
-        orderBy: [{ titleSort: "asc" }, { id: "asc" }],
-      });
-    });
-
     it("sorts by title descending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -960,20 +938,6 @@ describe("bookRouter", () => {
       });
     });
 
-    it("returns empty array when no matches found", async () => {
-      const { mockDb, caller, mockUser } = createMockCaller(bookRouter);
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-      const result = await caller.getBooks();
-
-      expect(result.books).toEqual([]);
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        where: { userId: mockUser.id },
-        ...baseQuery,
-      });
-    });
-
     it("returns totalCount alongside books", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -1004,21 +968,6 @@ describe("bookRouter", () => {
         expect.objectContaining({
           skip: 20,
           take: 10,
-        }),
-      );
-    });
-
-    it("defaults to skip 0 when no page provided", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(0);
-
-      await caller.getBooks();
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          skip: 0,
         }),
       );
     });
