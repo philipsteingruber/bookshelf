@@ -90,6 +90,15 @@ export interface MetadataUpdate {
   newSeries: { name: string | null; index: number | null } | null;
 }
 
+// Book ids whose current series number must be cleared before any series write.
+// `Book` is unique on (seriesId, seriesIndex) and the sync writes one book at a
+// time, so when a series is renumbered a book moving to #N collides with a book
+// still holding #N. Postgres treats nulls as distinct, so clearing every moving
+// book's number first lets the per-book writes land in any order.
+export function bookIdsToClearSeriesIndex(metadataUpdates: MetadataUpdate[]): number[] {
+  return metadataUpdates.filter((u) => u.newSeries !== null).map((u) => u.bookshelfBook.id);
+}
+
 export interface RatingUpdate {
   calibreBook: CalibreBookSync;
   bookshelfBook: BookshelfBook;

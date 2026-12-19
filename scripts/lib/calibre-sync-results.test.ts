@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { abandonmentEntry } from "@/lib/reading/abandonment";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { computeResults, newBookHistory } from "./calibre-sync-results";
+import { computeResults, newBookHistory, bookIdsToClearSeriesIndex } from "./calibre-sync-results";
 import type { BookshelfBook } from "./calibre-sync-results";
 
 function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSync {
@@ -501,6 +501,66 @@ describe("computeResults — abandonments", () => {
     const bookshelf = makeBookshelf({ status: "DNF", progress: 40, abandonedAt: new Date("2026-06-01T00:00:00Z") });
     const { bookUpdates } = computeResults([calibre], [bookshelf]);
     expect(bookUpdates[0]!.recordAbandonment).toBe(false);
+  });
+});
+
+describe("bookIdsToClearSeriesIndex", () => {
+  it("clears the number of every book whose series number changes", () => {
+    const calibre = [
+      makeCalibре({ calibreId: 2, title: "Second Tide", seriesName: "Saltmarch", seriesIndex: 1 }),
+      makeCalibре({ calibreId: 3, title: "Third Tide", seriesName: "Saltmarch", seriesIndex: 2 }),
+    ];
+    const bookshelf = [
+      makeBookshelf({
+        id: 102,
+        calibreId: 2,
+        title: "Second Tide",
+        series: { id: "s", name: "Saltmarch" },
+        seriesIndex: 2,
+      }),
+      makeBookshelf({
+        id: 103,
+        calibreId: 3,
+        title: "Third Tide",
+        series: { id: "s", name: "Saltmarch" },
+        seriesIndex: 3,
+      }),
+    ];
+    const { metadataUpdates } = computeResults(calibre, bookshelf);
+    expect(bookIdsToClearSeriesIndex(metadataUpdates)).toEqual([102, 103]);
+  });
+
+  it("clears the number of a book that moves to another series at the same number", () => {
+    const calibre = [makeCalibре({ calibreId: 2, title: "Second Tide", seriesName: "Ironreach", seriesIndex: 2 })];
+    const bookshelf = [
+      makeBookshelf({
+        id: 102,
+        calibreId: 2,
+        title: "Second Tide",
+        series: { id: "s", name: "Saltmarch" },
+        seriesIndex: 2,
+      }),
+    ];
+    const { metadataUpdates } = computeResults(calibre, bookshelf);
+    expect(bookIdsToClearSeriesIndex(metadataUpdates)).toEqual([102]);
+  });
+
+  it("keeps the number of a book whose other metadata changes but whose series number does not", () => {
+    const calibre = [
+      makeCalibре({ calibreId: 2, title: "Second Tide (Revised)", seriesName: "Saltmarch", seriesIndex: 2 }),
+    ];
+    const bookshelf = [
+      makeBookshelf({
+        id: 102,
+        calibreId: 2,
+        title: "Second Tide",
+        series: { id: "s", name: "Saltmarch" },
+        seriesIndex: 2,
+      }),
+    ];
+    const { metadataUpdates } = computeResults(calibre, bookshelf);
+    expect(metadataUpdates).toHaveLength(1);
+    expect(bookIdsToClearSeriesIndex(metadataUpdates)).toEqual([]);
   });
 });
 
