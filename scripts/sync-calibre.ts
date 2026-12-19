@@ -27,6 +27,7 @@ import { toGenreNames } from "./lib/genre-allowlist";
 import {
   computeResults,
   newBookHistory,
+  seriesIndexesToRelease,
   type BookUpdate,
   type GenreUpdate,
   type MetadataUpdate,
@@ -336,6 +337,16 @@ async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, aband
 
 async function applyMetadataUpdates(metadataUpdates: MetadataUpdate[], userId: string): Promise<string[]> {
   const errors: string[] = [];
+  const releaseIds = seriesIndexesToRelease(metadataUpdates);
+  if (releaseIds.length > 0) {
+    try {
+      await prisma.book.updateMany({ where: { id: { in: releaseIds } }, data: { seriesIndex: null } });
+    } catch (err) {
+      // Not fatal: the per-book writes below still run, and any that collide
+      // are reported and retried on the next sync.
+      errors.push(`Failed to clear series numbers before renumbering: ${extractErrorMessage(err)}`);
+    }
+  }
   for (const {
     calibreBook,
     bookshelfBook,
