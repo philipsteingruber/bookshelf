@@ -88,9 +88,6 @@ export const creditBaselineRows = <TEntry extends KindEntry>(entries: TEntry[]):
 /** Prisma filter for the entries page credit is measured along: the database side of `creditBaselineRows`. */
 export const CREDIT_BASELINE_WHERE = kindWhere("isCreditBaseline") satisfies ReadingProgressWhereInput;
 
-/** Whether a reset to To Read or Read Next erases the entry: the in-memory side of `RESET_ERASED_WHERE`. */
-export const isErasedByReset = hasTrait("erasedByReset");
-
 /**
  * Prisma filter for the entries a reset to To Read or Read Next erases: logged progress and Restarts. Abandonments
  * stay, so a reset never takes an abandonment out of the year it happened in (ADR 0006).
