@@ -368,6 +368,25 @@ export function createMockCaller<
 }
 
 /**
+ * Builds a tRPC caller backed by a real database (the `prisma` of `createTestDatabase()`), for `*.db.test.ts`
+ * files. Seeds a user, signs the caller in as that user's Clerk id, and returns both. Call it twice with different
+ * `clerkId`s for a second user. Only the logger is a mock.
+ */
+export async function createDatabaseCaller<
+  TRouter extends {
+    createCaller: (ctx: { db: PrismaClient; auth: AuthType; logger: Logger }) => TCaller;
+  },
+  TCaller = ReturnType<TRouter["createCaller"]>,
+>(router: TRouter, prisma: PrismaClient, options: { clerkId?: string } = {}): Promise<{ caller: TCaller; user: User }> {
+  const clerkId = options.clerkId ?? "clerk-user-123";
+  const user = await prisma.user.create({
+    data: { clerkId, name: `User ${clerkId}`, email: `${clerkId}@example.com` },
+  });
+  const caller = router.createCaller(createMockContext(prisma, createMockLogger(), { clerkId })) as TCaller;
+  return { caller, user };
+}
+
+/**
  * Creates a mock TRPC client error for testing error handlers.
  *
  * @param code - The TRPC error code (e.g., "NOT_FOUND", "FORBIDDEN")

@@ -48,6 +48,8 @@ Leave untested: `main()` and anything calling `process.exit`; external API calls
 
 **Database tests.** When the behaviour depends on Postgres itself (a unique constraint, a cascade, transaction boundaries, the order writes land in), test it against a real database instead of mocking Prisma. Name the file `*.db.test.ts`: it runs in the `db` Vitest project, which gives each file its own in-process Postgres (PGlite) with the full schema. Create it with `createTestDatabase()` from `@/lib/test-database` in `beforeAll`, call `reset()` in `beforeEach` and `close()` in `afterAll`. The code under test takes the Prisma client as a parameter. Everything else stays a pure unit test: a database test costs about a second per file.
 
+To test a tRPC router against the same database, use `createDatabaseCaller(router, db.prisma)` from `@/lib/test-utils`. It seeds a user, signs the caller in as that user (mock logger) and returns `{ caller, user }`; pass a different `clerkId` for a second user. Assert on rows read back through `db.prisma`, not on Prisma calls. Example: `src/trpc/routers/book.db.test.ts`.
+
 ### Test structure
 
 - Co-located: `foo.ts` gets `foo.test.ts`. One `describe` per function or module.
