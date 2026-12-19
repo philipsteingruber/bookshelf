@@ -2,17 +2,13 @@ import "dotenv/config";
 
 import { parseArgs } from "node:util";
 
-import { extractErrorMessage } from "./lib/calibre-constants";
 import { DEFAULT_ABS_URL, resolveBookLibraryId } from "./lib/abs-client";
 import { readAbsSyncData } from "./lib/abs-sync-reader";
 import { exitOnError } from "./lib/script-exit";
 import { EXCLUDED_ABS_ITEM_IDS, partitionExcluded } from "./lib/sync-exclusions";
-import {
-  computeAbsResults,
-  type AbsProgressUpdate,
-  type AbsStatusUpdate,
-  type AbsSyncResults,
-} from "./lib/abs-sync-results";
+import { applyStatusUpdates } from "./lib/abs-sync-apply";
+import { computeAbsResults, type AbsSyncResults } from "./lib/abs-sync-results";
+import { applyProgressUpdates } from "./lib/sync-apply";
 import prisma from "@/lib/prisma";
 import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
@@ -81,43 +77,6 @@ function printApplySummary(results: AbsSyncResults, statusErrors: string[], prog
 }
 
 // ─── Apply ────────────────────────────────────────────────────────────────────
-
-async function applyStatusUpdates(statusUpdates: AbsStatusUpdate[]): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt } of statusUpdates) {
-    try {
-      const data: {
-        status?: "TO_READ" | "READING" | "READ" | "READ_NEXT" | "DNF";
-        startedAt?: Date;
-        finishedAt?: Date;
-      } = {};
-      if (newStatus !== null) data.status = newStatus;
-      if (newStartedAt !== null) data.startedAt = newStartedAt;
-      if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
-      await prisma.book.update({ where: { id: bookshelfBook.id }, data });
-    } catch (err) {
-      errors.push(`Failed to update "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
-async function applyProgressUpdates(progressUpdates: AbsProgressUpdate[], userId: string): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newProgress } of progressUpdates) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        await tx.readingProgress.create({
-          data: { userId, bookId: bookshelfBook.id, progress: newProgress },
-        });
-        await tx.book.update({ where: { id: bookshelfBook.id }, data: { progress: newProgress } });
-      });
-    } catch (err) {
-      errors.push(`Failed to log progress for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
 
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
@@ -202,8 +161,11 @@ async function main(): Promise<void> {
 
   let exitCode = 0;
   if (apply) {
-    const statusErrors = await applyStatusUpdates(results.statusUpdates.filter((u) => u.newStatus !== null));
-    const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
+    const statusErrors = await applyStatusUpdates(
+      prisma,
+      results.statusUpdates.filter((u) => u.newStatus !== null),
+    );
+    const progressErrors = await applyProgressUpdates(prisma, results.progressUpdates, user.id);
 
     printApplySummary(results, statusErrors, progressErrors);
 

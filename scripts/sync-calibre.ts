@@ -10,7 +10,7 @@ import { estimateKepubPageCount } from "@/lib/book";
 import prisma from "@/lib/prisma";
 import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
-import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
+import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB } from "./lib/calibre-constants";
 import {
   applyBookUpdates,
   applyCreates,
@@ -21,9 +21,10 @@ import {
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
 import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
-import { computeResults, type ProgressUpdate, type SyncResults } from "./lib/calibre-sync-results";
+import { computeResults, type SyncResults } from "./lib/calibre-sync-results";
 import { exitOnError } from "./lib/script-exit";
 import { makeScriptParser } from "./lib/script-parser";
+import { applyProgressUpdates } from "./lib/sync-apply";
 import { deriveStatus } from "./lib/sync-utils";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -225,30 +226,6 @@ async function uploadCover(coverPath: string | null): Promise<string | null> {
   }
 }
 
-async function applyProgressUpdates(progressUpdates: ProgressUpdate[], userId: string): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newProgress } of progressUpdates) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        await tx.readingProgress.create({
-          data: {
-            userId,
-            bookId: bookshelfBook.id,
-            progress: newProgress,
-          },
-        });
-        await tx.book.update({
-          where: { id: bookshelfBook.id },
-          data: { progress: newProgress },
-        });
-      });
-    } catch (err) {
-      errors.push(`Failed to log progress for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -352,7 +329,7 @@ async function main(): Promise<void> {
       const createErrors = await applyCreates(prisma, results.toCreate, user.id, pageCountMap, syncedAt, uploadCover);
       // Progress before status changes keeps the history in reading order: a book this run marks DNF after
       // reading further shows its progress row, then the Abandonment that ends that reading, dated after it.
-      const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
+      const progressErrors = await applyProgressUpdates(prisma, results.progressUpdates, user.id);
       const updateErrors = await applyBookUpdates(prisma, results.bookUpdates, user.id, new Date());
       const metadataErrors = await applyMetadataUpdates(prisma, results.metadataUpdates, user.id);
       const ratingErrors = await applyRatingUpdates(prisma, results.ratingUpdates);
