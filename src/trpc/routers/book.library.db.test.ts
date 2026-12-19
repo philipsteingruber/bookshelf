@@ -29,7 +29,7 @@ describe("bookRouter library listing against a real database", () => {
 
   type Caller = ReturnType<typeof bookRouter.createCaller>;
 
-  async function seedBook(userId: string, book: SeedBook): Promise<Book> {
+  async function seedLibraryBook(userId: string, book: SeedBook): Promise<Book> {
     return db.prisma.book.create({
       data: {
         title: book.title,
@@ -71,47 +71,47 @@ describe("bookRouter library listing against a real database", () => {
   describe("search", () => {
     it("matches a book by title, ignoring case", async () => {
       const { caller, user } = await setup();
-      await seedBook(user.id, { title: "The Lantern Road" });
-      await seedBook(user.id, { title: "Other Book" });
+      await seedLibraryBook(user.id, { title: "The Lantern Road" });
+      await seedLibraryBook(user.id, { title: "Other Book" });
 
       expect(await searchTitles("LANTERN", caller)).toEqual(["The Lantern Road"]);
     });
 
     it("matches a book by author, ignoring case", async () => {
       const { caller, user } = await setup();
-      await seedBook(user.id, { title: "First", author: "Ada Marsh" });
-      await seedBook(user.id, { title: "Second", author: "Zed Quill" });
+      await seedLibraryBook(user.id, { title: "First", author: "Ada Marsh" });
+      await seedLibraryBook(user.id, { title: "Second", author: "Zed Quill" });
 
       expect(await searchTitles("marsh", caller)).toEqual(["First"]);
     });
 
     it("matches a book by its series name, ignoring case", async () => {
       const { caller, user } = await setup();
-      await seedBook(user.id, { title: "First", series: "The Tide Cycle" });
-      await seedBook(user.id, { title: "Second", series: "Other Saga" });
+      await seedLibraryBook(user.id, { title: "First", series: "The Tide Cycle" });
+      await seedLibraryBook(user.id, { title: "Second", series: "Other Saga" });
 
       expect(await searchTitles("TIDE cycle", caller)).toEqual(["First"]);
     });
 
     it("matches a book by ISBN", async () => {
       const { caller, user } = await setup();
-      await seedBook(user.id, { title: "First", isbn: "9781234567897" });
-      await seedBook(user.id, { title: "Second", isbn: "9780000000002" });
+      await seedLibraryBook(user.id, { title: "First", isbn: "9781234567897" });
+      await seedLibraryBook(user.id, { title: "Second", isbn: "9780000000002" });
 
       expect(await searchTitles("567897", caller)).toEqual(["First"]);
     });
 
     it("matches a book by genre name, ignoring case", async () => {
       const { caller, user } = await setup();
-      await seedBook(user.id, { title: "First", genres: ["Horror", "Thriller"] });
-      await seedBook(user.id, { title: "Second", genres: ["Romance"] });
+      await seedLibraryBook(user.id, { title: "First", genres: ["Horror", "Thriller"] });
+      await seedLibraryBook(user.id, { title: "Second", genres: ["Romance"] });
 
       expect(await searchTitles("hORROR", caller)).toEqual(["First"]);
     });
 
     it("lists a book once when several of its genres match", async () => {
       const { caller, user } = await setup();
-      await seedBook(user.id, { title: "First", genres: ["Space Opera", "Space Western"] });
+      await seedLibraryBook(user.id, { title: "First", genres: ["Space Opera", "Space Western"] });
 
       const { books, totalCount } = await caller.getBooks({ search: "space" });
 
@@ -122,8 +122,8 @@ describe("bookRouter library listing against a real database", () => {
     it("leaves out another user's matching books", async () => {
       const { caller, user } = await setup();
       const { user: other } = await createDatabaseCaller(bookRouter, db.prisma, { clerkId: "clerk_other" });
-      await seedBook(user.id, { title: "Mine Lantern" });
-      await seedBook(other.id, { title: "Theirs Lantern" });
+      await seedLibraryBook(user.id, { title: "Mine Lantern" });
+      await seedLibraryBook(other.id, { title: "Theirs Lantern" });
 
       expect(await searchTitles("lantern", caller)).toEqual(["Mine Lantern"]);
     });
@@ -132,7 +132,7 @@ describe("bookRouter library listing against a real database", () => {
   describe("paging", () => {
     async function seedTiedBooks(userId: string, count: number): Promise<void> {
       for (let index = 1; index <= count; index++) {
-        await seedBook(userId, { title: `Tied ${index}`, rating: 4 });
+        await seedLibraryBook(userId, { title: `Tied ${index}`, rating: 4 });
       }
     }
 
@@ -152,7 +152,7 @@ describe("bookRouter library listing against a real database", () => {
     it("returns every matching book exactly once when paging through a search with tied sort values", async () => {
       const { caller, user } = await setup();
       await seedTiedBooks(user.id, 5);
-      await seedBook(user.id, { title: "Unrelated", rating: 4 });
+      await seedLibraryBook(user.id, { title: "Unrelated", rating: 4 });
 
       const seen: string[] = [];
       for (const page of [1, 2, 3]) {
@@ -167,6 +167,17 @@ describe("bookRouter library listing against a real database", () => {
       }
 
       expect(seen.toSorted()).toEqual(["Tied 1", "Tied 2", "Tied 3", "Tied 4", "Tied 5"]);
+    });
+
+    it("reports only the matching books in the total when a search term is given", async () => {
+      const { caller, user } = await setup();
+      await seedTiedBooks(user.id, 5);
+      await seedLibraryBook(user.id, { title: "Unrelated", rating: 4 });
+
+      const { books, totalCount } = await caller.getBooks({ search: "tied", limit: 2, page: 1 });
+
+      expect(books).toHaveLength(2);
+      expect(totalCount).toBe(5);
     });
 
     it("reports the total across all pages", async () => {

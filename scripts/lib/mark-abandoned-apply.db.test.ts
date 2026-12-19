@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Book } from "@/generated/prisma/client";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
-import { createDatabaseCaller } from "@/lib/test-utils";
+import { createDatabaseCaller, seedBook } from "@/lib/test-utils";
 import { bookRouter } from "@/trpc/routers/book";
 
 import { applyAbandonments } from "./mark-abandoned-apply";
@@ -25,17 +25,12 @@ describe("applyAbandonments against a real database", () => {
   // Two identical users each own one READING book with the same history, so the router can act on one
   // and the script's apply step on the other.
   async function seedReadingBook(userId: string, title: string, progress: number): Promise<Book> {
-    const book = await db.prisma.book.create({
-      data: {
-        title,
-        author: "Ada Marsh",
-        titleSort: title,
-        authorSort: "Marsh, Ada",
-        userId,
-        status: "READING",
-        progress,
-        startedAt,
-      },
+    const book = await seedBook(db.prisma, userId, {
+      title,
+      titleSort: title,
+      status: "READING",
+      progress,
+      startedAt,
     });
     await db.prisma.readingProgress.createMany({
       data: [
@@ -79,36 +74,63 @@ describe("applyAbandonments against a real database", () => {
     return { caller, routerUser, scriptUser };
   }
 
-  describe("reset", () => {
-    it("leaves the history rows and book fields the router leaves when a book moves to To Read", async () => {
-      const { caller, routerUser, scriptUser } = await setUp();
-      const viaRouter = await seedReadingBook(routerUser.id, "Tide One", 3);
-      const viaScript = await seedReadingBook(scriptUser.id, "Tide One", 3);
+  type Seeded = Awaited<ReturnType<typeof setUp>>;
 
-      await caller.updateReadingStatus({ bookId: viaRouter.id, newStatus: "TO_READ" });
-      await applyAbandonments(db.prisma, { dnfTargets: [], resetTargets: [viaScript] }, markedAt);
+  // Moves one of two identical books through the router and the other through the script's apply step.
+  async function resetBothWays(): Promise<{ viaRouter: Book; viaScript: Book }> {
+    const { caller, routerUser, scriptUser }: Seeded = await setUp();
+    const viaRouter = await seedReadingBook(routerUser.id, "Tide One", 3);
+    const viaScript = await seedReadingBook(scriptUser.id, "Tide One", 3);
+    await caller.updateReadingStatus({ bookId: viaRouter.id, newStatus: "TO_READ" });
+    await applyAbandonments(db.prisma, { dnfTargets: [], resetTargets: [viaScript] }, markedAt);
+    return { viaRouter, viaScript };
+  }
+
+  async function dnfBothWays(): Promise<{ viaRouter: Book; viaScript: Book }> {
+    const { caller, routerUser, scriptUser }: Seeded = await setUp();
+    const viaRouter = await seedReadingBook(routerUser.id, "Tide One", 60);
+    const viaScript = await seedReadingBook(scriptUser.id, "Tide One", 60);
+    await caller.updateReadingStatus({ bookId: viaRouter.id, newStatus: "DNF" });
+    await applyAbandonments(db.prisma, { dnfTargets: [viaScript], resetTargets: [] }, markedAt);
+    return { viaRouter, viaScript };
+  }
+
+  describe("reset", () => {
+    it("leaves the history rows the router leaves when a book moves to To Read", async () => {
+      const { viaRouter, viaScript } = await resetBothWays();
 
       expect(await historyOf(viaScript.id)).toEqual(await historyOf(viaRouter.id));
-      const { resetAt: scriptResetAt, ...scriptFields } = await bookFields(viaScript.id);
-      const { resetAt: routerResetAt, ...routerFields } = await bookFields(viaRouter.id);
+    });
+
+    it("leaves the book fields the router leaves when a book moves to To Read, apart from the reset date", async () => {
+      const { viaRouter, viaScript } = await resetBothWays();
+
+      const { resetAt: _scriptResetAt, ...scriptFields } = await bookFields(viaScript.id);
+      const { resetAt: _routerResetAt, ...routerFields } = await bookFields(viaRouter.id);
       expect(scriptFields).toEqual(routerFields);
-      expect(scriptResetAt).toBeInstanceOf(Date);
-      expect(routerResetAt).toBeInstanceOf(Date);
+    });
+
+    it("stamps the reset date as the router does", async () => {
+      const { viaRouter, viaScript } = await resetBothWays();
+
+      expect((await bookFields(viaScript.id)).resetAt).toBeInstanceOf(Date);
+      expect((await bookFields(viaRouter.id)).resetAt).toBeInstanceOf(Date);
     });
   });
 
   describe("DNF", () => {
-    it("records the Abandonment entry and book fields the router records, apart from the date", async () => {
-      const { caller, routerUser, scriptUser } = await setUp();
-      const viaRouter = await seedReadingBook(routerUser.id, "Tide One", 60);
-      const viaScript = await seedReadingBook(scriptUser.id, "Tide One", 60);
+    const withoutDates = (rows: HistoryRow[]): Pick<HistoryRow, "progress" | "kind">[] =>
+      rows.map(({ progress, kind }) => ({ progress, kind }));
 
-      await caller.updateReadingStatus({ bookId: viaRouter.id, newStatus: "DNF" });
-      await applyAbandonments(db.prisma, { dnfTargets: [viaScript], resetTargets: [] }, markedAt);
+    it("records the Abandonment entry the router records, apart from the date", async () => {
+      const { viaRouter, viaScript } = await dnfBothWays();
 
-      const withoutDates = (rows: HistoryRow[]): Pick<HistoryRow, "progress" | "kind">[] =>
-        rows.map(({ progress, kind }) => ({ progress, kind }));
       expect(withoutDates(await historyOf(viaScript.id))).toEqual(withoutDates(await historyOf(viaRouter.id)));
+    });
+
+    it("leaves the book fields the router leaves when a book is marked DNF", async () => {
+      const { viaRouter, viaScript } = await dnfBothWays();
+
       expect(await bookFields(viaScript.id)).toEqual(await bookFields(viaRouter.id));
     });
 

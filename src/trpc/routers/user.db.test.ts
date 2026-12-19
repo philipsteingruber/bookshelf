@@ -3,7 +3,7 @@ import type z from "zod";
 
 import type { importJSONSchema } from "@/lib/schemas";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
-import { createDatabaseCaller } from "@/lib/test-utils";
+import { createDatabaseCaller, seedBook } from "@/lib/test-utils";
 
 import { userRouter } from "./user";
 
@@ -88,8 +88,8 @@ describe("userRouter.importData against a real database", () => {
 
   const nothingSaved = { books: 0, progress: 0, genres: 0, goals: 0 };
 
-  describe("when the file fails validation partway", () => {
-    it("saves no books, progress entries, genres or goals when a later book is invalid", async () => {
+  describe("when the file fails validation", () => {
+    it("rejects the file before writing anything when a later book is invalid", async () => {
       const { caller } = await createDatabaseCaller(userRouter, db.prisma);
       const file = importFile({ books: [exportedBook(1), exportedBook(2, { title: "" })] });
 
@@ -99,7 +99,9 @@ describe("userRouter.importData against a real database", () => {
 
       expect(await rowCounts()).toEqual(nothingSaved);
     });
+  });
 
+  describe("when a write fails partway", () => {
     it("rolls back every earlier write when the last goal is one the database rejects", async () => {
       const { caller } = await createDatabaseCaller(userRouter, db.prisma);
       // A year beyond the column's integer range passes validation and only fails once the goal is written, after
@@ -143,14 +145,11 @@ describe("userRouter.importData against a real database", () => {
 
     it("keeps the books the user already had", async () => {
       const { caller, user } = await createDatabaseCaller(userRouter, db.prisma);
-      await db.prisma.book.create({
-        data: {
-          userId: user.id,
-          title: "Old Tide",
-          titleSort: "Old Tide",
-          author: "Zed Quill",
-          authorSort: "Quill, Zed",
-        },
+      await seedBook(db.prisma, user.id, {
+        title: "Old Tide",
+        titleSort: "Old Tide",
+        author: "Zed Quill",
+        authorSort: "Quill, Zed",
       });
 
       await caller
