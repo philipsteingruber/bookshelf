@@ -40,7 +40,7 @@ Design for testability first. When a function cannot be imported without side ef
 - Script entry points (`main()`) stay untested; their logic lives in `scripts/lib/` and is tested there.
 - Pure functions (data transformation, parsing, status derivation, normalisation) are the primary test target and need no mocking.
 - A function that needs more than one or two mocked dependencies is doing too much: split it.
-- Side effects (SQLite, Prisma, HTTP APIs, filesystem, container start/stop) sit at the outer layer.
+- Side effects (SQLite, Prisma, HTTP APIs, filesystem, container start/stop) sit at the outer layer. The exception is Prisma writes whose behaviour depends on Postgres itself: they live in `scripts/lib/` too, take the client as a parameter, and get a database test (below).
 
 Test: status and outcome derivation, parsing and normalisation, validation rules (ISBN format, composite keys).
 
