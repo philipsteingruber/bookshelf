@@ -48,12 +48,15 @@ describe("applyAbandonments against a real database", () => {
     return book;
   }
 
-  async function historyOf(bookId: number) {
+  type HistoryRow = { progress: number; kind: string; createdAt: Date };
+  type BookFields = Pick<Book, "status" | "progress" | "startedAt" | "finishedAt" | "resetAt">;
+
+  async function historyOf(bookId: number): Promise<HistoryRow[]> {
     const rows = await db.prisma.readingProgress.findMany({ where: { bookId }, orderBy: { createdAt: "asc" } });
     return rows.map(({ progress, kind, createdAt }) => ({ progress, kind, createdAt }));
   }
 
-  async function bookFields(bookId: number) {
+  async function bookFields(bookId: number): Promise<BookFields> {
     const {
       status,
       progress,
@@ -66,7 +69,11 @@ describe("applyAbandonments against a real database", () => {
     return { status, progress, startedAt: started, finishedAt, resetAt };
   }
 
-  async function setUp() {
+  async function setUp(): Promise<{
+    caller: Awaited<ReturnType<typeof createDatabaseCaller<typeof bookRouter>>>["caller"];
+    routerUser: { id: string };
+    scriptUser: { id: string };
+  }> {
     const { caller, user: routerUser } = await createDatabaseCaller(bookRouter, db.prisma, { clerkId: "clerk-router" });
     const { user: scriptUser } = await createDatabaseCaller(bookRouter, db.prisma, { clerkId: "clerk-script" });
     return { caller, routerUser, scriptUser };
@@ -99,7 +106,7 @@ describe("applyAbandonments against a real database", () => {
       await caller.updateReadingStatus({ bookId: viaRouter.id, newStatus: "DNF" });
       await applyAbandonments(db.prisma, { dnfTargets: [viaScript], resetTargets: [] }, markedAt);
 
-      const withoutDates = (rows: Awaited<ReturnType<typeof historyOf>>) =>
+      const withoutDates = (rows: HistoryRow[]): Pick<HistoryRow, "progress" | "kind">[] =>
         rows.map(({ progress, kind }) => ({ progress, kind }));
       expect(withoutDates(await historyOf(viaScript.id))).toEqual(withoutDates(await historyOf(viaRouter.id)));
       expect(await bookFields(viaScript.id)).toEqual(await bookFields(viaRouter.id));
