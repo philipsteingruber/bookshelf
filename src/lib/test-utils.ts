@@ -2,7 +2,7 @@ import type { auth } from "@clerk/nextjs/server";
 import type { Logger } from "pino";
 import { vi } from "vitest";
 
-import type { PrismaClient, ReadingGoal, ReadingProgress, User } from "@/generated/prisma/client";
+import type { Book, Prisma, PrismaClient, ReadingGoal, ReadingProgress, User } from "@/generated/prisma/client";
 import type { PrivacyMode } from "@/generated/prisma/enums";
 import type { PrivacyGenre, PrivacyInput } from "@/lib/book";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
@@ -368,6 +368,35 @@ export function createMockCaller<
 }
 
 /**
+ * Inserts a user into a real database (the `prisma` of `createTestDatabase()`), for `*.db.test.ts` files. Call it
+ * with different `clerkId`s for several users.
+ */
+export function seedUser(prisma: PrismaClient, clerkId = "clerk-user-123"): Promise<User> {
+  return prisma.user.create({ data: { clerkId, name: `User ${clerkId}`, email: `${clerkId}@example.com` } });
+}
+
+/**
+ * Inserts a book owned by `userId` into a real database, for `*.db.test.ts` files. Any column can be overridden;
+ * give books of one user distinct titles, calibreIds or ISBNs where the test needs them apart.
+ */
+export function seedBook(
+  prisma: PrismaClient,
+  userId: string,
+  overrides: Partial<Prisma.BookUncheckedCreateInput> = {},
+): Promise<Book> {
+  return prisma.book.create({
+    data: {
+      title: "Tide 1",
+      titleSort: "tide 1",
+      author: "Ada Marsh",
+      authorSort: "marsh, ada",
+      ...overrides,
+      userId,
+    },
+  });
+}
+
+/**
  * Builds a tRPC caller backed by a real database (the `prisma` of `createTestDatabase()`), for `*.db.test.ts`
  * files. Seeds a user, signs the caller in as that user's Clerk id, and returns both. Call it twice with different
  * `clerkId`s for a second user. Only the logger is a mock.
@@ -379,9 +408,7 @@ export async function createDatabaseCaller<
   TCaller = ReturnType<TRouter["createCaller"]>,
 >(router: TRouter, prisma: PrismaClient, options: { clerkId?: string } = {}): Promise<{ caller: TCaller; user: User }> {
   const clerkId = options.clerkId ?? "clerk-user-123";
-  const user = await prisma.user.create({
-    data: { clerkId, name: `User ${clerkId}`, email: `${clerkId}@example.com` },
-  });
+  const user = await seedUser(prisma, clerkId);
   const caller = router.createCaller(createMockContext(prisma, createMockLogger(), { clerkId })) as TCaller;
   return { caller, user };
 }

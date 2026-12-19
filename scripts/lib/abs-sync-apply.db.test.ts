@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
+import { seedBook, seedUser } from "@/lib/test-utils";
 
 import { applyStatusUpdates } from "./abs-sync-apply";
 import type { AbsBookSync } from "./abs-sync-reader";
@@ -18,18 +19,9 @@ describe("applyStatusUpdates", () => {
     await db.close();
   });
 
-  async function seedBook(): Promise<BookshelfBookForAbs> {
-    const user = await db.prisma.user.create({ data: { clerkId: "c1", name: "A", email: "a@example.com" } });
-    const row = await db.prisma.book.create({
-      data: {
-        title: "Tide 1",
-        titleSort: "Tide 1",
-        author: "Ada Marsh",
-        authorSort: "Marsh, Ada",
-        userId: user.id,
-        status: "TO_READ",
-      },
-    });
+  async function seedAbsBook(): Promise<BookshelfBookForAbs> {
+    const user = await seedUser(db.prisma);
+    const row = await seedBook(db.prisma, user.id, { status: "TO_READ" });
     return {
       id: row.id,
       title: row.title,
@@ -64,7 +56,7 @@ describe("applyStatusUpdates", () => {
   }
 
   it("writes the status with the dates the sync reports", async () => {
-    const book = await seedBook();
+    const book = await seedAbsBook();
     const startedAt = new Date("2026-01-01T00:00:00Z");
     const finishedAt = new Date("2026-02-01T00:00:00Z");
 
@@ -78,7 +70,7 @@ describe("applyStatusUpdates", () => {
   });
 
   it("keeps a date the sync doesn't report", async () => {
-    const book = await seedBook();
+    const book = await seedAbsBook();
     const startedAt = new Date("2026-01-01T00:00:00Z");
     await db.prisma.book.update({ where: { id: book.id }, data: { startedAt } });
 
@@ -91,7 +83,7 @@ describe("applyStatusUpdates", () => {
   });
 
   it("updates the other books when one book can't be updated", async () => {
-    const book = await seedBook();
+    const book = await seedAbsBook();
 
     const errors = await applyStatusUpdates(db.prisma, [
       update(
