@@ -147,13 +147,17 @@ const ReadingProgressHistory = ({
                 return (
                   <TableRow key={row.id}>
                     <TableCell className="py-0.5 font-semibold">{formatRelativeDatePrecise(row.createdAt)}</TableCell>
-                    <TableCell className="py-0.5 text-center">
+                    {/* The badge spans the data columns; the pages column shows only from md up, and a column span
+                        can't follow a breakpoint, so each width gets its own cell */}
+                    <TableCell colSpan={2} className="py-0.5 text-center md:hidden">
                       <Badge variant="secondary">{MARKER_LABELS[row.kind]}</Badge>
                     </TableCell>
-                    <TableCell className="w-20 py-0.5" />
-                    <TableCell className="hidden py-0.5 md:table-cell" />
+                    <TableCell colSpan={3} className="hidden py-0.5 text-center md:table-cell">
+                      <Badge variant="secondary">{MARKER_LABELS[row.kind]}</Badge>
+                    </TableCell>
                     <TableCell className="py-0.5">
-                      {canDelete(row.id) && (
+                      {/* Without a delete button, a spacer keeps the row as tall as a progress row */}
+                      {canDelete(row.id) ? (
                         <Button
                           variant={"destructive"}
                           size={"icon"}
@@ -165,6 +169,8 @@ const ReadingProgressHistory = ({
                         >
                           <TrashIcon />
                         </Button>
+                      ) : (
+                        <div aria-hidden className="size-9" />
                       )}
                     </TableCell>
                   </TableRow>
