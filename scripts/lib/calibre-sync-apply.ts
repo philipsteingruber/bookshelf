@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@/generated/prisma/client";
+import type { ReadStatus } from "@/generated/prisma/enums";
 import {
   cleanupOrphanedSeries,
   computeAuthorFields,
@@ -7,10 +8,18 @@ import {
   syncBookGenres,
   upsertSeries,
 } from "@/lib/book";
+import { abandonmentEntry } from "@/lib/reading/abandonment";
 
 import { extractErrorMessage } from "./calibre-constants";
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { bookIdsToClearSeriesIndex, newBookHistory, type MetadataUpdate } from "./calibre-sync-results";
+import {
+  bookIdsToClearSeriesIndex,
+  newBookHistory,
+  type BookUpdate,
+  type GenreUpdate,
+  type MetadataUpdate,
+  type RatingUpdate,
+} from "./calibre-sync-results";
 import { toGenreNames } from "./genre-allowlist";
 import { deriveStatus } from "./sync-utils";
 
@@ -181,6 +190,68 @@ export async function applyCreates(
           ? `Series conflict: "${b.title}" — another book in "${b.seriesName}" already has index ${b.seriesIndex}. Fix the series index in Calibre and rerun.`
           : `Failed to create "${b.title}": ${extractErrorMessage(err)}`,
       );
+    }
+  }
+  return errors;
+}
+
+export async function applyBookUpdates(
+  db: PrismaClient,
+  bookUpdates: BookUpdate[],
+  userId: string,
+  abandonedAt: Date,
+): Promise<string[]> {
+  const errors: string[] = [];
+  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, recordAbandonment } of bookUpdates) {
+    try {
+      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
+      if (newStatus !== null) data.status = newStatus;
+      if (newStartedAt !== null) data.startedAt = newStartedAt;
+      if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
+
+      // Leaving DNF never deletes the book's Abandonment entries (ADR 0006); only marking it DNF adds one, carrying
+      // the book's progress as written.
+      await db.$transaction(async (tx) => {
+        const updated = await tx.book.update({ where: { id: bookshelfBook.id }, data });
+        if (recordAbandonment) {
+          await tx.readingProgress.create({
+            data: abandonmentEntry({ id: updated.id, userId, progress: updated.progress }, abandonedAt),
+          });
+        }
+      });
+    } catch (err) {
+      errors.push(`Failed to update "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
+    }
+  }
+  return errors;
+}
+
+export async function applyRatingUpdates(db: PrismaClient, ratingUpdates: RatingUpdate[]): Promise<string[]> {
+  const errors: string[] = [];
+  for (const { bookshelfBook, newRating } of ratingUpdates) {
+    try {
+      await db.book.update({ where: { id: bookshelfBook.id }, data: { rating: newRating } });
+    } catch (err) {
+      errors.push(`Failed to update rating for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
+    }
+  }
+  return errors;
+}
+
+// Replaces Genre links only; privacyMode is never touched by the sync (ADR 0003).
+export async function applyGenreUpdates(
+  db: PrismaClient,
+  genreUpdates: GenreUpdate[],
+  userId: string,
+): Promise<string[]> {
+  const errors: string[] = [];
+  for (const { bookshelfBook, newGenres } of genreUpdates) {
+    try {
+      await db.$transaction(async (tx) => {
+        await syncBookGenres(tx, newGenres, bookshelfBook.id, userId);
+      });
+    } catch (err) {
+      errors.push(`Failed to update genres for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
     }
   }
   return errors;

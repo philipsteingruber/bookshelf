@@ -6,25 +6,22 @@ import { parseArgs } from "node:util";
 
 import { put } from "@vercel/blob";
 
-import type { ReadStatus } from "@/generated/prisma/enums";
-import { estimateKepubPageCount, syncBookGenres } from "@/lib/book";
+import { estimateKepubPageCount } from "@/lib/book";
 import prisma from "@/lib/prisma";
-import { abandonmentEntry } from "@/lib/reading/abandonment";
 import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
-import { applyCreates, applyMetadataUpdates } from "./lib/calibre-sync-apply";
+import {
+  applyBookUpdates,
+  applyCreates,
+  applyGenreUpdates,
+  applyMetadataUpdates,
+  applyRatingUpdates,
+} from "./lib/calibre-sync-apply";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
 import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
-import {
-  computeResults,
-  type BookUpdate,
-  type GenreUpdate,
-  type ProgressUpdate,
-  type RatingUpdate,
-  type SyncResults,
-} from "./lib/calibre-sync-results";
+import { computeResults, type ProgressUpdate, type SyncResults } from "./lib/calibre-sync-results";
 import { exitOnError } from "./lib/script-exit";
 import { makeScriptParser } from "./lib/script-parser";
 import { deriveStatus } from "./lib/sync-utils";
@@ -228,59 +225,6 @@ async function uploadCover(coverPath: string | null): Promise<string | null> {
   }
 }
 
-async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, abandonedAt: Date): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, recordAbandonment } of bookUpdates) {
-    try {
-      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
-      if (newStatus !== null) data.status = newStatus;
-      if (newStartedAt !== null) data.startedAt = newStartedAt;
-      if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
-
-      // Leaving DNF never deletes the book's Abandonment entries (ADR 0006); only marking it DNF adds one, carrying
-      // the book's progress as written.
-      await prisma.$transaction(async (tx) => {
-        const updated = await tx.book.update({ where: { id: bookshelfBook.id }, data });
-        if (recordAbandonment) {
-          await tx.readingProgress.create({
-            data: abandonmentEntry({ id: updated.id, userId, progress: updated.progress }, abandonedAt),
-          });
-        }
-      });
-    } catch (err) {
-      errors.push(`Failed to update "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
-async function applyRatingUpdates(ratingUpdates: RatingUpdate[]): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newRating } of ratingUpdates) {
-    try {
-      await prisma.book.update({ where: { id: bookshelfBook.id }, data: { rating: newRating } });
-    } catch (err) {
-      errors.push(`Failed to update rating for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
-// Replaces Genre links only; privacyMode is never touched by the sync (ADR 0003).
-async function applyGenreUpdates(genreUpdates: GenreUpdate[], userId: string): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newGenres } of genreUpdates) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        await syncBookGenres(tx, newGenres, bookshelfBook.id, userId);
-      });
-    } catch (err) {
-      errors.push(`Failed to update genres for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
 async function applyProgressUpdates(progressUpdates: ProgressUpdate[], userId: string): Promise<string[]> {
   const errors: string[] = [];
   for (const { bookshelfBook, newProgress } of progressUpdates) {
@@ -409,10 +353,10 @@ async function main(): Promise<void> {
       // Progress before status changes keeps the history in reading order: a book this run marks DNF after
       // reading further shows its progress row, then the Abandonment that ends that reading, dated after it.
       const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
-      const updateErrors = await applyBookUpdates(results.bookUpdates, user.id, new Date());
+      const updateErrors = await applyBookUpdates(prisma, results.bookUpdates, user.id, new Date());
       const metadataErrors = await applyMetadataUpdates(prisma, results.metadataUpdates, user.id);
-      const ratingErrors = await applyRatingUpdates(results.ratingUpdates);
-      const genreErrors = await applyGenreUpdates(results.genreUpdates, user.id);
+      const ratingErrors = await applyRatingUpdates(prisma, results.ratingUpdates);
+      const genreErrors = await applyGenreUpdates(prisma, results.genreUpdates, user.id);
 
       printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, genreErrors, progressErrors);
 
