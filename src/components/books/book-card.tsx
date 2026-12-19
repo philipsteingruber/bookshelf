@@ -111,9 +111,8 @@ const BookCard = ({
           )}
           {showStatusButton && (
             <div className="flex items-center justify-between">
-              <div className="relative z-10">
-                <ReadingStatusDialog book={book} triggerClassName="w-24 rounded-sm" />
-              </div>
+              {/* Raised above the title link's overlay so clicks reach the button */}
+              <ReadingStatusDialog book={book} triggerClassName="relative z-10 w-24 rounded-sm" />
               <span
                 className={cn(
                   "text-muted-foreground pr-2 font-serif text-sm font-light",
