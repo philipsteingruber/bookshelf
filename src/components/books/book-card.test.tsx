@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { withEffectivePrivacy } from "@/lib/book";
@@ -7,11 +8,19 @@ import { createFakeBook } from "@/lib/test-utils";
 
 import BookCard, { CARD_GENRE_LIMIT, NARROW_CARD_GENRE_LIMIT } from "./book-card";
 
-vi.mock("@/trpc/client", () => ({
-  trpc: {
-    useUtils: () => ({ book: { getBook: { prefetch: vi.fn() } } }),
-  },
-}));
+vi.mock("@/trpc/client", () => {
+  const useMutation = (): { mutate: () => void; isPending: boolean } => ({ mutate: vi.fn(), isPending: false });
+  return {
+    trpc: {
+      useUtils: () => ({ book: { getBook: { prefetch: vi.fn() } } }),
+      book: {
+        updateReadingStatus: { useMutation },
+        updatePageCount: { useMutation },
+        updateRating: { useMutation },
+      },
+    },
+  };
+});
 
 const genres = (...names: string[]): PrivacyGenre[] => names.map((name) => ({ name, isPrivate: false }));
 
@@ -88,5 +97,35 @@ describe("BookCard", () => {
     renderCard([]);
 
     expect(screen.getByTestId("genre-row")).toBeInTheDocument();
+  });
+
+  describe("status button", () => {
+    const renderCardWithStatus = (): void => {
+      render(
+        <BookCard book={withEffectivePrivacy(createFakeBook({ status: "READING", genres: [] }))} showStatusButton />,
+      );
+    };
+
+    it("opens the reading status dialog when clicked", async () => {
+      renderCardWithStatus();
+
+      await userEvent.click(screen.getByRole("button", { name: "Reading" }));
+
+      expect(screen.getByRole("dialog", { name: "Change reading status" })).toBeInTheDocument();
+    });
+
+    // A button inside the card's link would follow it on click, and clicks in the portalled dialog bubble to it too
+    it("sits outside the link to the book's details page", () => {
+      renderCardWithStatus();
+
+      expect(screen.getByRole("button", { name: "Reading" }).closest("a")).toBeNull();
+    });
+
+    it("leaves the card linking to the book's details page", () => {
+      const book = createFakeBook({ status: "READING", genres: [] });
+      render(<BookCard book={withEffectivePrivacy(book)} showStatusButton />);
+
+      expect(screen.getByRole("link")).toHaveAttribute("href", `/books/${book.id}`);
+    });
   });
 });

@@ -21,9 +21,11 @@ import { trpc } from "@/trpc/client";
 
 interface ReadingStatusDialogProps {
   book: Book;
+  /** Classes for the trigger button, merged over its default full-width look. */
+  triggerClassName?: string;
 }
 
-const ReadingStatusDialog = ({ book }: ReadingStatusDialogProps): React.ReactElement => {
+const ReadingStatusDialog = ({ book, triggerClassName }: ReadingStatusDialogProps): React.ReactElement => {
   const statusOptions = (["TO_READ", "READ_NEXT", "READING", "READ", "DNF"] as const).filter((status) =>
     isStatusTransitionAllowed(book.status, status),
   );
@@ -73,7 +75,9 @@ const ReadingStatusDialog = ({ book }: ReadingStatusDialogProps): React.ReactEle
       }}
     >
       <DialogTrigger asChild>
-        <Button className={cn(getStatusButtonStyle(book.status), "h-8 w-full cursor-pointer rounded-md")}>
+        <Button
+          className={cn(getStatusButtonStyle(book.status), "h-8 w-full cursor-pointer rounded-md", triggerClassName)}
+        >
           {parseReadStatus(book.status)}
         </Button>
       </DialogTrigger>
