@@ -17,7 +17,8 @@ describe("bookRouter against a real database", () => {
     await db.close();
   });
 
-  const bookInput = (overrides: { title?: string; author?: string; series?: string; seriesIndex?: number } = {}) => ({
+  type BookInput = { title: string; author: string; publishedYear: number; series?: string; seriesIndex?: number };
+  const bookInput = (overrides: Partial<BookInput> = {}): BookInput => ({
     title: "Tide One",
     author: "Ada Marsh",
     publishedYear: 2020,
