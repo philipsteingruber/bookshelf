@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import type { Book, User } from "@/generated/prisma/client";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
 import { createDatabaseCaller } from "@/lib/test-utils";
 
@@ -26,7 +27,9 @@ describe("bookRouter library listing against a real database", () => {
     rating?: number;
   };
 
-  async function seedBook(userId: string, book: SeedBook) {
+  type Caller = ReturnType<typeof bookRouter.createCaller>;
+
+  async function seedBook(userId: string, book: SeedBook): Promise<Book> {
     return db.prisma.book.create({
       data: {
         title: book.title,
@@ -56,12 +59,12 @@ describe("bookRouter library listing against a real database", () => {
     });
   }
 
-  async function searchTitles(search: string, caller: Awaited<ReturnType<typeof setup>>["caller"]) {
+  async function searchTitles(search: string, caller: Caller): Promise<string[]> {
     const { books } = await caller.getBooks({ search });
     return books.map((book) => book.title);
   }
 
-  async function setup() {
+  async function setup(): Promise<{ caller: Caller; user: User }> {
     return createDatabaseCaller(bookRouter, db.prisma);
   }
 
@@ -127,7 +130,7 @@ describe("bookRouter library listing against a real database", () => {
   });
 
   describe("paging", () => {
-    async function seedTiedBooks(userId: string, count: number) {
+    async function seedTiedBooks(userId: string, count: number): Promise<void> {
       for (let index = 1; index <= count; index++) {
         await seedBook(userId, { title: `Tied ${index}`, rating: 4 });
       }
