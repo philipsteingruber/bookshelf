@@ -27,7 +27,8 @@ Code that imports `src/env.ts` validates the environment at load time. Set `SKIP
 A worktree has no `.env`, and it stays that way. Leave `.env*` files unread.
 
 - **Schema changes:** edit `prisma/schema.prisma` and regenerate the client. The maintainer runs `prisma db push`; see `docs/agents/schema-changes.md` for the rollout order.
-- **Scripts:** the `scripts/` entry points (sync, backfill, cleanup, enrich, seed) run against a real database or the Calibre/CWA files. Write and test their pure logic in `scripts/lib/`; the maintainer runs the scripts.
+- **Scripts:** the `scripts/` entry points (sync, backfill, cleanup, enrich, seed) run against a real database or the Calibre/CWA files. Write and test their logic in `scripts/lib/`; the maintainer runs the scripts.
+- **Database tests are fine.** `*.db.test.ts` files run against an in-process Postgres (PGlite) that each test file creates and throws away. It needs no `.env` and never touches the real database. When to write one: `docs/agents/conventions.md`.
 
 Without `DATABASE_URL`, Prisma refuses `db push`, `migrate`, `db pull` and `studio` with "The datasource.url property is required". That error means the guardrail worked, not that setup is broken.
 

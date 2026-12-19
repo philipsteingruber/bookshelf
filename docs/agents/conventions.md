@@ -44,7 +44,9 @@ Design for testability first. When a function cannot be imported without side ef
 
 Test: status and outcome derivation, parsing and normalisation, validation rules (ISBN format, composite keys).
 
-Leave untested: `main()` and anything calling `process.exit`; direct DB or API calls (SQLite, Prisma, OpenLibrary, Google Books, Claude); plain JSON round-trips; one-line wrappers over a library.
+Leave untested: `main()` and anything calling `process.exit`; external API calls (OpenLibrary, Google Books, Claude); plain JSON round-trips; one-line wrappers over a library.
+
+**Database tests.** When the behaviour depends on Postgres itself (a unique constraint, a cascade, transaction boundaries, the order writes land in), test it against a real database instead of mocking Prisma. Name the file `*.db.test.ts`: it runs in the `db` Vitest project, which gives each file its own in-process Postgres (PGlite) with the full schema. Create it with `createTestDatabase()` from `@/lib/test-database` in `beforeAll`, call `reset()` in `beforeEach` and `close()` in `afterAll`. The code under test takes the Prisma client as a parameter. Everything else stays a pure unit test: a database test costs about a second per file.
 
 ### Test structure
 
