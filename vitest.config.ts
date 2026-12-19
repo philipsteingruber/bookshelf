@@ -11,6 +11,8 @@ const DOM_TESTS = [
   "src/components/year-in-review/story-keys.test.ts",
   "src/lib/theme/themes.test.ts",
 ];
+// Tests that run against a real in-process Postgres (PGlite), see src/lib/test-database.ts.
+const DB_TESTS = ["**/*.db.test.ts"];
 const EXCLUDE = [...configDefaults.exclude, ".next", ".dist", ".worktrees", ".claude/**"];
 
 export default defineConfig({
@@ -39,7 +41,16 @@ export default defineConfig({
           name: "node",
           environment: "node",
           include: ["**/*.{test,spec}.{ts,tsx}"],
-          exclude: [...EXCLUDE, ...DOM_TESTS],
+          exclude: [...EXCLUDE, ...DOM_TESTS, ...DB_TESTS],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "db",
+          environment: "node",
+          include: DB_TESTS,
+          globalSetup: ["./vitest.db-setup.ts"],
         },
       },
     ],
