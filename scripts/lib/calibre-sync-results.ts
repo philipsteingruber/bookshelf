@@ -95,7 +95,7 @@ export interface MetadataUpdate {
 // time, so when a series is renumbered a book moving to #N collides with a book
 // still holding #N. Postgres treats nulls as distinct, so clearing every moving
 // book's number first lets the per-book writes land in any order.
-export function seriesIndexesToRelease(metadataUpdates: MetadataUpdate[]): number[] {
+export function bookIdsToClearSeriesIndex(metadataUpdates: MetadataUpdate[]): number[] {
   return metadataUpdates.filter((u) => u.newSeries !== null).map((u) => u.bookshelfBook.id);
 }
 

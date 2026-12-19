@@ -27,7 +27,7 @@ import { toGenreNames } from "./lib/genre-allowlist";
 import {
   computeResults,
   newBookHistory,
-  seriesIndexesToRelease,
+  bookIdsToClearSeriesIndex,
   type BookUpdate,
   type GenreUpdate,
   type MetadataUpdate,
@@ -337,13 +337,19 @@ async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, aband
 
 async function applyMetadataUpdates(metadataUpdates: MetadataUpdate[], userId: string): Promise<string[]> {
   const errors: string[] = [];
-  const releaseIds = seriesIndexesToRelease(metadataUpdates);
-  if (releaseIds.length > 0) {
+  // Cleared in its own statement, not one transaction with the writes below,
+  // so one bad book can't block every other book's metadata update. A cleared
+  // book whose write then fails keeps a null number until the next sync, which
+  // still finds it by Calibre id or ISBN (a row matched only by composite key
+  // already has Calibre's series and number, so it is never cleared).
+  const clearIds = bookIdsToClearSeriesIndex(metadataUpdates);
+  if (clearIds.length > 0) {
     try {
-      await prisma.book.updateMany({ where: { id: { in: releaseIds } }, data: { seriesIndex: null } });
+      await prisma.book.updateMany({ where: { id: { in: clearIds } }, data: { seriesIndex: null } });
     } catch (err) {
       // Not fatal: the per-book writes below still run, and any that collide
-      // are reported and retried on the next sync.
+      // are reported and retried on the next sync. Throwing here would skip
+      // the rating, genre and progress updates that follow.
       errors.push(`Failed to clear series numbers before renumbering: ${extractErrorMessage(err)}`);
     }
   }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { abandonmentEntry } from "@/lib/reading/abandonment";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { computeResults, newBookHistory, seriesIndexesToRelease } from "./calibre-sync-results";
+import { computeResults, newBookHistory, bookIdsToClearSeriesIndex } from "./calibre-sync-results";
 import type { BookshelfBook } from "./calibre-sync-results";
 
 function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSync {
@@ -504,8 +504,8 @@ describe("computeResults — abandonments", () => {
   });
 });
 
-describe("seriesIndexesToRelease", () => {
-  it("releases the index of every book whose series number changes", () => {
+describe("bookIdsToClearSeriesIndex", () => {
+  it("clears the number of every book whose series number changes", () => {
     const calibre = [
       makeCalibре({ calibreId: 2, title: "Second Tide", seriesName: "Saltmarch", seriesIndex: 1 }),
       makeCalibре({ calibreId: 3, title: "Third Tide", seriesName: "Saltmarch", seriesIndex: 2 }),
@@ -527,10 +527,25 @@ describe("seriesIndexesToRelease", () => {
       }),
     ];
     const { metadataUpdates } = computeResults(calibre, bookshelf);
-    expect(seriesIndexesToRelease(metadataUpdates)).toEqual([102, 103]);
+    expect(bookIdsToClearSeriesIndex(metadataUpdates)).toEqual([102, 103]);
   });
 
-  it("keeps the index of a book whose other metadata changes but whose series number does not", () => {
+  it("clears the number of a book that moves to another series at the same number", () => {
+    const calibre = [makeCalibре({ calibreId: 2, title: "Second Tide", seriesName: "Ironreach", seriesIndex: 2 })];
+    const bookshelf = [
+      makeBookshelf({
+        id: 102,
+        calibreId: 2,
+        title: "Second Tide",
+        series: { id: "s", name: "Saltmarch" },
+        seriesIndex: 2,
+      }),
+    ];
+    const { metadataUpdates } = computeResults(calibre, bookshelf);
+    expect(bookIdsToClearSeriesIndex(metadataUpdates)).toEqual([102]);
+  });
+
+  it("keeps the number of a book whose other metadata changes but whose series number does not", () => {
     const calibre = [
       makeCalibре({ calibreId: 2, title: "Second Tide (Revised)", seriesName: "Saltmarch", seriesIndex: 2 }),
     ];
@@ -545,7 +560,7 @@ describe("seriesIndexesToRelease", () => {
     ];
     const { metadataUpdates } = computeResults(calibre, bookshelf);
     expect(metadataUpdates).toHaveLength(1);
-    expect(seriesIndexesToRelease(metadataUpdates)).toEqual([]);
+    expect(bookIdsToClearSeriesIndex(metadataUpdates)).toEqual([]);
   });
 });
 
