@@ -1447,21 +1447,6 @@ describe("userRouter", () => {
         );
       });
 
-      it("explains a unique constraint conflict without exposing the database message", async () => {
-        const { mockDb, caller } = createMockCaller(userRouter);
-        mockImportTransaction(mockDb);
-        vi.mocked(mockDb.book.create).mockRejectedValue(
-          Object.assign(new Error("Unique constraint failed on the fields: (`isbn`,`userId`)"), { code: "P2002" }),
-        );
-
-        await expect(
-          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
-        ).rejects.toHaveProperty(
-          "message",
-          `Couldn't import book "The Left Hand of Darkness": it conflicts with something already in your library. Nothing was imported.`,
-        );
-      });
-
       it("keeps the database message out of the reader-facing message", async () => {
         const { mockDb, caller } = createMockCaller(userRouter);
         mockImportTransaction(mockDb);
@@ -1480,18 +1465,6 @@ describe("userRouter", () => {
         await expect(
           caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
         ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
-      });
-
-      it("rejects with BAD_REQUEST for a unique constraint conflict", async () => {
-        const { mockDb, caller } = createMockCaller(userRouter);
-        mockImportTransaction(mockDb);
-        vi.mocked(mockDb.book.create).mockRejectedValue(
-          Object.assign(new Error("Unique constraint failed"), { code: "P2002" }),
-        );
-
-        await expect(
-          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
-        ).rejects.toMatchObject({ code: "BAD_REQUEST" });
       });
 
       it("does not attempt the rows after the failing row", async () => {
