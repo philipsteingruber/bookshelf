@@ -6,35 +6,25 @@ import { parseArgs } from "node:util";
 
 import { put } from "@vercel/blob";
 
-import type { ReadStatus } from "@/generated/prisma/enums";
-import {
-  computeAuthorFields,
-  createTitleSort,
-  estimateKepubPageCount,
-  syncBookAuthors,
-  syncBookGenres,
-  upsertSeries,
-} from "@/lib/book";
+import { estimateKepubPageCount } from "@/lib/book";
 import prisma from "@/lib/prisma";
-import { abandonmentEntry } from "@/lib/reading/abandonment";
 import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
-import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB, extractErrorMessage } from "./lib/calibre-constants";
-import { applyMetadataUpdates } from "./lib/calibre-sync-apply";
+import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB } from "./lib/calibre-constants";
+import {
+  applyBookUpdates,
+  applyCreates,
+  applyGenreUpdates,
+  applyMetadataUpdates,
+  applyRatingUpdates,
+} from "./lib/calibre-sync-apply";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
 import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
-import {
-  computeResults,
-  newBookHistory,
-  type BookUpdate,
-  type GenreUpdate,
-  type ProgressUpdate,
-  type RatingUpdate,
-  type SyncResults,
-} from "./lib/calibre-sync-results";
+import { computeResults, type SyncResults } from "./lib/calibre-sync-results";
 import { exitOnError } from "./lib/script-exit";
 import { makeScriptParser } from "./lib/script-parser";
+import { applyProgressUpdates } from "./lib/sync-apply";
 import { deriveStatus } from "./lib/sync-utils";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -236,154 +226,6 @@ async function uploadCover(coverPath: string | null): Promise<string | null> {
   }
 }
 
-async function applyCreates(
-  toCreate: CalibreBookSync[],
-  userId: string,
-  pageCountMap: Map<number, number>,
-  syncedAt: Date,
-): Promise<string[]> {
-  const errors: string[] = [];
-  for (const b of toCreate) {
-    try {
-      const coverUrl = await uploadCover(b.coverPath);
-      const seriesId = b.seriesName ? await upsertSeries(prisma, b.seriesName, userId) : null;
-      const derived = deriveStatus(b.readStatus, b.readPercent, b.dnf, b.isReadNext);
-      const initialProgress = b.readPercent ?? 0;
-
-      const authorNames = b.authors.map((a) => a.name);
-      const { author, authorSort } = computeAuthorFields(authorNames);
-
-      await prisma.$transaction(async (tx) => {
-        const created = await tx.book.create({
-          data: {
-            title: b.title,
-            titleSort: createTitleSort(b.title),
-            author,
-            authorSort,
-            seriesId,
-            seriesIndex: b.seriesIndex,
-            isbn: b.isbn,
-            calibreId: b.calibreId,
-            publishedYear: b.publishedYear,
-            summary: b.summary,
-            coverUrl,
-            pageCount: pageCountMap.get(b.calibreId) ?? null,
-            status: derived,
-            progress: initialProgress,
-            startedAt: b.datestarted,
-            finishedAt: derived === "READ" ? new Date() : null,
-            rating: b.rating !== null ? b.rating / 2 : null,
-            userId,
-          },
-        });
-
-        await syncBookAuthors(tx, authorNames, created.id, userId);
-        await syncBookGenres(tx, toGenreNames(b.tags), created.id, userId);
-
-        // Without a progress entry an imported in-progress/finished book would be
-        // invisible to the ReadingProgress-derived stats; a DNF one also gets its
-        // Abandonment entry. Created one by one to keep their order.
-        for (const entry of newBookHistory(
-          { id: created.id, userId, status: derived, progress: initialProgress },
-          syncedAt,
-        )) {
-          await tx.readingProgress.create({ data: entry });
-        }
-      });
-    } catch (err) {
-      const prismaErr = err as { code?: string; meta?: { target?: string | string[] } };
-      const target = prismaErr.meta?.target;
-      const targetStr = Array.isArray(target) ? target.join(",") : (target ?? "");
-      const isSeriesConflict =
-        prismaErr.code === "P2002" && targetStr.includes("seriesId") && targetStr.includes("seriesIndex");
-
-      errors.push(
-        isSeriesConflict
-          ? `Series conflict: "${b.title}" — another book in "${b.seriesName}" already has index ${b.seriesIndex}. Fix the series index in Calibre and rerun.`
-          : `Failed to create "${b.title}": ${extractErrorMessage(err)}`,
-      );
-    }
-  }
-  return errors;
-}
-
-async function applyBookUpdates(bookUpdates: BookUpdate[], userId: string, abandonedAt: Date): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newStatus, newStartedAt, newFinishedAt, recordAbandonment } of bookUpdates) {
-    try {
-      const data: { status?: ReadStatus; startedAt?: Date; finishedAt?: Date } = {};
-      if (newStatus !== null) data.status = newStatus;
-      if (newStartedAt !== null) data.startedAt = newStartedAt;
-      if (newFinishedAt !== null) data.finishedAt = newFinishedAt;
-
-      // Leaving DNF never deletes the book's Abandonment entries (ADR 0006); only marking it DNF adds one, carrying
-      // the book's progress as written.
-      await prisma.$transaction(async (tx) => {
-        const updated = await tx.book.update({ where: { id: bookshelfBook.id }, data });
-        if (recordAbandonment) {
-          await tx.readingProgress.create({
-            data: abandonmentEntry({ id: updated.id, userId, progress: updated.progress }, abandonedAt),
-          });
-        }
-      });
-    } catch (err) {
-      errors.push(`Failed to update "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
-async function applyRatingUpdates(ratingUpdates: RatingUpdate[]): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newRating } of ratingUpdates) {
-    try {
-      await prisma.book.update({ where: { id: bookshelfBook.id }, data: { rating: newRating } });
-    } catch (err) {
-      errors.push(`Failed to update rating for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
-// Replaces Genre links only; privacyMode is never touched by the sync (ADR 0003).
-async function applyGenreUpdates(genreUpdates: GenreUpdate[], userId: string): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newGenres } of genreUpdates) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        await syncBookGenres(tx, newGenres, bookshelfBook.id, userId);
-      });
-    } catch (err) {
-      errors.push(`Failed to update genres for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
-async function applyProgressUpdates(progressUpdates: ProgressUpdate[], userId: string): Promise<string[]> {
-  const errors: string[] = [];
-  for (const { bookshelfBook, newProgress } of progressUpdates) {
-    try {
-      await prisma.$transaction(async (tx) => {
-        await tx.readingProgress.create({
-          data: {
-            userId,
-            bookId: bookshelfBook.id,
-            progress: newProgress,
-          },
-        });
-        await tx.book.update({
-          where: { id: bookshelfBook.id },
-          data: { progress: newProgress },
-        });
-      });
-    } catch (err) {
-      errors.push(`Failed to log progress for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
-    }
-  }
-  return errors;
-}
-
 // ─── Entry point ──────────────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
@@ -484,14 +326,14 @@ async function main(): Promise<void> {
     if (apply) {
       // Calibre has no DNF date, so a book this run marks DNF is dated to the run (ADR 0006).
       const syncedAt = new Date();
-      const createErrors = await applyCreates(results.toCreate, user.id, pageCountMap, syncedAt);
+      const createErrors = await applyCreates(prisma, results.toCreate, user.id, pageCountMap, syncedAt, uploadCover);
       // Progress before status changes keeps the history in reading order: a book this run marks DNF after
       // reading further shows its progress row, then the Abandonment that ends that reading, dated after it.
-      const progressErrors = await applyProgressUpdates(results.progressUpdates, user.id);
-      const updateErrors = await applyBookUpdates(results.bookUpdates, user.id, new Date());
+      const progressErrors = await applyProgressUpdates(prisma, results.progressUpdates, user.id);
+      const updateErrors = await applyBookUpdates(prisma, results.bookUpdates, user.id, new Date());
       const metadataErrors = await applyMetadataUpdates(prisma, results.metadataUpdates, user.id);
-      const ratingErrors = await applyRatingUpdates(results.ratingUpdates);
-      const genreErrors = await applyGenreUpdates(results.genreUpdates, user.id);
+      const ratingErrors = await applyRatingUpdates(prisma, results.ratingUpdates);
+      const genreErrors = await applyGenreUpdates(prisma, results.genreUpdates, user.id);
 
       printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, genreErrors, progressErrors);
 

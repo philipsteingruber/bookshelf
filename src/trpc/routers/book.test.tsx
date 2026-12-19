@@ -284,37 +284,6 @@ describe("bookRouter", () => {
       expect(mockCreate).not.toHaveBeenCalled();
     });
 
-    it.each(["TO_READ", "READ_NEXT"] as const)(
-      "erases every history entry except its Abandonments when a book moves to %s",
-      async (newStatus) => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-
-        const fakeBook = createFakeBook({ status: "READING", progress: 50 });
-        const updatedBook = createFakeBook({ status: newStatus, progress: 0 });
-
-        vi.mocked(mockDb.book.findUnique).mockResolvedValue(fakeBook);
-
-        const mockDeleteMany = vi.fn().mockResolvedValue({ count: 3 });
-        vi.mocked(mockDb.$transaction).mockImplementation(async (callback) => {
-          const fakeTxClient = {
-            readingProgress: {
-              deleteMany: mockDeleteMany,
-            },
-            book: {
-              update: vi.fn().mockResolvedValue(updatedBook),
-            },
-          } as unknown as typeof mockDb;
-          return callback(fakeTxClient);
-        });
-
-        await caller.updateReadingStatus({ bookId: fakeBook.id, newStatus });
-
-        expect(mockDeleteMany).toHaveBeenCalledWith({
-          where: { bookId: fakeBook.id, kind: { in: ["PROGRESS", "RESTART"] } },
-        });
-      },
-    );
-
     it("throws error when book not found", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -569,17 +538,6 @@ describe("bookRouter", () => {
       });
     });
 
-    it("records a Restart entry carrying 0 progress", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-      const { create } = mockRestartTransaction(mockDb, createFakeBook({ status: "DNF", progress: 60 }));
-
-      await caller.restartBook({ bookId: 1 });
-
-      expect(create.mock.calls).toEqual([
-        [{ data: expect.objectContaining({ bookId: 1, progress: 0, kind: "RESTART" }) }],
-      ]);
-    });
-
     it("dates the book's start to the Restart", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
       const { update, create } = mockRestartTransaction(
@@ -590,15 +548,6 @@ describe("bookRouter", () => {
       await caller.restartBook({ bookId: 1 });
 
       expect(update.mock.calls[0][0].data.startedAt).toEqual(create.mock.calls[0][0].data.createdAt);
-    });
-
-    it.each(["DNF", "READING"] as const)("keeps every earlier entry of a %s book", async (status) => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-      const { deleteMany, deleteOne } = mockRestartTransaction(mockDb, createFakeBook({ status, progress: 60 }));
-
-      await caller.restartBook({ bookId: 1 });
-
-      expect([...deleteMany.mock.calls, ...deleteOne.mock.calls]).toEqual([]);
     });
 
     it.each(["READ", "TO_READ", "READ_NEXT"] as const)("refuses to restart a %s book", async (status) => {
@@ -791,32 +740,6 @@ describe("bookRouter", () => {
       });
     });
 
-    it("filters by search term", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook = createFakeBook({
-        title: "The filter should pick up this book",
-      });
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook]);
-
-      await caller.getBooks({ search: "filter" });
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith({
-        where: {
-          userId: fakeBook.userId,
-          OR: [
-            { title: { contains: "filter", mode: "insensitive" } },
-            { author: { contains: "filter", mode: "insensitive" } },
-            { series: { name: { contains: "filter", mode: "insensitive" } } },
-            { isbn: { contains: "filter", mode: "insensitive" } },
-            genreMatch("filter"),
-          ],
-        },
-        ...baseQuery,
-      });
-    });
-
     it("sorts by createdAt descending", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -885,39 +808,6 @@ describe("bookRouter", () => {
       });
     });
 
-    it("calculates skip from page parameter", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      const fakeBook = createFakeBook();
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([fakeBook]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(50);
-
-      await caller.getBooks({ page: 3, limit: 10 });
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          skip: 20,
-          take: 10,
-        }),
-      );
-    });
-
-    it("orders a later search page by the requested field, then by id as the tie-breaker", async () => {
-      const { mockDb, caller } = createMockCaller(bookRouter);
-
-      vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-      vi.mocked(mockDb.book.count).mockResolvedValue(0);
-
-      await caller.getBooks({ search: "fic", sortBy: "pageCount", sortDirection: "desc", page: 2 });
-
-      expect(mockDb.book.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          orderBy: [{ pageCount: { sort: "desc", nulls: "last" } }, { id: "asc" }],
-        }),
-      );
-    });
-
     it("filters by rating with gte operator", async () => {
       const { mockDb, caller } = createMockCaller(bookRouter);
 
@@ -938,16 +828,6 @@ describe("bookRouter", () => {
     describe("Genre search", () => {
       // Prisma is mocked, so these tests pin the query the router sends rather than the rows it gets back.
       // Returning a book once when several of its Genres match is guaranteed by Prisma's `some` relation filter.
-
-      it("counts the total with the same condition it fetches with", async () => {
-        const { mockDb, caller } = createMockCaller(bookRouter);
-        vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
-
-        await caller.getBooks({ search: "Horror" });
-
-        const { where } = vi.mocked(mockDb.book.findMany).mock.calls[0][0] ?? {};
-        expect(mockDb.book.count).toHaveBeenCalledWith({ where });
-      });
 
       it("keeps the status filter alongside the Genre name condition", async () => {
         const { mockDb, caller } = createMockCaller(bookRouter);

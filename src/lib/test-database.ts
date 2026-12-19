@@ -33,7 +33,9 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   const server = new PGLiteSocketServer({ db, port: 0, host: "127.0.0.1" });
   await server.start();
   const prisma = new PrismaClient({
-    adapter: new PrismaPg({ connectionString: `postgresql://postgres@${server.getServerConn()}/postgres` }),
+    // One connection only: pglite-socket serves a single client at a time, so a second pooled
+    // connection (opened by Promise.all or a query with includes) stalls until the first idles out.
+    adapter: new PrismaPg({ connectionString: `postgresql://postgres@${server.getServerConn()}/postgres`, max: 1 }),
   });
 
   return {

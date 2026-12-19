@@ -12,8 +12,19 @@ export default function setup(project: TestProject): void {
   const sql = execFileSync(
     prisma,
     ["migrate", "diff", "--from-empty", "--to-schema", "prisma/schema.prisma", "--script"],
-    { cwd: import.meta.dirname, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] },
+    {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "inherit"],
+      // Without a datasource URL, migrate diff prints nothing and still exits 0
+      // (a worktree has no environment file). It never connects, so any
+      // well-formed URL will do.
+      env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://unused@127.0.0.1:1/unused" },
+    },
   );
+  if (!sql.includes("CREATE TABLE")) {
+    throw new Error("prisma migrate diff returned no schema SQL; the db test project can't build its databases");
+  }
   project.provide("schemaSql", sql);
 }
 
