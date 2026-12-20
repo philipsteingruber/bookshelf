@@ -6,7 +6,7 @@ import { Card, CardContent } from "../ui/card";
 
 export interface DashboardCardProps {
   header: string;
-  value: number;
+  value: number | string;
   footer: string;
   icon: LucideIcon;
   className?: string;
