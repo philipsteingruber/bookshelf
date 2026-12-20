@@ -60,4 +60,3 @@ export const periodParser = createParser({ parse: periodFromUrl, serialize: peri
   .withDefault(DEFAULT_PERIOD);
 
 export const statsSearchParams = { period: periodParser, genres: genresParser };
-export const serializeStatsUrl = createSerializer(statsSearchParams);
