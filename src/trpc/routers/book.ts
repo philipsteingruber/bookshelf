@@ -7,11 +7,10 @@ import { type Book, Prisma } from "@/generated/prisma/client";
 import { PrivacyMode, ReadStatus } from "@/generated/prisma/enums";
 import { type BookWhereInput } from "@/generated/prisma/internal/prismaNamespace";
 import {
-  cleanupOrphanedAuthors,
-  cleanupOrphanedSeries,
   computeAuthorFields,
   createBookWithAuthors,
   createTitleSort,
+  deleteBookWithCleanup,
   getEffectivePrivacy,
   isRestartable,
   isStatusTransitionAllowed,
@@ -469,37 +468,16 @@ export const bookRouter = createTRPCRouter({
     ctx.logger.debug({ bookId }, "Deleting book");
     const book = await requireOwnedBook(ctx, bookId);
 
-    // BookAuthor rows cascade-delete with the book (onDelete: Cascade), but
-    // the Author rows themselves don't — capture the linked ids first so we
-    // can clean up any left with no remaining books, same pattern as series.
-    const linkedAuthors = await ctx.db.bookAuthor.findMany({
-      where: { bookId },
-      select: { authorId: true },
-    });
-
     const deleteBookTimer = performanceLogger("DB: Delete book", 1000, ctx.logger);
 
     deleteBookTimer.start();
-    await ctx.db.book.delete({ where: { id: bookId } });
+    const cover = await deleteBookWithCleanup(ctx.db, bookId);
     deleteBookTimer.end({ bookId });
 
-    // Clean up orphaned series
-    if (book.seriesId) {
-      await cleanupOrphanedSeries(ctx.db, book.seriesId);
-    }
-
-    await cleanupOrphanedAuthors(
-      ctx.db,
-      linkedAuthors.map((a) => a.authorId),
-    );
-
-    if (book.coverUrl && isBlobUrl(book.coverUrl)) {
-      try {
-        await del(book.coverUrl);
-        ctx.logger.info({ url: book.coverUrl, bookId }, "Cover image deleted from Vercel Blob");
-      } catch (error) {
-        ctx.logger.error({ url: book.coverUrl, bookId, error }, "Failed to delete cover from Vercel Blob");
-      }
+    if (cover?.error) {
+      ctx.logger.error({ url: cover.url, bookId, error: cover.error }, "Failed to delete cover from Vercel Blob");
+    } else if (cover) {
+      ctx.logger.info({ url: cover.url, bookId }, "Cover image deleted from Vercel Blob");
     }
 
     ctx.logger.info({ bookId, title: book.title, author: book.author }, "Book deleted");
