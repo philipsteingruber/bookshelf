@@ -40,7 +40,7 @@ export const importJSONSchema = z.object({
       googleBooksUrl: emptyToNullUrl,
       review: z.string().nullable(),
       coverUrl: emptyToNullUrl,
-      isbn: z.string().nullable(),
+      isbn: emptyToNullString,
       // Optional: exports made before calibreId/resetAt were exported don't have them.
       calibreId: z.number().int().positive().nullable().optional(),
       series: z.string().min(1).nullable(),

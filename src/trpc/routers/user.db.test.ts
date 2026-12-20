@@ -118,9 +118,12 @@ describe("userRouter.importData against a real database", () => {
   });
 
   describe("when a later row hits a unique constraint", () => {
-    // Two books with an empty ISBN pass the importer's duplicate check (an empty ISBN counts as no ISBN) but clash
-    // on the unique (isbn, userId) index once both are written.
-    const clashingBooks = (): ImportBook[] => [exportedBook(1, { isbn: "" }), exportedBook(2, { isbn: "" })];
+    // The importer's duplicate check looks a series up by its raw name, but saving trims it. Two books at the same
+    // index of "Saga" and " Saga" pass the check and clash on the unique (seriesId, seriesIndex) index.
+    const clashingBooks = (): ImportBook[] => [
+      exportedBook(1, { series: "Saga", seriesIndex: 1 }),
+      exportedBook(2, { series: " Saga", seriesIndex: 1 }),
+    ];
 
     it("rejects the import with BAD_REQUEST naming the conflicting book", async () => {
       const { caller } = await createDatabaseCaller(userRouter, db.prisma);
