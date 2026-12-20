@@ -14,6 +14,7 @@ import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB } from "./lib/calibre-constants";
 import {
   applyBookUpdates,
   applyCreates,
+  applyDeletions,
   applyGenreUpdates,
   applyMetadataUpdates,
   applyRatingUpdates,
@@ -21,7 +22,7 @@ import {
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
 import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
-import { computeResults, type SyncResults } from "./lib/calibre-sync-results";
+import { computeResults, findDeletions, type Deletions, type SyncResults } from "./lib/calibre-sync-results";
 import { exitOnError } from "./lib/script-exit";
 import { makeScriptParser } from "./lib/script-parser";
 import { applyProgressUpdates } from "./lib/sync-apply";
@@ -58,7 +59,13 @@ async function computePageCounts(books: CalibreBookSync[]): Promise<Map<number, 
 
 // ─── Output ───────────────────────────────────────────────────────────────────
 
-function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<number, number>): void {
+function printResults(
+  results: SyncResults,
+  deletions: Deletions | null,
+  apply: boolean,
+  willDelete: boolean,
+  pageCountMap: Map<number, number>,
+): void {
   const mode = apply ? "APPLYING" : "DRY RUN";
   console.log(`\n=== Calibre Sync — ${mode} ===\n`);
 
@@ -157,6 +164,23 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
     console.log(`  • ${formatBook(b.title, b.author, b.series?.name ?? null, b.seriesIndex)}`);
   }
 
+  if (deletions === null) {
+    console.log("\nDeletion skipped: Calibre returned no books.");
+  } else {
+    console.log(`\n${willDelete ? "DELETED" : "WOULD DELETE"} (${deletions.deletable.length})`);
+    for (const b of deletions.deletable) {
+      console.log(
+        `  • ${formatBook(b.title, b.author, b.series?.name ?? null, b.seriesIndex)} [calibre ${b.calibreId}]`,
+      );
+    }
+    console.log(`\nNOT DELETED: has reading history (${deletions.blocked.length})`);
+    for (const b of deletions.blocked) {
+      console.log(
+        `  • ${formatBook(b.title, b.author, b.series?.name ?? null, b.seriesIndex)} [calibre ${b.calibreId}]`,
+      );
+    }
+  }
+
   if (!apply) {
     const pad = (n: number): string => String(n).padStart(3);
     const renameCount = results.metadataUpdates.filter((u) => u.newTitle !== null || u.newAuthor !== null).length;
@@ -172,12 +196,16 @@ function printResults(results: SyncResults, apply: boolean, pageCountMap: Map<nu
       console.log(`Skipped (no change):  ${pad(results.progressSkips.length)}`);
     }
     console.log(`Not in Calibre:       ${pad(results.notInCalibre.length)}`);
+    console.log(`Would delete:         ${pad(deletions?.deletable.length ?? 0)}`);
     console.log("\nRun with --apply to write changes.");
   }
 }
 
 function printApplySummary(
   results: SyncResults,
+  deletions: Deletions | null,
+  willDelete: boolean,
+  deleteErrors: string[],
   createErrors: string[],
   updateErrors: string[],
   metadataErrors: string[],
@@ -201,6 +229,12 @@ function printApplySummary(
     console.log(`Skipped (no change):  ${pad(results.progressSkips.length)}`);
   }
   console.log(`Not in Calibre:       ${pad(results.notInCalibre.length)}`);
+  const deletable = deletions?.deletable.length ?? 0;
+  if (willDelete) {
+    console.log(`Deleted:              ${pad(deletable - deleteErrors.length)}`);
+  } else {
+    console.log(`Would delete:         ${pad(deletable)} (pass --delete-missing to delete)`);
+  }
 }
 
 // ─── Apply ────────────────────────────────────────────────────────────────────
@@ -232,6 +266,8 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       apply: { type: "boolean", default: false },
+      // Deletes unread books whose Calibre book is gone; only together with --apply.
+      "delete-missing": { type: "boolean", default: false },
       "calibre-db": { type: "string", default: DEFAULT_CALIBRE_DB },
       "cwa-db": { type: "string", default: DEFAULT_CWA_DB },
       "user-email": { type: "string" },
@@ -239,6 +275,7 @@ async function main(): Promise<void> {
   });
 
   const apply = values.apply ?? false;
+  const deleteMissing = values["delete-missing"] ?? false;
   const calibreDbPath = (values["calibre-db"] as string | undefined) ?? DEFAULT_CALIBRE_DB;
   const cwaDbPath = (values["cwa-db"] as string | undefined) ?? DEFAULT_CWA_DB;
   const userEmail = (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
@@ -274,8 +311,11 @@ async function main(): Promise<void> {
   try {
     console.log(`Reading Calibre library from: ${calibreDbPath}`);
     console.log(`Reading CWA database from: ${cwaDbPath}`);
+    const allCalibreBooks = readCalibreSyncData(calibreDbPath, cwaDbPath);
+    // Every id in Calibre, sync exclusions included: an excluded book is still in Calibre, so it is never deleted.
+    const calibreIds = new Set(allCalibreBooks.map((b) => b.calibreId));
     const { kept: calibreBooks, skipped: excludedCalibre } = partitionExcluded(
-      readCalibreSyncData(calibreDbPath, cwaDbPath),
+      allCalibreBooks,
       (b) => b.calibreId,
       EXCLUDED_CALIBRE_IDS,
     );
@@ -322,10 +362,14 @@ async function main(): Promise<void> {
         readingEntries: readingProgresses.map(({ kind, progress }) => ({ kind, progress })),
       })),
     );
+    const deletions = findDeletions(results.notInCalibre, calibreIds);
+    const willDelete = apply && deleteMissing && deletions !== null;
     const pageCountMap = await computePageCounts(results.toCreate);
-    printResults(results, apply, pageCountMap);
+    printResults(results, deletions, apply, willDelete, pageCountMap);
 
     if (apply) {
+      // Deletions first: an orphan's series slot or ISBN is then free before the re-imported book claims it below.
+      const deleteErrors = willDelete ? await applyDeletions(prisma, deletions.deletable) : [];
       // Calibre has no DNF date, so a book this run marks DNF is dated to the run (ADR 0006).
       const syncedAt = new Date();
       const createErrors = await applyCreates(prisma, results.toCreate, user.id, pageCountMap, syncedAt, uploadCover);
@@ -337,9 +381,21 @@ async function main(): Promise<void> {
       const ratingErrors = await applyRatingUpdates(prisma, results.ratingUpdates);
       const genreErrors = await applyGenreUpdates(prisma, results.genreUpdates, user.id);
 
-      printApplySummary(results, createErrors, updateErrors, metadataErrors, ratingErrors, genreErrors, progressErrors);
+      printApplySummary(
+        results,
+        deletions,
+        willDelete,
+        deleteErrors,
+        createErrors,
+        updateErrors,
+        metadataErrors,
+        ratingErrors,
+        genreErrors,
+        progressErrors,
+      );
 
       const allErrors = [
+        ...deleteErrors,
         ...createErrors,
         ...updateErrors,
         ...metadataErrors,
