@@ -1476,7 +1476,7 @@ describe("userRouter", () => {
           caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
         ).rejects.toMatchObject({
           code: "BAD_REQUEST",
-          message: expect.stringContaining("conflicts with something already in your library"),
+          message: `Couldn't import book "The Left Hand of Darkness": it conflicts with something already in your library. Nothing was imported.`,
         });
       });
 
