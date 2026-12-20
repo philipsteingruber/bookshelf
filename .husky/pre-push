@@ -22,10 +22,12 @@ mkdir -p .husky/logs
 echo "=== Tests: $(date) ===" > .husky/logs/test.log
 
 TEST_START=$(date +%s)
-pnpm test 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee -a .husky/logs/test.log
+# Cap Vitest's workers (docs/agents/worktrees.md): uncapped, the suite fills every thread, and under load from other
+# jobs the database tests time out creating their databases. A caller's own VITEST_MAX_WORKERS wins.
+VITEST_MAX_WORKERS="${VITEST_MAX_WORKERS:-3}" pnpm test 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee -a .husky/logs/test.log
 TEST_EXIT=${PIPESTATUS[0]}
 TEST_END=$(date +%s)
 
 echo "=== Duration: $((TEST_END - TEST_START)) seconds ===" >> .husky/logs/test.log
 
-exit $TEST_EXIT
+exit "$TEST_EXIT"
