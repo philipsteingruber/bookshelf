@@ -11,6 +11,7 @@ import {
   calculateYearlyStats,
   getQualifyingDays,
   getYearPositionInTimezone,
+  getYearRangeInTimezone,
   transformProgressHistory,
 } from "./reading-stats-utils";
 
@@ -702,5 +703,17 @@ describe("getYearPositionInTimezone", () => {
     const result = getYearPositionInTimezone(new Date("2028-12-31T12:00:00Z"), "UTC");
 
     expect(result).toEqual({ year: 2028, dayOfYear: 366, daysInYear: 366 });
+  });
+});
+
+describe("getYearRangeInTimezone", () => {
+  it("starts the year at local midnight on New Year's Day", () => {
+    // Midnight on 1 January 2026 in New York is 05:00 UTC
+    expect(getYearRangeInTimezone(2026, "America/New_York").start).toEqual(new Date("2026-01-01T05:00:00Z"));
+  });
+
+  it("ends the year where the next one starts in the reader's timezone", () => {
+    // Midnight on 1 January 2027 in Auckland is 11:00 UTC on 31 December
+    expect(getYearRangeInTimezone(2026, "Pacific/Auckland").end).toEqual(new Date("2026-12-31T11:00:00Z"));
   });
 });
