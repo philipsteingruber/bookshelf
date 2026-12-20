@@ -112,7 +112,9 @@ const PeriodPicker = ({
           </Button>
         )}
       </div>
-      <PopoverContent className="w-auto p-0" align="start">
+      {/* Choosing "Custom range" closes the Select, which hands focus back to its trigger just after the calendar
+          opens; dismissing on focus-out would close the calendar at once. A click outside or Escape still closes it. */}
+      <PopoverContent className="w-auto p-0" align="start" onFocusOutside={(event) => event.preventDefault()}>
         <Calendar
           mode="range"
           selected={draft}
