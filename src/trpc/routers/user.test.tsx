@@ -1467,6 +1467,19 @@ describe("userRouter", () => {
         ).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
       });
 
+      it("rejects a unique-constraint failure as a BAD_REQUEST conflict with the library", async () => {
+        const { mockDb, caller } = createMockCaller(userRouter);
+        mockImportTransaction(mockDb);
+        vi.mocked(mockDb.book.create).mockRejectedValue(Object.assign(new Error("unique"), { code: "P2002" }));
+
+        await expect(
+          caller.importData({ format: "csv", data: { books: [csvBookRow("READING")] } }),
+        ).rejects.toMatchObject({
+          code: "BAD_REQUEST",
+          message: expect.stringContaining("conflicts with something already in your library"),
+        });
+      });
+
       it("does not attempt the rows after the failing row", async () => {
         const { mockDb, caller } = createMockCaller(userRouter);
         mockImportTransaction(mockDb);
