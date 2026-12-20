@@ -52,6 +52,11 @@ describe("importJSONSchema", () => {
     expect(parsed.books[0]).not.toHaveProperty("rereadAt");
   });
 
+  it("reads an empty-string ISBN as no ISBN", () => {
+    const parsed = importJSONSchema.parse({ ...olderExport, books: [{ ...olderExport.books[0], isbn: "" }] });
+    expect(parsed.books[0]?.isbn).toBeNull();
+  });
+
   it("accepts an export made after the reading stats left the export format", () => {
     const { userStats: _userStats, ...currentExport } = olderExport;
     expect(importJSONSchema.safeParse(currentExport).success).toBe(true);
