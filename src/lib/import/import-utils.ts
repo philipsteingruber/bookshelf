@@ -28,11 +28,9 @@ export const findConflictingBook = async (
     if (byISBN) return byISBN;
   }
 
-  // upsertSeries saves the trimmed name, so look it up the same way.
-  const seriesName = book.series?.trim();
-  if (seriesName && book.seriesIndex) {
+  if (book.series && book.seriesIndex) {
     const seriesRecord = await tx.series.findUnique({
-      where: { name_userId: { name: seriesName, userId } },
+      where: { name_userId: { name: book.series, userId } },
     });
     if (seriesRecord) {
       const bySeries = await tx.book.findFirst({

@@ -57,6 +57,16 @@ describe("importJSONSchema", () => {
     expect(parsed.books[0]?.isbn).toBeNull();
   });
 
+  it("trims the whitespace around a series name", () => {
+    const parsed = importJSONSchema.parse({ ...olderExport, books: [{ ...olderExport.books[0], series: " Saga " }] });
+    expect(parsed.books[0]?.series).toBe("Saga");
+  });
+
+  it("reads a whitespace-only series name as no series", () => {
+    const parsed = importJSONSchema.parse({ ...olderExport, books: [{ ...olderExport.books[0], series: "  " }] });
+    expect(parsed.books[0]?.series).toBeNull();
+  });
+
   it("accepts an export made after the reading stats left the export format", () => {
     const { userStats: _userStats, ...currentExport } = olderExport;
     expect(importJSONSchema.safeParse(currentExport).success).toBe(true);
