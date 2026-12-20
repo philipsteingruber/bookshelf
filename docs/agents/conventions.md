@@ -66,3 +66,5 @@ Fix a pattern everywhere, not just the instance in front of you: grep for every 
 ## Commits
 
 Conventional commit messages, referencing the issue (`Refs #n` or `Closes #n`). Each commit is one logical change; split at file boundaries.
+
+Only docs-only commits (Markdown such as `GLOSSARY.md`, ADRs, `docs/`, `.out-of-scope/`) may be pushed straight to `master`. Everything else goes through a branch and a PR, because a direct push skips the required "Typecheck, lint, test & build" check.
