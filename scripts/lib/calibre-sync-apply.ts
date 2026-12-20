@@ -118,20 +118,17 @@ export async function applyMetadataUpdates(
 }
 
 type UniqueViolationMeta = {
-  target?: string | string[];
   driverAdapterError?: { cause?: { constraint?: { fields?: string[] } } };
 };
 
 // Column names of a unique-constraint violation (P2002), or null for any other
 // error. Under @prisma/adapter-pg the fields sit in meta.driverAdapterError and
-// come quoted; meta.target is the fallback for a client without an adapter.
-export function uniqueViolationFields(err: unknown): string[] | null {
+// come quoted.
+function uniqueViolationFields(err: unknown): string[] | null {
   const { code, meta } = err as { code?: string; meta?: UniqueViolationMeta };
   if (code !== "P2002") return null;
-  const adapterFields = meta?.driverAdapterError?.cause?.constraint?.fields;
-  if (adapterFields) return adapterFields.map((f) => f.replace(/"/g, ""));
-  const target = meta?.target;
-  return Array.isArray(target) ? target : target ? [target] : [];
+  const fields = meta?.driverAdapterError?.cause?.constraint?.fields ?? [];
+  return fields.map((f) => f.replace(/"/g, ""));
 }
 
 // Creates the books Calibre has and Bookshelf doesn't. Takes the client as a
