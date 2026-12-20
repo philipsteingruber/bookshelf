@@ -39,6 +39,19 @@ describe("resolvePeriod", () => {
   });
 });
 
+describe("resolvePeriod past today", () => {
+  it("shrinks a year that hasn't started to today", () => {
+    expect(resolvePeriod(2030, { today, earliest: null })).toEqual({ from: today, to: today });
+  });
+
+  it("shrinks a custom range that lies wholly after today to today", () => {
+    expect(resolvePeriod({ from: "2027-02-01", to: "2027-03-01" }, { today, earliest: null })).toEqual({
+      from: today,
+      to: today,
+    });
+  });
+});
+
 describe("periodSelectionSchema", () => {
   it("rejects a custom range whose first day is after its last day", () => {
     expect(periodSelectionSchema.safeParse({ from: "2025-04-05", to: "2025-02-03" }).success).toBe(false);

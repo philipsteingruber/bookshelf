@@ -50,14 +50,10 @@ export interface ResolvePeriodContext {
 
 const earlierKey = (a: string, b: string): string => (a <= b ? a : b);
 
-/** The days a selection covers. No Period runs past today. */
-export const resolvePeriod = (selection: PeriodSelection, { today, earliest }: ResolvePeriodContext): Period => {
-  if (typeof selection === "number") {
-    return { from: `${selection}-01-01`, to: earlierKey(`${selection}-12-31`, today) };
-  }
-  if (typeof selection === "object") {
-    return { from: selection.from, to: earlierKey(selection.to, today) };
-  }
+/** The days a selection covers, as chosen, before the cut-off at today. */
+const chosenDays = (selection: PeriodSelection, { today, earliest }: ResolvePeriodContext): Period => {
+  if (typeof selection === "number") return { from: `${selection}-01-01`, to: `${selection}-12-31` };
+  if (typeof selection === "object") return selection;
 
   switch (selection) {
     case "this-year":
@@ -65,6 +61,13 @@ export const resolvePeriod = (selection: PeriodSelection, { today, earliest }: R
     case "last-12-months":
       return { from: formatDateKey(addDays(subMonths(parseDateKey(today), 12), 1)), to: today };
     case "all-time":
-      return { from: earliest == null ? today : earlierKey(earliest, today), to: today };
+      return { from: earliest ?? today, to: today };
   }
+};
+
+/** The days a selection covers. No Period runs past today: one that starts after today is today alone. */
+export const resolvePeriod = (selection: PeriodSelection, context: ResolvePeriodContext): Period => {
+  const { from, to } = chosenDays(selection, context);
+  const end = earlierKey(to, context.today);
+  return { from: earlierKey(from, end), to: end };
 };
