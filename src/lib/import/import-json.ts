@@ -37,7 +37,6 @@ export const importFromJSON = async (
 
       if (existing) {
         results.skipped.books++;
-        bookIdMap.set(book.id, existing.id);
         return;
       }
 

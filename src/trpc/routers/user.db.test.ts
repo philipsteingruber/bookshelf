@@ -182,6 +182,80 @@ describe("userRouter.importData against a real database", () => {
       expect((await rowCounts()).books).toBe(2);
     });
 
+    it("adds no second copy of a book's progress entries", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      const file = importFile();
+      await caller.importData({ format: "json", data: { json: file } });
+      const before = await db.prisma.readingProgress.count();
+
+      await caller.importData({ format: "json", data: { json: file } });
+
+      expect(await db.prisma.readingProgress.count()).toBe(before);
+    });
+
+    it("reports the progress entries of a skipped book as skipped", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      const file = importFile();
+      await caller.importData({ format: "json", data: { json: file } });
+
+      const second = await caller.importData({ format: "json", data: { json: file } });
+
+      expect(second.created.progress).toBe(0);
+      expect(second.skipped.progress).toBe(1);
+    });
+
+    it("adds no second copy of a book's progress entries when the CSV import repeats", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      const csv = {
+        books: [
+          {
+            id: "1",
+            title: "Tide 1",
+            author: "Ada Marsh",
+            review: "",
+            summary: "",
+            pageCount: "300",
+            progress: "40",
+            status: "READING" as const,
+            rating: "",
+            goodreadsRating: "",
+            seriesIndex: "",
+            publishedYear: "",
+            goodreadsUrl: null,
+            googleBooksUrl: null,
+            coverUrl: null,
+            series: "",
+            isbn: "9780000000001",
+            calibreId: "",
+            startedAt: exportedAt,
+            finishedAt: "",
+            dnfAt: "",
+            resetAt: "",
+            createdAt: exportedAt,
+            updatedAt: exportedAt,
+          },
+        ],
+        progress: [
+          {
+            id: "clprogress00001",
+            bookId: "1",
+            bookTitle: "Tide 1",
+            bookAuthor: "Ada Marsh",
+            progress: "40",
+            comments: "",
+            createdAt: exportedAt,
+          },
+        ],
+      };
+      await caller.importData({ format: "csv", data: csv });
+      const before = await db.prisma.readingProgress.count();
+
+      const second = await caller.importData({ format: "csv", data: csv });
+
+      expect(await db.prisma.readingProgress.count()).toBe(before);
+      expect(second.skipped.progress).toBe(1);
+    });
+
     it("imports a new book from a file that also holds an existing one", async () => {
       const { caller } = await createDatabaseCaller(userRouter, db.prisma);
       await caller.importData({

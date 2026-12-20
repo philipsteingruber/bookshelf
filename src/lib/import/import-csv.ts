@@ -11,6 +11,8 @@ export const importFromCSV = async (
   results: ImportResults,
 ): Promise<void> => {
   const booksByTitleAuthor = new Map<string, number>();
+  // Books in this file that the user already had: their history is skipped with them.
+  const skippedBooks = new Set<string>();
   const createdBooks: { importedBook: NonNullable<CSVImportData["books"]>[number]; newBookId: number }[] = [];
 
   if (data.books) {
@@ -20,8 +22,7 @@ export const importFromCSV = async (
 
         if (existing) {
           results.skipped.books++;
-          const key = createKey(book.title, book.author);
-          booksByTitleAuthor.set(key, existing.id);
+          skippedBooks.add(createKey(book.title, book.author));
           return;
         }
 
@@ -72,6 +73,12 @@ export const importFromCSV = async (
     for (const progress of data.progress) {
       await atRow(`progress for "${progress.bookTitle}"`, async () => {
         const key = createKey(progress.bookTitle, progress.bookAuthor);
+
+        if (skippedBooks.has(key)) {
+          results.skipped.progress++;
+          return;
+        }
+
         let bookId = booksByTitleAuthor.get(key);
 
         if (!bookId) {
