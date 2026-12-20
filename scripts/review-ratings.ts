@@ -6,6 +6,7 @@ import { createInterface, type Interface } from "node:readline";
 import { parseArgs } from "node:util";
 
 import prisma from "@/lib/prisma";
+import { ratingSchema } from "@/lib/schemas/rating";
 
 const SCRIPTS_DIR = path.join(process.cwd(), "scripts");
 
@@ -115,7 +116,9 @@ async function writeRatings(pending: PendingWrite[]): Promise<void> {
 // ─── Display ──────────────────────────────────────────────────────────────────
 
 function starsLabel(rating: number): string {
-  return `${"★".repeat(rating)}${"☆".repeat(5 - rating)} (${rating}★)`;
+  const whole = Math.floor(rating);
+  const half = rating > whole ? "½" : "";
+  return `${"★".repeat(whole)}${half}${"☆".repeat(5 - Math.ceil(rating))} (${rating}★)`;
 }
 
 function printCriteria(): void {
@@ -227,7 +230,7 @@ async function runSession(books: RatedBook[], processed: Set<number>): Promise<v
 
     let newRating: number | null = null;
     while (newRating === null) {
-      const answer = await ask(rl, "  New rating [1-5], Enter to keep, q to stop: ");
+      const answer = await ask(rl, "  New rating [0.5-5 in half stars], Enter to keep, q to stop: ");
 
       if (answer === null) return; // SIGINT handler is running
 
@@ -239,11 +242,11 @@ async function runSession(books: RatedBook[], processed: Set<number>): Promise<v
       } else if (trimmed === "") {
         newRating = book.currentRating;
       } else {
-        const n = parseInt(trimmed, 10);
-        if (isNaN(n) || n < 1 || n > 5) {
-          console.log("  Invalid — enter a number 1–5, Enter to keep, or q to stop.");
+        const parsed = ratingSchema.safeParse(Number(trimmed));
+        if (!parsed.success) {
+          console.log("  Invalid — enter 0.5–5 in half stars, Enter to keep, or q to stop.");
         } else {
-          newRating = n;
+          newRating = parsed.data;
         }
       }
     }

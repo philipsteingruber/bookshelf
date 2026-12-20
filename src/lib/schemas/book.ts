@@ -2,6 +2,7 @@ import { parse } from "isbn3";
 import z from "zod";
 
 import { VALIDATION_LIMITS } from "../constants";
+import { ratingSchema } from "./rating";
 
 export const createFormSchema = z.object({
   title: z
@@ -56,7 +57,7 @@ export const createBookInputSchema = createFormSchema
     alreadyRead: z.boolean().optional(),
     finishedAt: z.date().optional(),
     startedAt: z.date().optional(),
-    rating: z.number().int().min(1).max(5).optional(),
+    rating: ratingSchema.optional(),
   })
   .superRefine((data, ctx) => {
     if (data.alreadyRead) {

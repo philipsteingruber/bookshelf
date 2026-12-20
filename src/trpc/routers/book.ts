@@ -26,9 +26,11 @@ import { isBlobUrl, uploadCoverFromUrl } from "@/lib/common";
 import { performanceLogger } from "@/lib/common/logger";
 import { VALIDATION_LIMITS } from "@/lib/constants";
 import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
+import { getYearInTimezone, getYearRangeInTimezone } from "@/lib/reading/reading-stats-utils";
 import { LATEST_READING_ROW_QUERY, READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
+import { ratingSchema } from "@/lib/schemas/rating";
 
 import { requireOwnedBook } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -63,6 +65,13 @@ export const bookRouter = createTRPCRouter({
     if (filters?.unrated) {
       where.rating = null;
     }
+    if (filters?.genres?.length) {
+      where.genres = { some: { name: { in: filters.genres } } };
+    }
+    if (filters?.finishedYear) {
+      const { start, end } = getYearRangeInTimezone(filters.finishedYear, ctx.currentUser.timezone);
+      where.finishedAt = { gte: start, lt: end };
+    }
 
     const orderBy = toOrderBy(filters?.sortBy ?? "title", filters?.sortDirection ?? "asc");
 
@@ -91,6 +100,23 @@ export const bookRouter = createTRPCRouter({
 
     ctx.logger.debug({ count: books.length }, "Books query completed");
     return { books: books.map(withEffectivePrivacy), totalCount };
+  }),
+
+  getLibraryFilterOptions: authedProcedure.query(async ({ ctx }) => {
+    const userId = ctx.currentUser.id;
+    const [genres, finishedBooks] = await Promise.all([
+      ctx.db.genre.findMany({ where: { userId }, select: { name: true }, orderBy: { name: "asc" } }),
+      ctx.db.book.findMany({ where: { userId, finishedAt: { not: null } }, select: { finishedAt: true } }),
+    ]);
+    const finishedYears = new Set(
+      finishedBooks.flatMap(({ finishedAt }) =>
+        finishedAt ? [getYearInTimezone(finishedAt, ctx.currentUser.timezone)] : [],
+      ),
+    );
+    return {
+      genres: genres.map((genre) => genre.name),
+      finishedYears: [...finishedYears].sort((a, b) => b - a),
+    };
   }),
 
   getBook: authedProcedure.input(z.number().min(0)).query(async ({ ctx, input: bookId }) => {
@@ -386,7 +412,7 @@ export const bookRouter = createTRPCRouter({
     .input(
       z.object({
         bookId: z.number().int().nonnegative(),
-        rating: z.number().int().min(1).max(5).nullable(),
+        rating: ratingSchema.nullable(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

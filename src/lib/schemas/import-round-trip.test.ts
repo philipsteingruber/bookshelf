@@ -114,6 +114,18 @@ describe("CSV round trip", () => {
     expect(parsed?.pageCount).toBeNull();
   });
 
+  it("preserves a half-star rating", () => {
+    const [parsed] = bookCSVSchema.array().parse(parseCSVFile(exportBooksToCSV([exportedBook({ rating: 4.5 })])));
+
+    expect(parsed?.rating).toBe(4.5);
+  });
+
+  it("rejects a rating between half stars", () => {
+    const result = bookCSVSchema.array().safeParse(parseCSVFile(exportBooksToCSV([exportedBook({ rating: 4.3 })])));
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([[0, "rating"]]);
+  });
+
   it("preserves every exported reading-progress field", () => {
     const [parsed] = progressCSVSchema.array().parse(parseCSVFile(exportReadingProgressToCSV([exportedProgress()])));
 
@@ -156,6 +168,29 @@ describe("CSV round trip", () => {
 });
 
 describe("JSON round trip", () => {
+  function exportJSON(book: BookForExport = exportedBook()): unknown {
+    return JSON.parse(
+      exportToJSON({
+        user: null,
+        books: [book],
+        readingProgress: [],
+        readingGoals: [],
+        genres: [],
+        exportDate: "2025-02-04T00:00:00.000Z",
+      }),
+    );
+  }
+
+  it("preserves a half-star rating", () => {
+    expect(importJSONSchema.parse(exportJSON(exportedBook({ rating: 4.5 }))).books[0]?.rating).toBe(4.5);
+  });
+
+  it("rejects a rating between half stars", () => {
+    const result = importJSONSchema.safeParse(exportJSON(exportedBook({ rating: 4.3 })));
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["books", 0, "rating"]]);
+  });
+
   function roundTrip(): ReturnType<typeof importJSONSchema.parse> {
     const json = exportToJSON({
       user: null,

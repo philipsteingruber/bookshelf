@@ -1,5 +1,5 @@
 import { differenceInDays, getDayOfYear, getDaysInYear, startOfWeek, subDays } from "date-fns";
-import { formatInTimeZone, toZonedTime } from "date-fns-tz";
+import { formatInTimeZone, fromZonedTime, toZonedTime } from "date-fns-tz";
 
 import type { Book, ReadingProgress } from "@/generated/prisma/client";
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
@@ -345,3 +345,9 @@ export const calculateStreakDetails = (
 
   return { currentStreak, longestStreak, isActiveToday, streakStart };
 };
+
+/** The instants a calendar year covers in the reader's timezone: from `start`, up to but not including `end`. */
+export const getYearRangeInTimezone = (year: number, timezone: string): { start: Date; end: Date } => ({
+  start: fromZonedTime(`${year}-01-01T00:00:00`, timezone),
+  end: fromZonedTime(`${year + 1}-01-01T00:00:00`, timezone),
+});

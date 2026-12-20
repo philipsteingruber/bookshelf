@@ -2,6 +2,8 @@ import z from "zod";
 
 import { PrivacyMode, ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
 
+import { ratingSchema } from "./rating";
+
 const currentYear = new Date().getFullYear();
 
 const emptyToNullNumber = z.preprocess((v) => (v === "" ? null : v), z.coerce.number().nullable());
@@ -32,7 +34,7 @@ export const importJSONSchema = z.object({
       authorSort: z.string().min(1),
       pageCount: z.number().int().min(1).nullable(),
       progress: z.number().min(0).max(100),
-      rating: z.number().min(1).max(5).nullable(),
+      rating: ratingSchema.nullable(),
       goodreadsRating: decimalString.pipe(z.number().min(1).max(5).nullable()),
       goodreadsUrl: emptyToNullUrl,
       googleBooksUrl: emptyToNullUrl,
@@ -111,7 +113,7 @@ export const bookCSVSchema = z.object({
 
   status: z.enum(Object.values(ReadStatus)),
 
-  rating: emptyToNullNumber.pipe(z.number().min(1).max(5).nullable()),
+  rating: emptyToNullNumber.pipe(ratingSchema.nullable()),
   goodreadsRating: emptyToNullNumber.pipe(z.number().min(1).max(5).nullable()),
   seriesIndex: emptyToNullNumber.pipe(z.number().positive().nullable()),
   publishedYear: emptyToNullNumber.pipe(

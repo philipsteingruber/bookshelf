@@ -147,7 +147,7 @@ model Book {
     pageCount Int?
     progress  Float @default(0)
 
-    rating          Int?
+    rating          Float?
     goodreadsRating Decimal? @db.Decimal(3, 2)
     goodreadsUrl    String?
     googleBooksUrl  String?

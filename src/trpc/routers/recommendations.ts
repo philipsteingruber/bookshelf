@@ -181,7 +181,7 @@ const claudeClassifyOutputSchema = z.object({
 
 // --- Helpers ---
 
-const ratingStars = (r: number | null): string => (r ? "★".repeat(r) : "unrated");
+const ratingStars = (r: number | null): string => (r ? `${r}/5 stars` : "unrated");
 
 const anthropic = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
 

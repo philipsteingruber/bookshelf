@@ -8,6 +8,7 @@ import {
   BookCheckIcon,
   BookmarkIcon,
   BookOpenIcon,
+  CalendarIcon,
   ClockIcon,
   FilterIcon,
   LibraryIcon,
@@ -25,6 +26,7 @@ import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@/components/ui/select";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import { useBooks } from "@/hooks/book";
@@ -33,6 +35,10 @@ import { DEBOUNCE_INTERVAL, DEFAULT_FILTER, DEFAULT_SORTING, sortGroups } from "
 import { librarySearchParams } from "@/lib/schemas/url-state";
 import type { SortItem, SortOptions, StatusFilterOption } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { trpc } from "@/trpc/client";
+
+/** The year filter's "no year" choice: Select values can't be null. */
+const ANY_YEAR = "ANY";
 
 const SORT_CONFIG: Record<SortOptions, { sortBy: SortableField; sortDirection: SortDirection }> = {
   RECENTLY_UPDATED: { sortBy: "updatedAt", sortDirection: "desc" },
@@ -130,6 +136,8 @@ const LibraryPage = (): React.ReactElement => {
     sortBy,
     sortDirection,
     unrated: params.unrated,
+    genres: params.genres,
+    finishedYear: params.finished ?? undefined,
     search: params.q,
     status: parseSelectedFilter(params.status),
     page: params.page,
@@ -180,6 +188,10 @@ const LibraryPage = (): React.ReactElement => {
         onClearFilters={handleClearFilters}
         unrated={params.unrated}
         onUnratedChange={(val) => setParams({ unrated: val, page: null })}
+        genres={params.genres}
+        onGenresChange={(newGenres) => setParams({ genres: newGenres, page: null })}
+        finishedYear={params.finished}
+        onFinishedYearChange={(year) => setParams({ finished: year, page: null })}
         className="w-full md:w-5/6"
       />
       <div className="grid w-full grid-cols-2 items-center gap-4 px-4 pt-4 sm:grid-cols-3 md:w-5/6 md:grid-cols-4 md:px-0 xl:grid-cols-5 2xl:grid-cols-6">
@@ -213,6 +225,10 @@ const LibraryFilterPicker = ({
   onClearFilters,
   unrated,
   onUnratedChange,
+  genres,
+  onGenresChange,
+  finishedYear,
+  onFinishedYearChange,
   className,
 }: {
   selectedSorting: SortOptions;
@@ -224,11 +240,23 @@ const LibraryFilterPicker = ({
   onClearFilters: () => void;
   unrated: boolean;
   onUnratedChange: (val: boolean) => void;
+  genres: string[];
+  onGenresChange: (genres: string[]) => void;
+  finishedYear: number | null;
+  onFinishedYearChange: (year: number | null) => void;
   className?: string;
 }): React.ReactElement => {
+  const { data: filterOptions } = trpc.book.getLibraryFilterOptions.useQuery();
+
   // Derived values
   const hasActiveFilters =
-    inputSearch !== "" || selectedFilter !== DEFAULT_FILTER || selectedSorting !== DEFAULT_SORTING || unrated;
+    inputSearch !== "" ||
+    selectedFilter !== DEFAULT_FILTER ||
+    selectedSorting !== DEFAULT_SORTING ||
+    unrated ||
+    genres.length > 0 ||
+    finishedYear !== null;
+  const genreOptions = (filterOptions?.genres ?? []).map((name) => ({ value: name, label: name }));
 
   // Callbacks
   const getSelectedSort = (): SortItem | undefined => {
@@ -294,6 +322,22 @@ const LibraryFilterPicker = ({
             ))}
           </SelectContent>
         </Select>
+        <Select
+          value={finishedYear === null ? ANY_YEAR : String(finishedYear)}
+          onValueChange={(value) => onFinishedYearChange(value === ANY_YEAR ? null : Number(value))}
+        >
+          <SelectTrigger aria-label="Year finished">
+            <CalendarIcon /> {finishedYear === null ? "Finished any year" : `Finished in ${finishedYear}`}
+          </SelectTrigger>
+          <SelectContent position="popper">
+            <SelectItem value={ANY_YEAR}>Any year</SelectItem>
+            {(filterOptions?.finishedYears ?? []).map((year) => (
+              <SelectItem key={year} value={String(year)}>
+                {year}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <div className="flex items-center gap-x-2">
           <Checkbox id="unrated" checked={unrated} onCheckedChange={onUnratedChange} />
           <Label htmlFor="unrated" className="cursor-pointer">
@@ -304,6 +348,15 @@ const LibraryFilterPicker = ({
           Reset filters
         </Button>
       </div>
+      <MultiSelect
+        options={genreOptions}
+        value={genres}
+        onChange={onGenresChange}
+        placeholder="Any Genre"
+        searchPlaceholder="Search Genres, e.g. Fantasy"
+        emptyMessage="No matching Genre."
+        className="mt-4 md:w-1/2"
+      />
     </Card>
   );
 };

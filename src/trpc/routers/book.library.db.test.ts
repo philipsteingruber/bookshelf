@@ -25,6 +25,7 @@ describe("bookRouter library listing against a real database", () => {
     series?: string;
     genres?: string[];
     rating?: number;
+    finishedAt?: Date;
   };
 
   type Caller = ReturnType<typeof bookRouter.createCaller>;
@@ -38,6 +39,7 @@ describe("bookRouter library listing against a real database", () => {
         authorSort: (book.author ?? "Nobody Known").toLowerCase(),
         isbn: book.isbn,
         rating: book.rating,
+        ...(book.finishedAt && { status: "READ", progress: 100, finishedAt: book.finishedAt }),
         user: { connect: { id: userId } },
         ...(book.series && {
           series: {
@@ -188,6 +190,84 @@ describe("bookRouter library listing against a real database", () => {
 
       expect(books).toHaveLength(1);
       expect(totalCount).toBe(5);
+    });
+  });
+
+  async function listTitles(caller: Caller, filters: Parameters<Caller["getBooks"]>[0]): Promise<string[]> {
+    const { books } = await caller.getBooks(filters);
+    return books.map((book) => book.title);
+  }
+
+  describe("Genre filter", () => {
+    it("lists the books that have any of the chosen Genres", async () => {
+      const { caller, user } = await setup();
+      await seedLibraryBook(user.id, { title: "Alpha", genres: ["Fantasy"] });
+      await seedLibraryBook(user.id, { title: "Beta", genres: ["Horror"] });
+      await seedLibraryBook(user.id, { title: "Gamma", genres: ["Romance"] });
+
+      expect(await listTitles(caller, { genres: ["Fantasy", "Horror"] })).toEqual(["Alpha", "Beta"]);
+    });
+
+    it("lists a book that has several of the chosen Genres once", async () => {
+      const { caller, user } = await setup();
+      await seedLibraryBook(user.id, { title: "Alpha", genres: ["Fantasy", "Horror"] });
+
+      expect(await listTitles(caller, { genres: ["Fantasy", "Horror"] })).toEqual(["Alpha"]);
+    });
+
+    it("narrows a search to the chosen Genres", async () => {
+      const { caller, user } = await setup();
+      await seedLibraryBook(user.id, { title: "Tide One", genres: ["Fantasy"] });
+      await seedLibraryBook(user.id, { title: "Tide Two", genres: ["Horror"] });
+
+      expect(await listTitles(caller, { search: "tide", genres: ["Horror"] })).toEqual(["Tide Two"]);
+    });
+  });
+
+  describe("year finished filter", () => {
+    it("lists the books finished in the chosen year", async () => {
+      const { caller, user } = await setup();
+      await seedLibraryBook(user.id, { title: "Alpha", finishedAt: new Date("2025-06-01T12:00:00Z") });
+      await seedLibraryBook(user.id, { title: "Beta", finishedAt: new Date("2026-06-01T12:00:00Z") });
+      await seedLibraryBook(user.id, { title: "Gamma" });
+
+      expect(await listTitles(caller, { finishedYear: 2025 })).toEqual(["Alpha"]);
+    });
+
+    it("counts a book finished late on New Year's Eve in the reader's timezone toward the old year", async () => {
+      const { caller, user } = await setup();
+      await db.prisma.user.update({ where: { id: user.id }, data: { timezone: "America/New_York" } });
+      // 20:00 on 31 December 2025 in New York
+      await seedLibraryBook(user.id, { title: "Alpha", finishedAt: new Date("2026-01-01T01:00:00Z") });
+
+      expect(await listTitles(caller, { finishedYear: 2025 })).toEqual(["Alpha"]);
+    });
+  });
+
+  describe("filter options", () => {
+    it("lists the reader's Genres by name", async () => {
+      const { caller, user } = await setup();
+      await seedLibraryBook(user.id, { title: "Alpha", genres: ["Horror", "Fantasy"] });
+
+      expect((await caller.getLibraryFilterOptions()).genres).toEqual(["Fantasy", "Horror"]);
+    });
+
+    it("lists the years the reader finished books in, newest first", async () => {
+      const { caller, user } = await setup();
+      await seedLibraryBook(user.id, { title: "Alpha", finishedAt: new Date("2024-06-01T12:00:00Z") });
+      await seedLibraryBook(user.id, { title: "Beta", finishedAt: new Date("2026-06-01T12:00:00Z") });
+      await seedLibraryBook(user.id, { title: "Gamma", finishedAt: new Date("2026-02-01T12:00:00Z") });
+
+      expect((await caller.getLibraryFilterOptions()).finishedYears).toEqual([2026, 2024]);
+    });
+
+    it("dates a finish year in the reader's timezone", async () => {
+      const { caller, user } = await setup();
+      await db.prisma.user.update({ where: { id: user.id }, data: { timezone: "America/New_York" } });
+      // 20:00 on 31 December 2025 in New York
+      await seedLibraryBook(user.id, { title: "Alpha", finishedAt: new Date("2026-01-01T01:00:00Z") });
+
+      expect((await caller.getLibraryFilterOptions()).finishedYears).toEqual([2025]);
     });
   });
 });
