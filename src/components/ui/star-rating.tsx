@@ -14,7 +14,7 @@ const starLabel = (value: number): string => `${value} ${value === 1 ? "star" : 
 /** How much of star `index` (0-based) is filled for `rating`: 0, a half, or 1. */
 const fillOf = (rating: number, index: number): number => Math.min(Math.max(rating - index, 0), 1);
 
-function StarShape({ fill }: { fill: number }) {
+function StarShape({ fill }: { fill: number }): React.ReactElement {
   return (
     <span className="relative inline-block size-[18px]">
       <Star aria-hidden className="absolute inset-0 size-full fill-gray-300 stroke-none dark:fill-gray-600" />
@@ -36,7 +36,7 @@ interface StarRatingProps {
  * half star, its right half the whole star. Choosing the current rating clears it;
  * the arrow keys move the rating by a half star.
  */
-export function StarRating({ value, onChange, readOnly = false }: StarRatingProps) {
+export function StarRating({ value, onChange, readOnly = false }: StarRatingProps): React.ReactElement {
   const [hovered, setHovered] = useState<number | null>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const shown = hovered ?? value ?? 0;

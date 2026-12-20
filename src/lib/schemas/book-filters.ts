@@ -3,6 +3,7 @@ import z from "zod";
 import { ReadStatus } from "@/generated/prisma/enums";
 
 import { VALIDATION_LIMITS } from "../constants";
+import { ratingSchema } from "./rating";
 
 export const SORTABLE_FIELDS = [
   "title",
@@ -24,7 +25,7 @@ export type SortDirection = (typeof SORT_DIRECTIONS)[number];
 export const bookFiltersSchema = z
   .object({
     status: z.enum(Object.values(ReadStatus)).optional(),
-    rating: z.number().min(1).max(5).optional(),
+    rating: ratingSchema.optional(), // Minimum rating
     search: z.string().optional(), // Search in title, author, series, ISBN and Genre
     sortBy: z.enum(SORTABLE_FIELDS).optional(),
     sortDirection: z.enum(SORT_DIRECTIONS).optional(),
