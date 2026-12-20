@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import type { Book, Prisma } from "@/generated/prisma/client";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
 import { seedUser } from "@/lib/test-utils";
 
@@ -19,7 +20,7 @@ describe("book write", () => {
     await db.close();
   });
 
-  const newBookData = () => ({
+  const newBookData = (): Prisma.BookUncheckedCreateInput => ({
     title: "Tide One",
     titleSort: "tide one",
     author: "Ada Marsh",
@@ -50,7 +51,7 @@ describe("book write", () => {
   });
 
   describe("updateBookWithAuthors", () => {
-    async function seedBook() {
+    async function seedBook(): Promise<Book> {
       return createBookWithAuthors(db.prisma, newBookData(), ["Ada Marsh"], userId);
     }
 
