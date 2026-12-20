@@ -13,7 +13,7 @@ import type { PeriodStats } from "@/lib/period-stats/period-stats";
 import { statsSearchParams } from "@/lib/schemas/url-state";
 import { trpc } from "@/trpc/client";
 
-import FinishedBooksChart from "./finished-books-chart";
+import PeriodBarChart from "./period-bar-chart";
 import PeriodPicker, { formatDay } from "./period-picker";
 
 const pluralBooks = (count: number): string => `${count} ${count === 1 ? "book" : "books"}`;
@@ -63,7 +63,8 @@ const StatsPage = (): React.ReactElement => {
 };
 
 const PeriodStatsView = ({ stats }: { stats: PeriodStats }): React.ReactElement => {
-  const { period, booksFinished, pagesRead, averageRating, topAuthors, topGenres, chart } = stats;
+  const { period, booksFinished, pagesRead, averageRating, topAuthors, topGenres, finishedBooksChart, pagesReadChart } =
+    stats;
   const span =
     period.from === period.to ? formatDay(period.from) : `${formatDay(period.from)} – ${formatDay(period.to)}`;
 
@@ -131,9 +132,10 @@ const PeriodStatsView = ({ stats }: { stats: PeriodStats }): React.ReactElement 
               </Card>
             )}
           </div>
-          {chart && <FinishedBooksChart chart={chart} />}
+          {finishedBooksChart && <PeriodBarChart chart={finishedBooksChart} measure="Books finished" />}
         </>
       )}
+      {pagesReadChart && <PeriodBarChart chart={pagesReadChart} measure="Pages Read" />}
     </div>
   );
 };

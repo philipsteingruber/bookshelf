@@ -169,7 +169,7 @@ describe("buildPeriodStats", () => {
 
       const stats = buildPeriodStats(makeInput({ books, selection: "last-12-months" }));
 
-      expect(stats.chart?.granularity).toBe("month");
+      expect(stats.finishedBooksChart?.granularity).toBe("month");
     });
 
     it("starts the monthly bars at the Period's first month", () => {
@@ -177,7 +177,7 @@ describe("buildPeriodStats", () => {
         makeInput({ books: [makeBook()], selection: { from: "2025-01-15", to: "2025-06-30" } }),
       );
 
-      expect(stats.chart?.bars.map(({ key }) => key)).toEqual([
+      expect(stats.finishedBooksChart?.bars.map(({ key }) => key)).toEqual([
         "2025-01",
         "2025-02",
         "2025-03",
@@ -192,7 +192,7 @@ describe("buildPeriodStats", () => {
         makeInput({ books: [makeBook()], selection: { from: "2025-02-01", to: "2025-04-30" } }),
       );
 
-      expect(stats.chart?.bars.map(({ count }) => count)).toEqual([0, 1, 0]);
+      expect(stats.finishedBooksChart?.bars.map(({ value }) => value)).toEqual([0, 1, 0]);
     });
 
     it("draws a bar per year for All time when the reading spans more than two years", () => {
@@ -203,20 +203,94 @@ describe("buildPeriodStats", () => {
 
       const stats = buildPeriodStats(makeInput({ books, selection: "all-time" }));
 
-      expect(stats.chart).toEqual({
+      expect(stats.finishedBooksChart).toEqual({
         granularity: "year",
         bars: [
-          { key: "2022", count: 1 },
-          { key: "2023", count: 0 },
-          { key: "2024", count: 0 },
-          { key: "2025", count: 1 },
-          { key: "2026", count: 0 },
+          { key: "2022", value: 1 },
+          { key: "2023", value: 0 },
+          { key: "2024", value: 0 },
+          { key: "2025", value: 1 },
+          { key: "2026", value: 0 },
         ],
       });
     });
 
     it("is absent when the Period has no Finished Books", () => {
-      expect(buildPeriodStats(makeInput({ books: [] })).chart).toBeUndefined();
+      const stats = buildPeriodStats(makeInput({ books: [], selection: { from: "2025-01-01", to: "2025-06-30" } }));
+
+      expect(stats.finishedBooksChart).toBeUndefined();
+    });
+
+    it("is absent for a Period of a month or less", () => {
+      expect(buildPeriodStats(makeInput({ books: [makeBook()] })).finishedBooksChart).toBeUndefined();
+    });
+  });
+
+  describe("Pages Read chart", () => {
+    const readingBook = makeBook({ status: "READING", finishedAt: null });
+
+    it("charts a Period of a month or less day by day", () => {
+      const stats = buildPeriodStats(
+        makeInput({
+          books: [readingBook],
+          progress: [makeProgress()],
+          selection: { from: "2025-03-09", to: "2025-03-11" },
+        }),
+      );
+
+      expect(stats.pagesReadChart?.bars.map(({ key }) => key)).toEqual(["2025-03-09", "2025-03-10", "2025-03-11"]);
+    });
+
+    it("credits each day's Pages Read to that day's bar", () => {
+      const stats = buildPeriodStats(
+        makeInput({
+          books: [readingBook],
+          progress: [makeProgress()],
+          selection: { from: "2025-03-09", to: "2025-03-11" },
+        }),
+      );
+
+      expect(stats.pagesReadChart?.bars.map(({ value }) => value)).toEqual([0, 150, 0]);
+    });
+
+    it("charts a Period of a month or less day by day across a month boundary", () => {
+      const stats = buildPeriodStats(
+        makeInput({
+          books: [readingBook],
+          progress: [makeProgress()],
+          selection: { from: "2025-02-15", to: "2025-03-15" },
+        }),
+      );
+
+      expect(stats.pagesReadChart?.granularity).toBe("day");
+    });
+
+    it("charts a Period longer than a month month by month", () => {
+      const stats = buildPeriodStats(
+        makeInput({
+          books: [readingBook],
+          progress: [makeProgress()],
+          selection: { from: "2025-02-15", to: "2025-03-31" },
+        }),
+      );
+
+      expect(stats.pagesReadChart).toEqual({
+        granularity: "month",
+        bars: [
+          { key: "2025-02", value: 0 },
+          { key: "2025-03", value: 150 },
+        ],
+      });
+    });
+
+    it("is present when pages were read but nothing was finished", () => {
+      const stats = buildPeriodStats(makeInput({ books: [readingBook], progress: [makeProgress()] }));
+
+      expect(stats.pagesReadChart).toBeDefined();
+    });
+
+    it("is absent when no pages were read in the Period", () => {
+      expect(buildPeriodStats(makeInput({ books: [readingBook] })).pagesReadChart).toBeUndefined();
     });
   });
 

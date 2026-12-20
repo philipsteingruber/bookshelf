@@ -1,10 +1,12 @@
+import { eachDayOfInterval } from "date-fns";
+
 import { isBookPrivate, type PrivacyInput } from "@/lib/book/privacy";
 import { getYearInTimezone, isFinishedBook, toDateKey } from "@/lib/reading";
 import { creditPagesRead, type PageCreditBook, type PageCreditProgress } from "@/lib/reading/page-credits";
 import { type AuthoredBook, buildTopAuthorsStat, type TopAuthorsStat } from "@/lib/year-in-review/top-authors";
 import { buildTopGenresStat, type TopGenresStat } from "@/lib/year-in-review/top-genres";
 
-import { type Period, type PeriodSelection, resolvePeriod } from "./period";
+import { formatDateKey, parseDateKey, type Period, type PeriodSelection, resolvePeriod } from "./period";
 
 /** A book with every field a Stats page stat reads, plus its privacy. */
 export type PeriodStatsBook = PageCreditBook & PrivacyInput & AuthoredBook & { rating: number | null };
@@ -27,13 +29,24 @@ export interface PeriodStatsInput {
   settings: PeriodStatsSettings;
 }
 
+/** The longest Period, in days, charted day by day: a month at most. */
+const MAX_DAILY_BARS = 31;
 /** The most months a Period can touch and still be charted month by month; longer ones get a bar per year. */
 const MAX_MONTHLY_BARS = 24;
 
-export interface FinishedBooksChart {
-  granularity: "month" | "year";
-  /** One bar per month (key YYYY-MM) or year (key YYYY) the Period touches, in order. */
-  bars: { key: string; count: number }[];
+export type ChartGranularity = "day" | "month" | "year";
+
+/** A bar's key is the start of its day (YYYY-MM-DD), month (YYYY-MM) or year (YYYY). */
+const KEY_LENGTH: Record<ChartGranularity, number> = {
+  day: "YYYY-MM-DD".length,
+  month: "YYYY-MM".length,
+  year: "YYYY".length,
+};
+
+export interface PeriodChart {
+  granularity: ChartGranularity;
+  /** One bar per day, month or year the Period touches, in order. */
+  bars: { key: string; value: number }[];
 }
 
 export interface PeriodStats {
@@ -46,8 +59,10 @@ export interface PeriodStats {
   topAuthors?: TopAuthorsStat;
   /** Absent when no Finished Book has a Genre that isn't private. */
   topGenres?: TopGenresStat;
-  /** Finished Books over the Period. Absent when there are none. */
-  chart?: FinishedBooksChart;
+  /** Finished Books over the Period. Absent when there are none, or when the Period is charted day by day. */
+  finishedBooksChart?: PeriodChart;
+  /** Pages Read over the Period. Absent when no pages were read. */
+  pagesReadChart?: PeriodChart;
 }
 
 /** Drops Private Books and their progress (ADR 0003), then keeps only the books the Genre filter matches. */
@@ -66,34 +81,33 @@ const selectBooks = (
 
 const isInPeriod = (dateKey: string, { from, to }: Period): boolean => dateKey >= from && dateKey <= to;
 
-/** The months (YYYY-MM) from the Period's first to its last, both included. */
-const monthKeysOf = ({ from, to }: Period): string[] => {
-  const monthIndex = (key: string): number => Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1;
-  const months: string[] = [];
-  for (let index = monthIndex(from); index <= monthIndex(to); index++) {
-    months.push(`${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`);
-  }
-  return months;
+/** Every day of the Period, and the distinct months and years it touches, as bar keys in order. */
+const barKeysOf = ({ from, to }: Period): Record<ChartGranularity, string[]> => {
+  const days = eachDayOfInterval({ start: parseDateKey(from), end: parseDateKey(to) }).map(formatDateKey);
+  const truncated = (granularity: ChartGranularity): string[] => [
+    ...new Set(days.map((day) => day.slice(0, KEY_LENGTH[granularity]))),
+  ];
+  return { day: days, month: truncated("month"), year: truncated("year") };
 };
 
-const yearKeysOf = ({ from, to }: Period): string[] => {
-  const years: string[] = [];
-  for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year++) years.push(String(year));
-  return years;
+/** Day by day up to a month, then month by month up to two years, then year by year. */
+const chartGranularityOf = (keys: Record<ChartGranularity, string[]>): ChartGranularity => {
+  if (keys.day.length <= MAX_DAILY_BARS) return "day";
+  return keys.month.length <= MAX_MONTHLY_BARS ? "month" : "year";
 };
 
-const buildChart = (finishedDateKeys: string[], period: Period): FinishedBooksChart => {
-  const months = monthKeysOf(period);
-  const granularity = months.length <= MAX_MONTHLY_BARS ? "month" : "year";
-  const keys = granularity === "month" ? months : yearKeysOf(period);
-  const keyLength = granularity === "month" ? "YYYY-MM".length : "YYYY".length;
-
-  const counts = new Map(keys.map((key) => [key, 0]));
-  finishedDateKeys.forEach((dateKey) => {
-    const key = dateKey.slice(0, keyLength);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+/** Sums each value into the bar its day (YYYY-MM-DD) falls in. */
+const buildChart = (
+  granularity: ChartGranularity,
+  keys: string[],
+  entries: { dateKey: string; value: number }[],
+): PeriodChart => {
+  const totals = new Map(keys.map((key) => [key, 0]));
+  entries.forEach(({ dateKey, value }) => {
+    const key = dateKey.slice(0, KEY_LENGTH[granularity]);
+    totals.set(key, (totals.get(key) ?? 0) + value);
   });
-  return { granularity, bars: keys.map((key) => ({ key, count: counts.get(key) ?? 0 })) };
+  return { granularity, bars: keys.map((key) => ({ key, value: totals.get(key) ?? 0 })) };
 };
 
 const averageOf = (values: number[]): number | undefined =>
@@ -118,9 +132,8 @@ export const buildPeriodStats = ({ selection, genres, now, settings, ...data }: 
   );
   const period = resolvePeriod(selection, { today: toDateKey(now, timezone), earliest });
 
-  const pagesRead = credits
-    .filter(({ dateKey }) => isInPeriod(dateKey, period))
-    .reduce((sum, { pages }) => sum + pages, 0);
+  const periodCredits = credits.filter(({ dateKey }) => isInPeriod(dateKey, period));
+  const pagesRead = periodCredits.reduce((sum, { pages }) => sum + pages, 0);
 
   const finished = books.flatMap((book) => {
     if (!isFinishedBook(book, readingThreshold)) return [];
@@ -129,7 +142,19 @@ export const buildPeriodStats = ({ selection, genres, now, settings, ...data }: 
   });
   const finishedBooks = finished.map(({ book }) => book);
 
-  const stats: PeriodStats = { period, booksFinished: finishedBooks.length, pagesRead };
+  const barKeys = barKeysOf(period);
+  const granularity = chartGranularityOf(barKeys);
+  const chartOf = (entries: { dateKey: string; value: number }[]): PeriodChart =>
+    buildChart(granularity, barKeys[granularity], entries);
+
+  const stats: PeriodStats = {
+    period,
+    booksFinished: finishedBooks.length,
+    pagesRead,
+    ...(pagesRead > 0 && {
+      pagesReadChart: chartOf(periodCredits.map(({ dateKey, pages }) => ({ dateKey, value: pages }))),
+    }),
+  };
   if (finishedBooks.length === 0) return stats;
 
   const averageRating = averageOf(finishedBooks.flatMap(({ rating }) => (rating == null ? [] : [rating])));
@@ -140,10 +165,10 @@ export const buildPeriodStats = ({ selection, genres, now, settings, ...data }: 
     ...(averageRating !== undefined && { averageRating }),
     ...(topAuthors && { topAuthors }),
     ...(topGenres && { topGenres }),
-    chart: buildChart(
-      finished.map(({ dateKey }) => dateKey),
-      period,
-    ),
+    // A month or less is too short for Finished Books per day to say much: the Pages Read chart covers it
+    ...(granularity !== "day" && {
+      finishedBooksChart: chartOf(finished.map(({ dateKey }) => ({ dateKey, value: 1 }))),
+    }),
   };
 };
 
