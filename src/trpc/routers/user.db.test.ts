@@ -119,36 +119,6 @@ describe("userRouter.importData against a real database", () => {
 
       expect(await rowCounts()).toEqual(nothingSaved);
     });
-  });
-
-  describe("when a later row hits a unique constraint", () => {
-    // The importer's duplicate check looks a series up by its raw name, but saving trims it. Two books at the same
-    // index of "Saga" and " Saga" pass the check and clash on the unique (seriesId, seriesIndex) index.
-    const clashingBooks = (): ImportBook[] => [
-      exportedBook(1, { series: "Saga", seriesIndex: 1 }),
-      exportedBook(2, { series: " Saga", seriesIndex: 1 }),
-    ];
-
-    it("rejects the import with BAD_REQUEST naming the conflicting book", async () => {
-      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
-
-      await expect(
-        caller.importData({ format: "json", data: { json: importFile({ books: clashingBooks() }) } }),
-      ).rejects.toMatchObject({
-        code: "BAD_REQUEST",
-        message: `Couldn't import book "Tide 2": it conflicts with something already in your library. Nothing was imported.`,
-      });
-    });
-
-    it("leaves no trace of the rows saved before the conflict", async () => {
-      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
-
-      await caller
-        .importData({ format: "json", data: { json: importFile({ books: clashingBooks() }) } })
-        .catch(() => undefined);
-
-      expect(await rowCounts()).toEqual(nothingSaved);
-    });
 
     it("keeps the books the user already had", async () => {
       const { caller, user } = await createDatabaseCaller(userRouter, db.prisma);
@@ -158,12 +128,27 @@ describe("userRouter.importData against a real database", () => {
         author: "Zed Quill",
         authorSort: "Quill, Zed",
       });
+      const file = importFile({ readingGoals: [{ id: "clgoal0000000001", year: 5_000_000_000, goal: 20, userId }] });
 
-      await caller
-        .importData({ format: "json", data: { json: importFile({ books: clashingBooks() }) } })
-        .catch(() => undefined);
+      await caller.importData({ format: "json", data: { json: file } }).catch(() => undefined);
 
       expect((await rowCounts()).books).toBe(1);
+    });
+  });
+
+  describe("when a series name carries stray whitespace", () => {
+    it("skips a book whose series and number match an existing book once the name is trimmed", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      const file = importFile({
+        books: [
+          exportedBook(1, { series: "Saga", seriesIndex: 1 }),
+          exportedBook(2, { series: " Saga ", seriesIndex: 1 }),
+        ],
+      });
+
+      const result = await caller.importData({ format: "json", data: { json: file } });
+
+      expect(result.skipped.books).toBe(1);
     });
   });
 
