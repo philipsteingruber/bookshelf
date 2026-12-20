@@ -5,7 +5,15 @@ import { usePathname } from "next/navigation";
 
 import { ClerkLoaded, ClerkLoading, SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 import type { LucideIcon } from "lucide-react";
-import { BookIcon, BookOpenIcon, BookSearchIcon, HistoryIcon, LibraryIcon, SparklesIcon } from "lucide-react";
+import {
+  BookIcon,
+  BookOpenIcon,
+  BookSearchIcon,
+  ChartColumnIcon,
+  HistoryIcon,
+  LibraryIcon,
+  SparklesIcon,
+} from "lucide-react";
 
 import {
   Sidebar,
@@ -36,6 +44,7 @@ const sidebarItems: SidebarItem[] = [
   { title: "Library", href: "/books", icon: BookSearchIcon },
   { title: "Series", href: "/series", icon: LibraryIcon },
   { title: "History", href: "/history", icon: HistoryIcon },
+  { title: "Stats", href: "/stats", icon: ChartColumnIcon },
   { title: "Recommendations", href: "/recommendations", icon: SparklesIcon },
 ];
 
