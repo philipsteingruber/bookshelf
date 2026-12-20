@@ -17,7 +17,7 @@ The final, single-image condensation of a **Year in Review**, designed to be exp
 _Avoid_: Share image, overview page
 
 **Finished Book**:
-A book whose reading was completed within a given year and that meets the **Reading Threshold**; the year is determined by when it was finished, in the reader's timezone.
+A book whose reading was completed within a given year or **Period** and that meets the **Reading Threshold**; when it belongs is determined by when it was finished, in the reader's timezone.
 _Avoid_: Read book, completed book
 
 **Abandoned Book**:
@@ -29,7 +29,7 @@ Taking up an unfinished book again from the beginning: its progress returns to z
 _Avoid_: Reset (that means moving a book back to To Read, which erases its reading), reread, start over
 
 **Pages Read**:
-The pages the reader progressed through within a given year, across every non-**Private** book with progress in that year, finished or not. When a book marked read has unlogged pages left, they count as read on the day it was finished, whether or not it meets the **Reading Threshold**.
+The pages the reader progressed through within a given year or **Period**, across every non-**Private** book with progress in that year, finished or not. When a book marked read has unlogged pages left, they count as read on the day it was finished, whether or not it meets the **Reading Threshold**.
 _Avoid_: Pages finished
 
 **Reading Calendar**:
@@ -53,11 +53,11 @@ A **Genre** the reader has chosen to make **Private Books** of: every book with 
 _Avoid_: Hidden genre
 
 **Top Author**:
-An author with the most **Finished Books** in a year, counting each credited author of a co-written book separately.
+An author with the most **Finished Books** in a year or **Period**, counting each credited author of a co-written book separately.
 _Avoid_: Favourite author
 
 **Top Genre**:
-One of the (at most three) **Genres** with the most **Finished Books** in a year, ranked by that count and then by name. A **Private Genre** is never a Top Genre, even on a book the reader marked public.
+One of the (at most three) **Genres** with the most **Finished Books** in a year or **Period**, ranked by that count and then by name. A **Private Genre** is never a Top Genre, even on a book the reader marked public.
 _Avoid_: Favourite genre
 
 **Started Series**:
@@ -67,6 +67,12 @@ _Avoid_: New series, picked-up series
 **Completed Series**:
 A series with at least two non-**Private** books in the reader's library, all of them READ, the last of which was finished in a given year. READ books of any length count, not only **Finished Books**: a short series entry such as a novella falls below the **Reading Threshold** but must not block the series from completing. Judged on the books the reader has, not the series' real length. A series can be a **Started Series** and a **Completed Series** in the same year.
 _Avoid_: Finished series
+
+## Stats
+
+**Period**:
+A span of whole days the reader picks to look at their reading stats for, in the reader's timezone and including both its first and last day: this year, the last 12 months, a past calendar year, all time, or any custom range. A **Year in Review** always covers one calendar year, not a Period.
+_Avoid_: Date range, time frame, window
 
 ## Streaks
 
