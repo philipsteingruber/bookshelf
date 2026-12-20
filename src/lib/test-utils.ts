@@ -18,7 +18,7 @@ export type AuthType = Awaited<ReturnType<typeof auth>>;
  * Add more methods as needed for your tests.
  */
 export function createMockDb(): PrismaClient {
-  return {
+  const mockDb = {
     book: {
       findUnique: vi.fn(),
       findMany: vi.fn(),
@@ -78,6 +78,11 @@ export function createMockDb(): PrismaClient {
     },
     $transaction: vi.fn(),
   } as unknown as PrismaClient;
+  // Interactive transactions run their callback against the same mock client, so create/update paths that wrap their writes in one need no stub.
+  vi.mocked(mockDb.$transaction).mockImplementation(async (callback: unknown) =>
+    (callback as (tx: PrismaClient) => Promise<unknown>)(mockDb),
+  );
+  return mockDb;
 }
 
 /**
