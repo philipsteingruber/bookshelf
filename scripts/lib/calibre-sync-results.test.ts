@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { abandonmentEntry } from "@/lib/reading/abandonment";
 
 import type { CalibreBookSync } from "./calibre-sync-reader";
-import { computeResults, newBookHistory, bookIdsToClearSeriesIndex } from "./calibre-sync-results";
+import { computeResults, findDeletions, newBookHistory, bookIdsToClearSeriesIndex } from "./calibre-sync-results";
 import type { BookshelfBook } from "./calibre-sync-results";
 
 function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSync {
@@ -52,6 +52,7 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     summary: null,
     rating: null,
     genres: [],
+    readingEntries: [],
     ...overrides,
   };
 }
@@ -561,6 +562,84 @@ describe("bookIdsToClearSeriesIndex", () => {
     const { metadataUpdates } = computeResults(calibre, bookshelf);
     expect(metadataUpdates).toHaveLength(1);
     expect(bookIdsToClearSeriesIndex(metadataUpdates)).toEqual([]);
+  });
+});
+
+describe("findDeletions", () => {
+  // Calibre still holds book 1; book 7 is gone from it.
+  const calibreIds = new Set([1]);
+  const orphan = (overrides: Partial<BookshelfBook> = {}): BookshelfBook =>
+    makeBookshelf({ title: "Lantern Road", calibreId: 7, ...overrides });
+
+  const deletableTitles = (books: BookshelfBook[]): string[] =>
+    findDeletions(books, calibreIds)!.deletable.map((b) => b.title);
+  const blockedTitles = (books: BookshelfBook[]): string[] =>
+    findDeletions(books, calibreIds)!.blocked.map((b) => b.title);
+
+  it("marks an unread book whose Calibre id is gone from Calibre as deletable", () => {
+    expect(deletableTitles([orphan()])).toEqual(["Lantern Road"]);
+  });
+
+  it("never lists a book without a Calibre id", () => {
+    expect(findDeletions([orphan({ calibreId: null })], calibreIds)).toEqual({ deletable: [], blocked: [] });
+  });
+
+  it("never lists a book whose Calibre id Calibre still holds", () => {
+    expect(findDeletions([orphan({ calibreId: 1 })], calibreIds)).toEqual({ deletable: [], blocked: [] });
+  });
+
+  it("deletes nothing when Calibre returned no books", () => {
+    expect(findDeletions([orphan()], new Set())).toBeNull();
+  });
+
+  it("marks an unread Read Next book as deletable", () => {
+    expect(deletableTitles([orphan({ status: "READ_NEXT" })])).toEqual(["Lantern Road"]);
+  });
+
+  it("marks a DNF book whose only entry is an Abandonment at no progress as deletable", () => {
+    const book = orphan({ status: "DNF", readingEntries: [{ kind: "ABANDONMENT", progress: 0 }] });
+    expect(deletableTitles([book])).toEqual(["Lantern Road"]);
+  });
+
+  it("ignores a To Read reset when deciding whether a book was read", () => {
+    expect(deletableTitles([orphan({ resetAt: new Date("2026-01-01") })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book being read", () => {
+    expect(blockedTitles([orphan({ status: "READING" })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book marked read", () => {
+    expect(blockedTitles([orphan({ status: "READ" })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book with progress", () => {
+    expect(blockedTitles([orphan({ progress: 12 })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a rated book", () => {
+    expect(blockedTitles([orphan({ rating: 3 })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book with a start date", () => {
+    expect(blockedTitles([orphan({ startedAt: new Date("2026-01-01") })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book with a finish date", () => {
+    expect(blockedTitles([orphan({ finishedAt: new Date("2026-01-01") })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book with a logged progress entry", () => {
+    expect(blockedTitles([orphan({ readingEntries: [{ kind: "PROGRESS", progress: 0 }] })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book with a Restart entry", () => {
+    expect(blockedTitles([orphan({ readingEntries: [{ kind: "RESTART", progress: 0 }] })])).toEqual(["Lantern Road"]);
+  });
+
+  it("blocks a book abandoned partway through", () => {
+    const book = orphan({ status: "DNF", readingEntries: [{ kind: "ABANDONMENT", progress: 30 }] });
+    expect(blockedTitles([book])).toEqual(["Lantern Road"]);
   });
 });
 
