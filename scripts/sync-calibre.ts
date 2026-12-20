@@ -22,7 +22,13 @@ import {
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
 import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
-import { computeResults, findDeletions, type Deletions, type SyncResults } from "./lib/calibre-sync-results";
+import {
+  computeResults,
+  findDeletions,
+  type BookshelfBook,
+  type Deletions,
+  type SyncResults,
+} from "./lib/calibre-sync-results";
 import { exitOnError } from "./lib/script-exit";
 import { makeScriptParser } from "./lib/script-parser";
 import { applyProgressUpdates } from "./lib/sync-apply";
@@ -167,17 +173,17 @@ function printResults(
   if (deletions === null) {
     console.log("\nDeletion skipped: Calibre returned no books.");
   } else {
-    console.log(`\n${willDelete ? "DELETED" : "WOULD DELETE"} (${deletions.deletable.length})`);
-    for (const b of deletions.deletable) {
-      console.log(
-        `  • ${formatBook(b.title, b.author, b.series?.name ?? null, b.seriesIndex)} [calibre ${b.calibreId}]`,
-      );
-    }
-    console.log(`\nNOT DELETED: has reading history (${deletions.blocked.length})`);
-    for (const b of deletions.blocked) {
-      console.log(
-        `  • ${formatBook(b.title, b.author, b.series?.name ?? null, b.seriesIndex)} [calibre ${b.calibreId}]`,
-      );
+    const sections: [string, BookshelfBook[]][] = [
+      [willDelete ? "DELETED" : "WOULD DELETE", deletions.deletable],
+      ["NOT DELETED: has reading history", deletions.blocked],
+    ];
+    for (const [label, books] of sections) {
+      console.log(`\n${label} (${books.length})`);
+      for (const b of books) {
+        console.log(
+          `  • ${formatBook(b.title, b.author, b.series?.name ?? null, b.seriesIndex)} [calibre ${b.calibreId}]`,
+        );
+      }
     }
   }
 
