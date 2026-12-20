@@ -29,6 +29,8 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
     rating,
     search,
     unrated,
+    genres,
+    finishedYear,
     sortBy = "title",
     sortDirection = "asc",
     limit = 50,
@@ -36,7 +38,7 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
     page = 1,
   } = options || {};
 
-  const hasFilters = !!(status || rating || search || unrated);
+  const hasFilters = !!(status || rating || search || unrated || genres?.length || finishedYear);
 
   const [debouncedSearch] = useDebounce(search, DEBOUNCE_INTERVAL);
 
@@ -50,6 +52,8 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
       limit,
       page,
       unrated,
+      genres,
+      finishedYear,
     },
     { enabled, placeholderData: (prev) => prev },
   );
