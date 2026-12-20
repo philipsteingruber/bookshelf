@@ -1,4 +1,4 @@
-import type { ReadStatus } from "@/generated/prisma/enums";
+import type { ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingProgressUncheckedCreateInput } from "@/generated/prisma/models/ReadingProgress";
 import { type AbandonedBook, abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 
@@ -28,6 +28,8 @@ export interface BookshelfBook {
   summary: string | null;
   rating: number | null; // bookshelf scale: 1–5
   genres: string[]; // names of the Genres currently linked to the book
+  // The book's reading-progress entries, all kinds: they decide whether it has a reading history.
+  readingEntries: { kind: ReadingProgressKind; progress: number }[];
 }
 
 export interface BookUpdate {
@@ -265,4 +267,54 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
   }
 
   return results;
+}
+
+export interface Deletions {
+  // Books whose Calibre book is gone and that were never read: deleted with --delete-missing --apply.
+  deletable: BookshelfBook[];
+  // Books whose Calibre book is gone but that have a reading history: reported, never deleted.
+  blocked: BookshelfBook[];
+}
+
+// Whether a book in this status has been read: the statuses a never-read book can't be in.
+const STATUS_SHOWS_READING = {
+  TO_READ: false,
+  READ_NEXT: false,
+  DNF: false,
+  READING: true,
+  READ: true,
+} as const satisfies Record<ReadStatus, boolean>;
+
+// Whether an entry of this kind, at this progress, shows the book was read. An Abandonment at no progress doesn't:
+// a book marked DNF before it was started was never read.
+const ENTRY_SHOWS_READING = {
+  PROGRESS: () => true,
+  RESTART: () => true,
+  ABANDONMENT: (progress: number) => progress > 0,
+} as const satisfies Record<ReadingProgressKind, (progress: number) => boolean>;
+
+function hasReadingHistory(book: BookshelfBook): boolean {
+  return (
+    STATUS_SHOWS_READING[book.status] ||
+    book.progress > 0 ||
+    book.rating !== null ||
+    book.startedAt !== null ||
+    book.finishedAt !== null ||
+    book.readingEntries.some((entry) => ENTRY_SHOWS_READING[entry.kind](entry.progress))
+  );
+}
+
+/**
+ * The books the sync may delete: those it couldn't match whose Calibre id no Calibre book has any more, split by
+ * whether they have a reading history. `calibreIds` holds every id read from Calibre, sync exclusions included, since
+ * an excluded book is still in Calibre. Returns null when Calibre returned no books: an empty read deletes nothing.
+ */
+export function findDeletions(notInCalibre: BookshelfBook[], calibreIds: ReadonlySet<number>): Deletions | null {
+  if (calibreIds.size === 0) return null;
+  const deletions: Deletions = { deletable: [], blocked: [] };
+  for (const book of notInCalibre) {
+    if (book.calibreId === null || calibreIds.has(book.calibreId)) continue;
+    (hasReadingHistory(book) ? deletions.blocked : deletions.deletable).push(book);
+  }
+  return deletions;
 }

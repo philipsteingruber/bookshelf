@@ -54,5 +54,6 @@ export function bookshelfBookFrom(row: BookRow): BookshelfBook {
     summary: row.summary,
     rating: row.rating,
     genres: row.genres.map((g) => g.name),
+    readingEntries: [],
   };
 }

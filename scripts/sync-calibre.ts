@@ -8,7 +8,7 @@ import { put } from "@vercel/blob";
 
 import { estimateKepubPageCount } from "@/lib/book";
 import prisma from "@/lib/prisma";
-import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
+import { latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB } from "./lib/calibre-constants";
 import {
@@ -297,8 +297,9 @@ async function main(): Promise<void> {
         startedAt: true,
         finishedAt: true,
         resetAt: true,
-        // The latest Abandonment and Restart gate stale source signals, like resetAt (ADR 0006).
-        readingProgresses: HISTORY_MARKER_DATES_QUERY,
+        // The latest Abandonment and Restart gate stale source signals, like resetAt (ADR 0006). Every entry is
+        // loaded because any of them can show the book was read, which blocks deleting it.
+        readingProgresses: { select: { kind: true, createdAt: true, progress: true } },
         series: { select: { id: true, name: true } },
         seriesIndex: true,
         isbn: true,
@@ -318,6 +319,7 @@ async function main(): Promise<void> {
         abandonedAt: latestAbandonmentDate(readingProgresses),
         restartedAt: latestRestartDate(readingProgresses),
         genres: b.genres.map((g) => g.name),
+        readingEntries: readingProgresses.map(({ kind, progress }) => ({ kind, progress })),
       })),
     );
     const pageCountMap = await computePageCounts(results.toCreate);
