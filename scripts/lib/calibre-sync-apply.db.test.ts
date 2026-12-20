@@ -213,6 +213,18 @@ describe("calibre sync apply steps against a real database", () => {
       expect(await db.prisma.book.count()).toBe(1);
     });
 
+    it("reports a series conflict when two books share a series number", async () => {
+      const user = await seedUser(db.prisma);
+      const first = calibreBookSync({ calibreId: 1, seriesName: "Saltmarch", seriesIndex: 2 });
+      const second = calibreBookSync({ calibreId: 2, title: "Other", seriesName: "Saltmarch", seriesIndex: 2 });
+
+      const errors = await applyCreates(db.prisma, [first, second], user.id, new Map(), syncedAt, noCover);
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toContain("Series conflict");
+      expect(errors[0]).toContain("Saltmarch");
+    });
+
     it("refuses a second book with the same ISBN for the user", async () => {
       const user = await seedUser(db.prisma);
       const first = calibreBookSync({ calibreId: 1, isbn: "9780000000002" });
