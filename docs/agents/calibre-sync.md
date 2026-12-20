@@ -23,6 +23,16 @@ The sync opens both databases read-only and never stops the CWA container. The s
 
 Calibre/CWA IDs and bookshelf IDs are independent namespaces: CWA book 317 is not bookshelf book 317. ISBN is the cross-system key. The sync matches by ISBN first and falls back to a composite key (normalised title + author + series name + series index, from `scripts/lib/normalizer.ts`) only for books without an ISBN. Unmatched books are queued for creation.
 
+## Deleting books gone from Calibre
+
+A book deleted and re-imported in Calibre gets a new Calibre id, so its old Bookshelf row is left behind. The orphan can hold a series slot or ISBN that the re-imported book then fails to claim on every run. The sync can delete such books (`findDeletions` in `scripts/lib/calibre-sync-results.ts`):
+
+- **Eligible:** a book the sync couldn't match whose `calibreId` is set and belongs to no book read from Calibre. Sync exclusions count as read from Calibre, so an excluded book is never eligible. Books without a `calibreId` (added by hand, ABS-only) never are.
+- **Blocked by a reading history:** a status of Reading or Read, progress above 0, a rating, a start or finish date, a progress or Restart entry, or an Abandonment entry above 0%. A book marked DNF before it was started (an Abandonment at 0%) has none. `resetAt` and Read Next don't count. Blocked books are reported, never deleted.
+- **Opt-in:** every run lists `WOULD DELETE` and `NOT DELETED: has reading history`. Only `--apply --delete-missing` deletes, and the section is then labelled `DELETED`. The cron runner (`scripts/run-calibre-sync.sh`) does not pass `--delete-missing`.
+- **Empty-read guard:** when Calibre returns no books, nothing is deleted and the run says so.
+- **Order and steps:** deletions run before every other apply step, so the freed series slot or ISBN is available to the same run's metadata update. Each one runs `deleteBookWithCleanup` (`src/lib/book/book-delete.ts`), the same function as the web UI's delete: the row, the series and authors left without books, and its Blob cover (best-effort).
+
 ## Book creation and stats
 
 A book created with reading progress (`readPercent > 0`) also gets a `ReadingProgress` row in the same transaction, dated now, mirroring the web UI's log-progress action (`createReadingProgressInstance`), so it counts toward page and streak stats. A book created without progress, including one marked read in CWA with no KOReader progress (`read_status = 1`, `readPercent` null), gets no row, matching the UI's "mark as read"; it still counts in yearly books finished via `finishedAt`. A book the sync marks DNF, created or matched, gets an Abandonment entry carrying its progress, dated to the sync run because Calibre has no DNF date (ADR 0006). When the same run also logs higher progress for it, the progress row comes first and the Abandonment, dated after it, carries the new progress; a book that is already DNF gets none, and a sync resuming a DNF book keeps its Abandonment entries. Once a book has an Abandonment entry, Bookshelf owns its DNF: the sync ignores Calibre's `dnf` flag for it, so a book resumed or restarted in Bookshelf is neither marked DNF again nor given a new Abandonment while Calibre still flags it. Abandoning it again happens in Bookshelf. The sync has no stats step: reading stats are computed on read (ADR 0004).
