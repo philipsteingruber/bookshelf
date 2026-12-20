@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { format, parse } from "date-fns";
+import { format } from "date-fns";
 import { CalendarIcon } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 
@@ -10,7 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { customRangeSchema, PERIOD_PRESETS, type PeriodPreset, type PeriodSelection } from "@/lib/period-stats/period";
+import {
+  customRangeSchema,
+  formatDateKey,
+  parseDateKey,
+  PERIOD_PRESETS,
+  type PeriodPreset,
+  type PeriodSelection,
+} from "@/lib/period-stats/period";
 
 const PRESET_LABELS: Record<PeriodPreset, string> = {
   "this-year": "This year",
@@ -21,11 +28,12 @@ const PRESET_LABELS: Record<PeriodPreset, string> = {
 /** The Select value that opens the custom range picker. */
 const CUSTOM = "custom";
 
-const toDate = (key: string): Date => parse(key, "yyyy-MM-dd", new Date(0));
-const toKey = (date: Date): string => format(date, "yyyy-MM-dd");
-
 /** A day key as the reader sees it, e.g. "3 Feb 2025". */
-export const formatDay = (key: string): string => format(toDate(key), "d MMM yyyy");
+export const formatDay = (key: string): string => format(parseDateKey(key), "d MMM yyyy");
+
+/** The year presets: each past year with reading, plus a bookmarked year that no longer has any. */
+const yearOptionsOf = (years: number[], period: PeriodSelection): number[] =>
+  typeof period === "number" && !years.includes(period) ? [...years, period].sort((a, b) => b - a) : years;
 
 const selectValueOf = (period: PeriodSelection): string => (typeof period === "object" ? CUSTOM : String(period));
 
@@ -46,10 +54,13 @@ const PeriodPicker = ({
   const [draft, setDraft] = useState<DateRange | undefined>();
 
   const draftRange =
-    draft?.from && draft.to ? customRangeSchema.safeParse({ from: toKey(draft.from), to: toKey(draft.to) }) : null;
+    draft?.from && draft.to
+      ? customRangeSchema.safeParse({ from: formatDateKey(draft.from), to: formatDateKey(draft.to) })
+      : null;
+  const yearOptions = yearOptionsOf(years, period);
 
   const openCustom = (): void => {
-    setDraft(typeof period === "object" ? { from: toDate(period.from), to: toDate(period.to) } : undefined);
+    setDraft(typeof period === "object" ? { from: parseDateKey(period.from), to: parseDateKey(period.to) } : undefined);
     setIsCustomOpen(true);
   };
 
@@ -83,8 +94,8 @@ const PeriodPicker = ({
                     {PRESET_LABELS[preset]}
                   </SelectItem>
                 ))}
-                {years.length > 0 && <SelectSeparator />}
-                {years.map((year) => (
+                {yearOptions.length > 0 && <SelectSeparator />}
+                {yearOptions.map((year) => (
                   <SelectItem key={year} value={String(year)}>
                     {year}
                   </SelectItem>
@@ -112,8 +123,8 @@ const PeriodPicker = ({
         />
         <div className="flex items-center justify-between gap-2 border-t p-3">
           <span className="text-muted-foreground text-sm">
-            {draft?.from ? formatDay(toKey(draft.from)) : "First day"} –{" "}
-            {draft?.to ? formatDay(toKey(draft.to)) : "last day"}
+            {draft?.from ? formatDay(formatDateKey(draft.from)) : "First day"} –{" "}
+            {draft?.to ? formatDay(formatDateKey(draft.to)) : "last day"}
           </span>
           <Button size="sm" onClick={handleApply} disabled={!draftRange?.success}>
             Apply

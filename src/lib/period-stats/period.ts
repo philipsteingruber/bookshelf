@@ -10,9 +10,10 @@ export const DEFAULT_PERIOD: PeriodPreset = "this-year";
 const DATE_KEY_FORMAT = "yyyy-MM-dd";
 
 /** A YYYY-MM-DD day key as a local Date, or an invalid Date when it isn't a day on the calendar. */
-const parseDateKey = (key: string): Date => parse(key, DATE_KEY_FORMAT, new Date(0));
+export const parseDateKey = (key: string): Date => parse(key, DATE_KEY_FORMAT, new Date(0));
 
-const formatDateKey = (date: Date): string => format(date, DATE_KEY_FORMAT);
+/** A local Date's calendar day as YYYY-MM-DD. */
+export const formatDateKey = (date: Date): string => format(date, DATE_KEY_FORMAT);
 
 /** A calendar day as YYYY-MM-DD; parsing round-trips it, so 2025-02-30 is rejected. */
 export const dateKeySchema = z

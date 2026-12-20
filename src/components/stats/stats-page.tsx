@@ -29,17 +29,17 @@ const StatsPage = (): React.ReactElement => {
     return <RedirectToSignIn />;
   }
 
-  // A year from a bookmark stays selectable even when it no longer has reading
-  const years = [...new Set([...(options?.years ?? []), ...(typeof period === "number" ? [period] : [])])].sort(
-    (a, b) => b - a,
-  );
   const genreOptions = (options?.genres ?? []).map((name) => ({ value: name, label: name }));
 
   return (
     <div className="flex w-full flex-col items-center gap-6 px-4 pb-8 md:px-8">
       <Card className="w-full max-w-5xl">
         <CardContent className="flex flex-col gap-4 md:flex-row md:items-center">
-          <PeriodPicker period={period} years={years} onChange={(newPeriod) => setParams({ period: newPeriod })} />
+          <PeriodPicker
+            period={period}
+            years={options?.years ?? []}
+            onChange={(newPeriod) => setParams({ period: newPeriod })}
+          />
           <MultiSelect
             options={genreOptions}
             value={genres}
