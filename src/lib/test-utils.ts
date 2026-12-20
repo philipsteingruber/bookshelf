@@ -316,6 +316,7 @@ export function createMockUseQueryReturn<TData = null>(
   overrides: Partial<{
     data: TData;
     isPending: boolean;
+    isPlaceholderData: boolean;
     isError: boolean;
     error: Error | null;
   }> = {},
@@ -323,6 +324,7 @@ export function createMockUseQueryReturn<TData = null>(
   return {
     data: null as TData,
     isPending: false,
+    isPlaceholderData: false,
     isError: false,
     error: null,
     ...overrides,

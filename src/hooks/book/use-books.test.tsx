@@ -124,6 +124,25 @@ describe("useBooks", () => {
       expect(withSearch.result.current.hasFilters).toEqual(true);
     });
 
+    it("counts a cleared search as a filter until the clearing has debounced", async () => {
+      const { useDebounce } = await import("use-debounce");
+      vi.mocked(useDebounce).mockReturnValueOnce(["old query"] as never);
+
+      const result = renderHook(() => useBooks({ search: "" }));
+
+      expect(result.result.current.hasFilters).toEqual(true);
+    });
+
+    it("does not report the library empty while it shows the previous query's results as placeholder", () => {
+      vi.mocked(trpc.book.getBooks.useQuery).mockReturnValue(
+        createMockUseQueryReturn({ data: { books: [] }, isPlaceholderData: true }),
+      );
+
+      const result = renderHook(() => useBooks());
+
+      expect(result.result.current.isEmpty).toEqual(false);
+    });
+
     it("calculates count as total book count", () => {
       const result = renderHook(() => useBooks());
       expect(result.result.current.count).toEqual(0);

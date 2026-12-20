@@ -38,11 +38,12 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
     page = 1,
   } = options || {};
 
-  const hasFilters = !!(status || rating || search || unrated || genres?.length || finishedYear);
-
   const [debouncedSearch] = useDebounce(search, DEBOUNCE_INTERVAL);
 
-  const { data, isPending, isError, error } = trpc.book.getBooks.useQuery(
+  // Describes the query behind the books on screen, so it reads the debounced search, not the typed one.
+  const hasFilters = !!(status || rating || debouncedSearch || unrated || genres?.length || finishedYear);
+
+  const { data, isPending, isPlaceholderData, isError, error } = trpc.book.getBooks.useQuery(
     {
       status,
       rating,
@@ -60,7 +61,8 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
 
   const books: BookWithPrivacy[] = useMemo(() => data?.books || [], [data?.books]);
 
-  const isEmpty = books.length === 0 && !isPending;
+  // Placeholder data is the previous query's result, so it can't tell whether the current one is empty.
+  const isEmpty = books.length === 0 && !isPending && !isPlaceholderData;
   const count = books.length;
   const hasBooks = count > 0;
 
