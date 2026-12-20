@@ -31,5 +31,7 @@ export const bookFiltersSchema = z
     limit: z.number().min(1).max(VALIDATION_LIMITS.BOOKS_QUERY_MAX).optional(),
     page: z.number().int().min(1).optional(),
     unrated: z.boolean().optional(),
+    genres: z.array(z.string()).optional(), // Genre names; a book matches if it has any of them
+    finishedYear: z.number().int().optional(), // In the reader's timezone
   })
   .optional();
