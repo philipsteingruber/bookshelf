@@ -10,18 +10,18 @@ vi.mock("@clerk/nextjs", () => ({
   useAuth: () => ({ isSignedIn: true }),
 }));
 
-vi.mock("nuqs", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("nuqs")>()),
+vi.mock("nuqs", async () => ({
+  ...(await vi.importActual("nuqs")),
   throttle: vi.fn(),
   useQueryStates: () => [
     {
-      sort: "TITLE_AZ",
-      status: "ALL_BOOKS",
+      sort: "TITLE_AZ" as const,
+      status: "ALL_BOOKS" as const,
       q: "",
       page: 1,
       pageSize: 24,
       unrated: false,
-      genres: [],
+      genres: [] as string[],
       finished: null,
     },
     vi.fn(),
