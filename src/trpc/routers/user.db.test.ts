@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type z from "zod";
 
-import type { importJSONSchema } from "@/lib/schemas";
+import type { bookCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
 import { createDatabaseCaller, seedBook } from "@/lib/test-utils";
 
 import { userRouter } from "./user";
 
 type ImportFile = z.input<typeof importJSONSchema>;
+type CSVImportFile = {
+  books: z.input<typeof bookCSVSchema>[];
+  progress: z.input<typeof progressCSVSchema>[];
+};
 type ImportBook = ImportFile["books"][number];
 
 describe("userRouter.importData against a real database", () => {
@@ -207,55 +211,64 @@ describe("userRouter.importData against a real database", () => {
       expect(second.skipped.progress).toBe(1);
     });
 
+    const csvExport = (): CSVImportFile => ({
+      books: [
+        {
+          id: "1",
+          title: "Tide 1",
+          author: "Ada Marsh",
+          review: "",
+          summary: "",
+          pageCount: "300",
+          progress: "40",
+          status: "READING" as const,
+          rating: "",
+          goodreadsRating: "",
+          seriesIndex: "",
+          publishedYear: "",
+          goodreadsUrl: null,
+          googleBooksUrl: null,
+          coverUrl: null,
+          series: "",
+          isbn: "9780000000001",
+          calibreId: "",
+          startedAt: exportedAt,
+          finishedAt: "",
+          dnfAt: "",
+          resetAt: "",
+          createdAt: exportedAt,
+          updatedAt: exportedAt,
+        },
+      ],
+      progress: [
+        {
+          id: "clprogress00001",
+          bookId: "1",
+          bookTitle: "Tide 1",
+          bookAuthor: "Ada Marsh",
+          progress: "40",
+          comments: "",
+          createdAt: exportedAt,
+        },
+      ],
+    });
+
     it("adds no second copy of a book's progress entries when the CSV import repeats", async () => {
       const { caller } = await createDatabaseCaller(userRouter, db.prisma);
-      const csv = {
-        books: [
-          {
-            id: "1",
-            title: "Tide 1",
-            author: "Ada Marsh",
-            review: "",
-            summary: "",
-            pageCount: "300",
-            progress: "40",
-            status: "READING" as const,
-            rating: "",
-            goodreadsRating: "",
-            seriesIndex: "",
-            publishedYear: "",
-            goodreadsUrl: null,
-            googleBooksUrl: null,
-            coverUrl: null,
-            series: "",
-            isbn: "9780000000001",
-            calibreId: "",
-            startedAt: exportedAt,
-            finishedAt: "",
-            dnfAt: "",
-            resetAt: "",
-            createdAt: exportedAt,
-            updatedAt: exportedAt,
-          },
-        ],
-        progress: [
-          {
-            id: "clprogress00001",
-            bookId: "1",
-            bookTitle: "Tide 1",
-            bookAuthor: "Ada Marsh",
-            progress: "40",
-            comments: "",
-            createdAt: exportedAt,
-          },
-        ],
-      };
-      await caller.importData({ format: "csv", data: csv });
+      await caller.importData({ format: "csv", data: csvExport() });
       const before = await db.prisma.readingProgress.count();
 
-      const second = await caller.importData({ format: "csv", data: csv });
+      await caller.importData({ format: "csv", data: csvExport() });
 
       expect(await db.prisma.readingProgress.count()).toBe(before);
+    });
+
+    it("reports a skipped book's CSV progress entries as skipped when the import repeats", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      await caller.importData({ format: "csv", data: csvExport() });
+
+      const second = await caller.importData({ format: "csv", data: csvExport() });
+
       expect(second.skipped.progress).toBe(1);
     });
 
