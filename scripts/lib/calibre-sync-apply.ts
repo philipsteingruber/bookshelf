@@ -117,6 +117,23 @@ export async function applyMetadataUpdates(
   return errors;
 }
 
+type UniqueViolationMeta = {
+  target?: string | string[];
+  driverAdapterError?: { cause?: { constraint?: { fields?: string[] } } };
+};
+
+// Column names of a unique-constraint violation (P2002), or null for any other
+// error. Under @prisma/adapter-pg the fields sit in meta.driverAdapterError and
+// come quoted; meta.target is the fallback for a client without an adapter.
+export function uniqueViolationFields(err: unknown): string[] | null {
+  const { code, meta } = err as { code?: string; meta?: UniqueViolationMeta };
+  if (code !== "P2002") return null;
+  const adapterFields = meta?.driverAdapterError?.cause?.constraint?.fields;
+  if (adapterFields) return adapterFields.map((f) => f.replace(/"/g, ""));
+  const target = meta?.target;
+  return Array.isArray(target) ? target : target ? [target] : [];
+}
+
 // Creates the books Calibre has and Bookshelf doesn't. Takes the client as a
 // parameter so database tests can run it against an in-process Postgres; the
 // cover upload is injected (the script passes the Vercel Blob one, tests a
@@ -179,11 +196,8 @@ export async function applyCreates(
         }
       });
     } catch (err) {
-      const prismaErr = err as { code?: string; meta?: { target?: string | string[] } };
-      const target = prismaErr.meta?.target;
-      const targetStr = Array.isArray(target) ? target.join(",") : (target ?? "");
-      const isSeriesConflict =
-        prismaErr.code === "P2002" && targetStr.includes("seriesId") && targetStr.includes("seriesIndex");
+      const fields = uniqueViolationFields(err);
+      const isSeriesConflict = fields !== null && fields.includes("seriesId") && fields.includes("seriesIndex");
 
       errors.push(
         isSeriesConflict
