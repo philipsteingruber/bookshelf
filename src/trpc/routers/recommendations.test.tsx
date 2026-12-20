@@ -169,7 +169,7 @@ describe("recommendationsRouter", () => {
       const lastMessage = recommendCall.messages[recommendCall.messages.length - 1];
       expect(lastMessage.content).toContain("My reading history");
       expect(lastMessage.content).toContain("The Way of Kings");
-      expect(lastMessage.content).toContain("★★★★★");
+      expect(lastMessage.content).toContain("5/5 stars");
     });
 
     it("retries when a recommended book is already in the library", async () => {
