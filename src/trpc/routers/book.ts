@@ -29,6 +29,7 @@ import { abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 import { LATEST_READING_ROW_QUERY, READING_ROW_WHERE, RESET_ERASED_WHERE } from "@/lib/reading/progress-kind";
 import { createBookInputSchema, createFormSchema } from "@/lib/schemas/book";
 import { bookFiltersSchema } from "@/lib/schemas/book-filters";
+import { ratingSchema } from "@/lib/schemas/rating";
 
 import { requireOwnedBook } from "../helpers";
 import { authedProcedure, createTRPCRouter } from "../init";
@@ -386,7 +387,7 @@ export const bookRouter = createTRPCRouter({
     .input(
       z.object({
         bookId: z.number().int().nonnegative(),
-        rating: z.number().int().min(1).max(5).nullable(),
+        rating: ratingSchema.nullable(),
       }),
     )
     .mutation(async ({ ctx, input }) => {

@@ -198,4 +198,41 @@ describe("bookRouter against a real database", () => {
       expect(await db.prisma.author.count({ where: { name: "Ada Marsh" } })).toBe(1);
     });
   });
+
+  describe("half-star ratings", () => {
+    const readBookInput = (rating: number) => ({
+      ...bookInput(),
+      alreadyRead: true,
+      finishedAt: new Date("2026-03-01T12:00:00Z"),
+      rating,
+    });
+
+    it("stores a half-star rating set on a book", async () => {
+      const { caller } = await createDatabaseCaller(bookRouter, db.prisma);
+      const { book } = await caller.createBook(bookInput());
+
+      await caller.updateRating({ bookId: book.id, rating: 4.5 });
+
+      const row = await db.prisma.book.findUniqueOrThrow({ where: { id: book.id }, select: { rating: true } });
+      expect(row.rating).toBe(4.5);
+    });
+
+    it("stores a half-star rating given when a book is created", async () => {
+      const { caller } = await createDatabaseCaller(bookRouter, db.prisma);
+
+      const { book } = await caller.createBook(readBookInput(2.5));
+
+      const row = await db.prisma.book.findUniqueOrThrow({ where: { id: book.id }, select: { rating: true } });
+      expect(row.rating).toBe(2.5);
+    });
+
+    it("lists a half-star book under the whole-star minimum below it", async () => {
+      const { caller } = await createDatabaseCaller(bookRouter, db.prisma);
+      const { book } = await caller.createBook(readBookInput(4.5));
+
+      const { books } = await caller.getBooks({ rating: 4 });
+
+      expect(books.map((b) => b.id)).toEqual([book.id]);
+    });
+  });
 });
