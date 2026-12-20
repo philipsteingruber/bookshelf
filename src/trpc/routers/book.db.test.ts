@@ -200,7 +200,7 @@ describe("bookRouter against a real database", () => {
   });
 
   describe("half-star ratings", () => {
-    const readBookInput = (rating: number) => ({
+    const readBookInput = (rating: number): BookInput & { alreadyRead: boolean; finishedAt: Date; rating: number } => ({
       ...bookInput(),
       alreadyRead: true,
       finishedAt: new Date("2026-03-01T12:00:00Z"),
