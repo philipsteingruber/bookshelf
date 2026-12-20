@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type z from "zod";
 
-import type { importJSONSchema } from "@/lib/schemas";
+import type { bookCSVSchema, importJSONSchema, progressCSVSchema } from "@/lib/schemas";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
 import { createDatabaseCaller, seedBook } from "@/lib/test-utils";
 
 import { userRouter } from "./user";
 
 type ImportFile = z.input<typeof importJSONSchema>;
+type CSVImportFile = {
+  books: z.input<typeof bookCSVSchema>[];
+  progress: z.input<typeof progressCSVSchema>[];
+};
 type ImportBook = ImportFile["books"][number];
 
 describe("userRouter.importData against a real database", () => {
@@ -115,33 +119,6 @@ describe("userRouter.importData against a real database", () => {
 
       expect(await rowCounts()).toEqual(nothingSaved);
     });
-  });
-
-  describe("when a later row hits a unique constraint", () => {
-    // Two books with an empty ISBN pass the importer's duplicate check (an empty ISBN counts as no ISBN) but clash
-    // on the unique (isbn, userId) index once both are written.
-    const clashingBooks = (): ImportBook[] => [exportedBook(1, { isbn: "" }), exportedBook(2, { isbn: "" })];
-
-    it("rejects the import with BAD_REQUEST naming the conflicting book", async () => {
-      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
-
-      await expect(
-        caller.importData({ format: "json", data: { json: importFile({ books: clashingBooks() }) } }),
-      ).rejects.toMatchObject({
-        code: "BAD_REQUEST",
-        message: `Couldn't import book "Tide 2": it conflicts with something already in your library. Nothing was imported.`,
-      });
-    });
-
-    it("leaves no trace of the rows saved before the conflict", async () => {
-      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
-
-      await caller
-        .importData({ format: "json", data: { json: importFile({ books: clashingBooks() }) } })
-        .catch(() => undefined);
-
-      expect(await rowCounts()).toEqual(nothingSaved);
-    });
 
     it("keeps the books the user already had", async () => {
       const { caller, user } = await createDatabaseCaller(userRouter, db.prisma);
@@ -151,12 +128,27 @@ describe("userRouter.importData against a real database", () => {
         author: "Zed Quill",
         authorSort: "Quill, Zed",
       });
+      const file = importFile({ readingGoals: [{ id: "clgoal0000000001", year: 5_000_000_000, goal: 20, userId }] });
 
-      await caller
-        .importData({ format: "json", data: { json: importFile({ books: clashingBooks() }) } })
-        .catch(() => undefined);
+      await caller.importData({ format: "json", data: { json: file } }).catch(() => undefined);
 
       expect((await rowCounts()).books).toBe(1);
+    });
+  });
+
+  describe("when a series name carries stray whitespace", () => {
+    it("skips a book whose series and number match an existing book once the name is trimmed", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      const file = importFile({
+        books: [
+          exportedBook(1, { series: "Saga", seriesIndex: 1 }),
+          exportedBook(2, { series: " Saga ", seriesIndex: 1 }),
+        ],
+      });
+
+      const result = await caller.importData({ format: "json", data: { json: file } });
+
+      expect(result.skipped.books).toBe(1);
     });
   });
 
@@ -180,6 +172,89 @@ describe("userRouter.importData against a real database", () => {
       await caller.importData({ format: "json", data: { json: file } });
 
       expect((await rowCounts()).books).toBe(2);
+    });
+
+    it("adds no second copy of a book's progress entries", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      const file = importFile();
+      await caller.importData({ format: "json", data: { json: file } });
+      const before = await db.prisma.readingProgress.count();
+
+      await caller.importData({ format: "json", data: { json: file } });
+
+      expect(await db.prisma.readingProgress.count()).toBe(before);
+    });
+
+    it("reports the progress entries of a skipped book as skipped", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      const file = importFile();
+      await caller.importData({ format: "json", data: { json: file } });
+
+      const second = await caller.importData({ format: "json", data: { json: file } });
+
+      expect(second.created.progress).toBe(0);
+      expect(second.skipped.progress).toBe(1);
+    });
+
+    const csvExport = (): CSVImportFile => ({
+      books: [
+        {
+          id: "1",
+          title: "Tide 1",
+          author: "Ada Marsh",
+          review: "",
+          summary: "",
+          pageCount: "300",
+          progress: "40",
+          status: "READING" as const,
+          rating: "",
+          goodreadsRating: "",
+          seriesIndex: "",
+          publishedYear: "",
+          goodreadsUrl: null,
+          googleBooksUrl: null,
+          coverUrl: null,
+          series: "",
+          isbn: "9780000000001",
+          calibreId: "",
+          startedAt: exportedAt,
+          finishedAt: "",
+          dnfAt: "",
+          resetAt: "",
+          createdAt: exportedAt,
+          updatedAt: exportedAt,
+        },
+      ],
+      progress: [
+        {
+          id: "clprogress00001",
+          bookId: "1",
+          bookTitle: "Tide 1",
+          bookAuthor: "Ada Marsh",
+          progress: "40",
+          comments: "",
+          createdAt: exportedAt,
+        },
+      ],
+    });
+
+    it("adds no second copy of a book's progress entries when the CSV import repeats", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      await caller.importData({ format: "csv", data: csvExport() });
+      const before = await db.prisma.readingProgress.count();
+
+      await caller.importData({ format: "csv", data: csvExport() });
+
+      expect(await db.prisma.readingProgress.count()).toBe(before);
+    });
+
+    it("reports a skipped book's CSV progress entries as skipped when the import repeats", async () => {
+      const { caller } = await createDatabaseCaller(userRouter, db.prisma);
+      await caller.importData({ format: "csv", data: csvExport() });
+
+      const second = await caller.importData({ format: "csv", data: csvExport() });
+
+      expect(second.skipped.progress).toBe(1);
     });
 
     it("imports a new book from a file that also holds an existing one", async () => {

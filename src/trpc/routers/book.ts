@@ -10,6 +10,7 @@ import {
   cleanupOrphanedAuthors,
   cleanupOrphanedSeries,
   computeAuthorFields,
+  createBookWithAuthors,
   createTitleSort,
   getEffectivePrivacy,
   isRestartable,
@@ -17,8 +18,8 @@ import {
   notPrivateBookWhere,
   parseAuthorString,
   PRIVACY_GENRES_INCLUDE,
-  syncBookAuthors,
   toOrderBy,
+  updateBookWithAuthors,
   upsertSeries,
   withEffectivePrivacy,
 } from "@/lib/book";
@@ -199,8 +200,9 @@ export const bookRouter = createTRPCRouter({
     createBookTimer.start();
 
     try {
-      const book = await ctx.db.book.create({
-        data: {
+      const book = await createBookWithAuthors(
+        ctx.db,
+        {
           title: input.title,
           titleSort: createTitleSort(input.title),
           author,
@@ -216,10 +218,10 @@ export const bookRouter = createTRPCRouter({
           userId,
           ...alreadyReadData,
         },
-      });
+        authorNames,
+        userId,
+      );
       createBookTimer.end({ bookId: book.id });
-
-      await syncBookAuthors(ctx.db, authorNames, book.id, userId);
 
       ctx.logger.info({ bookId: book.id, title: book.title, author: book.author }, "Book created successfully");
       return { book };
@@ -604,9 +606,11 @@ export const bookRouter = createTRPCRouter({
       updateBookTimer.start();
 
       try {
-        const updatedBook = await ctx.db.book.update({
-          where: { id: input.bookId },
-          data: {
+        const seriesChanged = newSeriesId !== undefined && oldSeriesId !== null && oldSeriesId !== newSeriesId;
+        const updatedBook = await updateBookWithAuthors(
+          ctx.db,
+          input.bookId,
+          {
             ...restData,
             titleSort,
             author,
@@ -615,17 +619,14 @@ export const bookRouter = createTRPCRouter({
             coverUrl: resolvedCoverUrl === "" ? null : resolvedCoverUrl,
             ...(newSeriesId !== undefined ? { seriesId: newSeriesId } : {}),
           },
-        });
+          {
+            authorNames,
+            userId: ctx.currentUser.id,
+            // Deletes the old series if no book remains in it.
+            orphanedSeriesId: seriesChanged ? oldSeriesId : null,
+          },
+        );
         updateBookTimer.end({ bookId: input.bookId });
-
-        if (authorNames !== null) {
-          await syncBookAuthors(ctx.db, authorNames, input.bookId, ctx.currentUser.id);
-        }
-
-        // Clean up orphaned series if series changed
-        if (newSeriesId !== undefined && oldSeriesId && oldSeriesId !== newSeriesId) {
-          await cleanupOrphanedSeries(ctx.db, oldSeriesId);
-        }
 
         ctx.logger.info({ bookId: input.bookId, updatedFields: Object.keys(data) }, "Book updated successfully");
 

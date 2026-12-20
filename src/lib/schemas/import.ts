@@ -10,6 +10,8 @@ const emptyToNullNumber = z.preprocess((v) => (v === "" ? null : v), z.coerce.nu
 const emptyToNullString = z.preprocess((v) => (v === "" ? null : v), z.string().nullable());
 const emptyToNullDate = z.preprocess((v) => (v === "" ? null : v), z.coerce.date().nullable());
 const emptyToNullUrl = z.preprocess((v) => (v === "" ? null : v), z.url().nullable());
+// Series are saved by trimmed name, so the duplicate check and the save both see that name; a blank one is no series.
+const seriesName = z.preprocess((v) => (typeof v === "string" ? v.trim() || null : v), z.string().nullable());
 // goodreadsRating is a Prisma Decimal, which JSON.stringify writes as a string such as "4.12".
 const decimalString = z.preprocess((v) => (typeof v === "string" ? Number(v) : v), z.number().nullable());
 
@@ -40,10 +42,10 @@ export const importJSONSchema = z.object({
       googleBooksUrl: emptyToNullUrl,
       review: z.string().nullable(),
       coverUrl: emptyToNullUrl,
-      isbn: z.string().nullable(),
+      isbn: emptyToNullString,
       // Optional: exports made before calibreId/resetAt were exported don't have them.
       calibreId: z.number().int().positive().nullable().optional(),
-      series: z.string().min(1).nullable(),
+      series: seriesName,
       seriesIndex: z.number().positive().nullable(),
       publishedYear: z
         .number()
@@ -128,7 +130,7 @@ export const bookCSVSchema = z.object({
   googleBooksUrl: emptyToNullUrl,
   coverUrl: emptyToNullUrl,
 
-  series: emptyToNullString,
+  series: seriesName,
   isbn: emptyToNullString,
   // Optional: CSV exports made before calibreId/resetAt were exported have no such columns.
   calibreId: emptyToNullNumber.pipe(z.number().int().positive().nullable()).optional(),
