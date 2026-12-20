@@ -7,12 +7,13 @@ import { seedBook, seedUser } from "@/lib/test-utils";
 import {
   applyBookUpdates,
   applyCreates,
+  applyDeletions,
   applyGenreUpdates,
   applyMetadataUpdates,
   applyRatingUpdates,
 } from "./calibre-sync-apply";
 import { bookshelfBookFrom, calibreBookSync } from "./calibre-sync-fixtures";
-import { computeResults, type BookshelfBook } from "./calibre-sync-results";
+import { computeResults, findDeletions, type BookshelfBook } from "./calibre-sync-results";
 
 describe("calibre sync apply steps against a real database", () => {
   let db: TestDatabase;
@@ -40,6 +41,58 @@ describe("calibre sync apply steps against a real database", () => {
     const row = await db.prisma.book.findUniqueOrThrow({ where: { id }, include: { series: true, genres: true } });
     return bookshelfBookFrom(row);
   }
+
+  describe("applyDeletions", () => {
+    it("deletes a book whose Calibre book is gone", async () => {
+      const user = await seedUser(db.prisma);
+      const orphan = await seedCalibreBook(user.id, 9);
+
+      const errors = await applyDeletions(db.prisma, [orphan]);
+
+      expect(errors).toEqual([]);
+      expect(await db.prisma.book.count()).toBe(0);
+    });
+
+    it("frees an orphan's series slot for a metadata update in the same run", async () => {
+      const user = await seedUser(db.prisma);
+      const series = await db.prisma.series.create({
+        data: { name: "Saltmarch", nameSort: "saltmarch", userId: user.id },
+      });
+      // Calibre book 9 was deleted and re-imported as book 2; its old row still holds Saltmarch #1.
+      const orphan = await seedCalibreBook(user.id, 9, { seriesId: series.id, seriesIndex: 1 });
+      const reimported = await seedCalibreBook(user.id, 2);
+      const calibre = [calibreBookSync({ calibreId: 2, seriesName: "Saltmarch", seriesIndex: 1 })];
+      const results = computeResults(calibre, [orphan, reimported]);
+      const deletions = findDeletions(results.notInCalibre, new Set([2]))!;
+
+      await applyDeletions(db.prisma, deletions.deletable);
+      const errors = await applyMetadataUpdates(db.prisma, results.metadataUpdates, user.id);
+
+      expect(errors).toEqual([]);
+      const books = await db.prisma.book.findMany({ select: { calibreId: true, seriesIndex: true } });
+      expect(books).toEqual([{ calibreId: 2, seriesIndex: 1 }]);
+    });
+
+    it("reports a book it could not delete", async () => {
+      const user = await seedUser(db.prisma);
+      const orphan = await seedCalibreBook(user.id, 9);
+      const alreadyGone = { ...orphan, id: orphan.id + 1000, title: "Gone Already" };
+
+      const errors = await applyDeletions(db.prisma, [alreadyGone, orphan]);
+
+      expect(errors).toEqual([expect.stringContaining("Gone Already")]);
+    });
+
+    it("carries on deleting after a book fails", async () => {
+      const user = await seedUser(db.prisma);
+      const orphan = await seedCalibreBook(user.id, 9);
+      const alreadyGone = { ...orphan, id: orphan.id + 1000, title: "Gone Already" };
+
+      await applyDeletions(db.prisma, [alreadyGone, orphan]);
+
+      expect(await db.prisma.book.count()).toBe(0);
+    });
+  });
 
   describe("applyMetadataUpdates", () => {
     it("moves every book of a series renumbered downward in one run", async () => {

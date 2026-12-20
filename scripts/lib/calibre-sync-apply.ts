@@ -4,6 +4,7 @@ import {
   cleanupOrphanedSeries,
   computeAuthorFields,
   createTitleSort,
+  deleteBookWithCleanup,
   syncBookAuthors,
   syncBookGenres,
   upsertSeries,
@@ -15,6 +16,7 @@ import type { CalibreBookSync } from "./calibre-sync-reader";
 import {
   bookIdsToClearSeriesIndex,
   newBookHistory,
+  type BookshelfBook,
   type BookUpdate,
   type GenreUpdate,
   type MetadataUpdate,
@@ -244,6 +246,23 @@ export async function applyRatingUpdates(db: PrismaClient, ratingUpdates: Rating
       await db.book.update({ where: { id: bookshelfBook.id }, data: { rating: newRating } });
     } catch (err) {
       errors.push(`Failed to update rating for "${bookshelfBook.title}": ${extractErrorMessage(err)}`);
+    }
+  }
+  return errors;
+}
+
+// Deletes the books whose Calibre book is gone and that were never read, the way the web UI deletes a book.
+export async function applyDeletions(db: PrismaClient, books: BookshelfBook[]): Promise<string[]> {
+  const errors: string[] = [];
+  for (const book of books) {
+    try {
+      const cover = await deleteBookWithCleanup(db, book.id);
+      if (cover?.error) {
+        // Best-effort, as in the web UI: the book is gone, only its cover blob is left behind.
+        console.warn(`  ⚠ Could not delete the cover of "${book.title}": ${extractErrorMessage(cover.error)}`);
+      }
+    } catch (err) {
+      errors.push(`Failed to delete "${book.title}": ${extractErrorMessage(err)}`);
     }
   }
   return errors;
