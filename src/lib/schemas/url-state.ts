@@ -1,6 +1,13 @@
 "use client";
 
-import { createSerializer, parseAsBoolean, parseAsInteger, parseAsString, parseAsStringLiteral } from "nuqs";
+import {
+  createSerializer,
+  parseAsArrayOf,
+  parseAsBoolean,
+  parseAsInteger,
+  parseAsString,
+  parseAsStringLiteral,
+} from "nuqs";
 
 import { DEFAULT_FILTER, DEFAULT_SORTING, READ_STATUS_OPTIONS, sortGroups, VALIDATION_LIMITS } from "@/lib/constants";
 import type { SortOptions } from "@/lib/types";
@@ -15,6 +22,8 @@ export const searchParser = parseAsString.withDefault("");
 export const pageParser = parseAsInteger.withDefault(1);
 export const pageSizeParser = parseAsInteger.withDefault(VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT);
 export const unratedParser = parseAsBoolean.withDefault(false);
+export const genresParser = parseAsArrayOf(parseAsString).withDefault([]);
+export const finishedYearParser = parseAsInteger;
 
 export const librarySearchParams = {
   sort: sortParser,
@@ -23,6 +32,8 @@ export const librarySearchParams = {
   page: pageParser,
   pageSize: pageSizeParser,
   unrated: unratedParser,
+  genres: genresParser,
+  finished: finishedYearParser,
 };
 
 // Builds a Library URL from typed values, so a renamed sort or status breaks the build instead of the link.
