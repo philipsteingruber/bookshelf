@@ -102,7 +102,7 @@ export function bookIdsToClearSeriesIndex(metadataUpdates: MetadataUpdate[]): nu
 export interface RatingUpdate {
   calibreBook: CalibreBookSync;
   bookshelfBook: BookshelfBook;
-  newRating: number; // bookshelf scale: 1–5
+  newRating: number; // bookshelf scale: 0.5–5 in half stars (Calibre's 1–10 halved)
 }
 
 export interface GenreUpdate {

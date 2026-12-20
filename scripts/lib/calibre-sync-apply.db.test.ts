@@ -234,6 +234,17 @@ describe("calibre sync apply steps against a real database", () => {
       const created = await db.prisma.book.findFirstOrThrow({ select: { coverUrl: true } });
       expect(created.coverUrl).toBe("https://blob.example/c.jpg");
     });
+
+    it("imports a book with a half-star Calibre rating as a half star", async () => {
+      const user = await seedUser(db.prisma);
+      const book = calibreBookSync({ rating: 9 });
+
+      const errors = await applyCreates(db.prisma, [book], user.id, new Map(), syncedAt, noCover);
+
+      expect(errors).toEqual([]);
+      const created = await db.prisma.book.findFirstOrThrow({ select: { rating: true } });
+      expect(created.rating).toBe(4.5);
+    });
   });
 
   describe("applyGenreUpdates", () => {
@@ -281,6 +292,19 @@ describe("calibre sync apply steps against a real database", () => {
       expect(errors).toEqual([]);
       const row = await db.prisma.book.findUniqueOrThrow({ where: { id: book.id }, select: { rating: true } });
       expect(row.rating).toBe(4);
+    });
+
+    it("writes a half-star Calibre rating onto an unrated book as a half star", async () => {
+      const user = await seedUser(db.prisma);
+      const book = await seedCalibreBook(user.id, 1);
+      const calibre = calibreBookSync({ rating: 9 });
+      const { ratingUpdates } = computeResults([calibre], [book]);
+
+      const errors = await applyRatingUpdates(db.prisma, ratingUpdates);
+
+      expect(errors).toEqual([]);
+      const row = await db.prisma.book.findUniqueOrThrow({ where: { id: book.id }, select: { rating: true } });
+      expect(row.rating).toBe(4.5);
     });
   });
 
