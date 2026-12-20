@@ -31,6 +31,12 @@ describe("buildHighestRatedStat", () => {
     expect(ids(stat?.books ?? []).sort()).toEqual([1, 3]);
   });
 
+  it("ranks a half-star rating above the whole star below it", () => {
+    const stat = buildHighestRatedStat([makeBook({ id: 1, rating: 4 }), makeBook({ id: 2, rating: 4.5 })]);
+
+    expect(ids(stat?.books ?? [])).toEqual([2]);
+  });
+
   it("returns no stat when no Finished Book is rated", () => {
     expect(buildHighestRatedStat([makeBook({ id: 1 }), makeBook({ id: 2 })])).toBeUndefined();
   });
