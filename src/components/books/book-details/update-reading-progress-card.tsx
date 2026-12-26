@@ -31,8 +31,7 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
       utils.book.getDashBoardBooks.invalidate();
 
       if (data.updatedBook.status === "READ") {
-        const trpcUtils = trpc.useUtils();
-        trpcUtils.user.getReadingGoal.invalidate();
+        utils.user.getReadingGoal.invalidate();
       }
 
       resetProgressInput();
