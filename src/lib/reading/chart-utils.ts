@@ -1,17 +1,10 @@
-import {
-  addDays,
-  differenceInCalendarDays,
-  differenceInDays,
-  format,
-  isSameYear,
-  isToday,
-  isYesterday,
-  startOfDay,
-} from "date-fns";
+import { addDays, differenceInDays, format, isSameYear, isToday, isYesterday, startOfDay } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
+
+import { daysBetweenKeys, toDateKey } from "./reading-stats-utils";
 
 /**
  * Formats a date as a compact relative string for chart X-axis labels
@@ -127,7 +120,7 @@ export const calculateAveragePace = (
   const lastDay = days.at(-1);
   if (!firstDay || !lastDay) return 0;
 
-  const daysElapsed = differenceInCalendarDays(lastDay.createdAt, firstDay.createdAt);
+  const daysElapsed = daysBetweenKeys(toDateKey(firstDay.createdAt, timezone), toDateKey(lastDay.createdAt, timezone));
   return daysElapsed === 0 ? 0 : (lastDay.progress - firstDay.progress) / daysElapsed;
 };
 
@@ -141,7 +134,8 @@ export const estimateCompletion = (
 ): { daysRemaining: number; estimatedDate: Date } | null => {
   if (pace <= 0 || currentProgress >= 100) return null;
 
-  const daysRemaining = Math.ceil((100 - currentProgress) / pace);
+  // The tolerance keeps a floating-point remainder (7.000000000000001) from adding a day
+  const daysRemaining = Math.ceil((100 - currentProgress) / pace - 1e-9);
   return { daysRemaining, estimatedDate: addDays(startOfDay(new Date()), daysRemaining) };
 };
 
@@ -167,7 +161,7 @@ export const projectProgress = (
     const daysFromToday = firstOffset + index;
     return {
       date: addDays(today, daysFromToday),
-      progress: Math.min(100, currentProgress + pace * daysFromToday),
+      progress: daysFromToday === estimate.daysRemaining ? 100 : currentProgress + pace * daysFromToday,
     };
   });
 };

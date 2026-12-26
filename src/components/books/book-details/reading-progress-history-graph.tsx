@@ -117,7 +117,7 @@ const ReadingProgressHistoryGraph = ({
             }}
           />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="trend"
             stroke="var(--color-trend)"
             strokeWidth={2}

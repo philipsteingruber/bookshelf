@@ -112,6 +112,29 @@ describe("chartUtils", () => {
       expect(pace).toBe(10);
     });
 
+    it("counts calendar days instead of elapsed hours", () => {
+      const pace = calculateAveragePace(
+        [entryAt(new Date("2026-01-13T23:00:00Z"), 10), entryAt(new Date("2026-01-14T08:00:00Z"), 30)],
+        "UTC",
+      );
+
+      expect(pace).toBe(20);
+    });
+
+    it("counts the days in the reader's timezone", () => {
+      // Late evening on Jan 1 and midday on Jan 2 in Los Angeles, but both on Jan 2 in UTC
+      const pace = calculateAveragePace(
+        [entryAt(new Date("2026-01-02T07:00:00Z"), 10), entryAt(new Date("2026-01-02T20:00:00Z"), 30)],
+        "America/Los_Angeles",
+      );
+
+      expect(pace).toBe(20);
+    });
+
+    it("is zero when no progress was gained since the first day", () => {
+      expect(calculateAveragePace([entryAt(subDays(new Date(), 1), 30), entryAt(new Date(), 30)], "UTC")).toBe(0);
+    });
+
     it("is zero when all entries are from one day", () => {
       expect(calculateAveragePace([entryAt(subHours(new Date(), 2), 10), entryAt(new Date(), 30)], "UTC")).toBe(0);
     });
@@ -130,8 +153,17 @@ describe("chartUtils", () => {
       expect(estimateCompletion(50, 20)?.daysRemaining).toBe(3);
     });
 
+    it("adds no extra day for a floating-point remainder", () => {
+      // 41% left at 41% per 7 days divides to 7.000000000000001
+      expect(estimateCompletion(59, 41 / 7)?.daysRemaining).toBe(7);
+    });
+
     it("gives no estimate without a pace", () => {
       expect(estimateCompletion(50, 0)).toBeNull();
+    });
+
+    it("gives no estimate for a negative pace", () => {
+      expect(estimateCompletion(50, -1)).toBeNull();
     });
 
     it("gives no estimate for a finished book", () => {

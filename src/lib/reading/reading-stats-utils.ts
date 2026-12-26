@@ -250,7 +250,7 @@ const parseDateKey = (dateKey: string): Date => {
 /**
  * Helper to calculate difference in days between two date keys.
  */
-const daysBetweenKeys = (key1: string, key2: string): number => {
+export const daysBetweenKeys = (key1: string, key2: string): number => {
   const date1 = parseDateKey(key1);
   const date2 = parseDateKey(key2);
   return differenceInDays(date2, date1);
