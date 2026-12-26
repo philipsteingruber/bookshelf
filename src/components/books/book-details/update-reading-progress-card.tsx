@@ -49,11 +49,11 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
   } = useProgressValidation(book, selectedProgressType);
 
   return (
-    <Card className="bg-card/40 mf:h-80 h-auto min-h-80 w-full rounded-md lg:w-3/4">
+    <Card className="bg-card/40 w-full rounded-md py-4">
       <CardContent>
         <div className="flex h-full flex-col gap-y-2">
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-end sm:gap-x-4 lg:gap-x-6">
-            <div className="relative flex w-full flex-col items-center gap-y-2 sm:w-1/3">
+            <div className="relative flex w-full flex-col items-start gap-y-2 sm:w-1/3">
               <Label htmlFor="value">{`Progress (${selectedProgressType})`}</Label>
               <Input
                 id="value"
@@ -76,7 +76,7 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
                 </p>
               )}
             </div>
-            <div className="flex w-full flex-col items-center gap-y-2 sm:w-1/3">
+            <div className="flex w-full flex-col items-start gap-y-2 sm:w-1/3">
               <Label htmlFor="progressType">Progress type</Label>
               <Select
                 value={selectedProgressType}
@@ -120,10 +120,12 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
               </Button>
             </div>
           </div>
-          <div className="mt-4 flex h-full w-full flex-col items-center gap-y-2">
-            <Label>Comments</Label>
+          <div className="mt-4 flex w-full flex-col items-start gap-y-2">
+            <Label htmlFor="comments">Comments</Label>
             <Textarea
-              className="h-full min-h-45 resize-none"
+              id="comments"
+              className="min-h-16 resize-none"
+              placeholder="e.g. That twist in chapter 12!"
               value={enteredComments}
               onChange={(e) => setEnteredComments(e.target.value)}
             />

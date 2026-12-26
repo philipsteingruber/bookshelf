@@ -8,10 +8,11 @@ import type { TestProject } from "vitest/node";
 // `prisma migrate diff` takes over a second, too slow to repeat per file, and it
 // needs no database connection.
 export default function setup(project: TestProject): void {
-  const prisma = path.join(import.meta.dirname, "node_modules", ".bin", "prisma");
+  // Run Prisma's JS entry through Node: Windows can't execute the shell script in node_modules/.bin.
+  const prisma = path.join(import.meta.dirname, "node_modules", "prisma", "build", "index.js");
   const sql = execFileSync(
-    prisma,
-    ["migrate", "diff", "--from-empty", "--to-schema", "prisma/schema.prisma", "--script"],
+    process.execPath,
+    [prisma, "migrate", "diff", "--from-empty", "--to-schema", "prisma/schema.prisma", "--script"],
     {
       cwd: import.meta.dirname,
       encoding: "utf8",
