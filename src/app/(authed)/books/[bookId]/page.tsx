@@ -4,7 +4,6 @@ import { use, useState } from "react";
 
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import type { TRPCError } from "@trpc/server";
-import { PenIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import BookDetailsCover from "@/components/books/book-details/book-details-cover";
@@ -106,12 +105,9 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                 <BookGenres genres={book.genres} className="mt-2" />
               </div>
               <div className="text-primary flex items-center gap-x-4">
-                <div className="group flex cursor-pointer items-center gap-x-1 text-sm font-semibold">
-                  <span className="group-hover:underline">
-                    {book.pageCount ? `${book.pageCount} pages` : "Pages not set"}
-                  </span>
-                  <PenIcon className="size-3" />
-                </div>
+                <span className="text-sm font-semibold">
+                  {book.pageCount ? `${book.pageCount} pages` : "Pages not set"}
+                </span>
                 <span className="text-secondary align-middle">•</span>
                 {book.publishedYear ? (
                   <span className="text-sm">
