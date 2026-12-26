@@ -27,8 +27,7 @@ import { useBook } from "@/hooks/book";
 import { useReadingHistory } from "@/hooks/reading";
 import { useTimezone } from "@/hooks/ui";
 import { formatSeriesIndex } from "@/lib/book";
-import { aggregateByDay, calculateAveragePace, calculateTrendline, estimateCompletion } from "@/lib/reading";
-import type { ChartDataPoint } from "@/lib/types";
+import { calculateAveragePace } from "@/lib/reading";
 import { trpc } from "@/trpc/client";
 
 const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
@@ -37,30 +36,11 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
   const { result: readingHistory, attemptProgress } = useReadingHistory(parseInt(bookId));
   const timezone = useTimezone();
 
-  // Calculate chart data and estimates
-  // Estimates and the graph read the current attempt's logged progress only (since the latest Restart, ADR 0006):
+  // The pace and the graph read the current attempt's logged progress only (since the latest Restart, ADR 0006):
   // a marker is no reading, and an earlier attempt's progress isn't the reading going on now
-  const aggregatedData = aggregateByDay(attemptProgress, timezone);
-  const chartData: ChartDataPoint[] = aggregatedData.map((entry) => ({
-    date: entry.createdAt,
-    displayDate: "", // Not needed for calculation
-    progress: entry.progress,
-    progressSinceLast: entry.progressSinceLast,
-    comments: entry.comments,
-    fullDate: "",
-    originalEntry: entry,
-  }));
-
-  const { slope } = calculateTrendline(chartData);
-  const { estimatedDate, daysRemaining } = estimateCompletion(
-    book?.progress ?? 0,
-    slope,
-    aggregatedData[aggregatedData.length - 1]?.createdAt ?? new Date(),
-  );
+  const averagePace = calculateAveragePace(attemptProgress, timezone);
 
   const { isSignedIn, isLoaded } = useAuth();
-
-  const averagePace = calculateAveragePace(attemptProgress);
 
   // undefined = user hasn't interacted yet; falls back to book.rating when displaying.
   // This avoids a stale-init bug: useState(book?.rating) would be null during the
@@ -153,14 +133,13 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                 <div className="grid w-full gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
                   <ReadingProgressHistoryGraph
                     readingHistory={attemptProgress}
+                    currentProgress={book.progress}
+                    averagePace={averagePace}
                     className="hidden md:flex"
                     timezone={timezone}
                   />
                   <ReadingProgressEstimateCard
                     currentProgress={book.progress}
-                    estimatedDate={estimatedDate}
-                    daysRemaining={daysRemaining}
-                    slope={slope}
                     pageCount={book.pageCount}
                     averagePace={averagePace}
                   />

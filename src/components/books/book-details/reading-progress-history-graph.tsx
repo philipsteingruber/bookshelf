@@ -1,15 +1,14 @@
-import { formatInTimeZone } from "date-fns-tz";
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts";
 
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import {
   aggregateByDay,
-  calculateTrendline,
   ensureZeroBaseline,
   formatRelativeDateCompact,
   formatRelativeDatePrecise,
+  projectProgress,
 } from "@/lib/reading";
-import type { ChartDataPoint, ReadingProgressWithProgressSinceLast } from "@/lib/types";
+import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const chartConfig = {
@@ -25,14 +24,17 @@ const chartConfig = {
 
 const ReadingProgressHistoryGraph = ({
   readingHistory,
+  currentProgress,
+  averagePace,
   className,
   timezone,
 }: {
   readingHistory: ReadingProgressWithProgressSinceLast[];
+  currentProgress: number;
+  averagePace: number;
   className?: string;
   timezone: string;
 }): React.ReactElement => {
-  // Aggregate by day (used for trendline calculation - real data only)
   const aggregatedData = aggregateByDay(readingHistory, timezone);
   // Add synthetic 0% baseline for display (visual anchor only)
   const displayData = ensureZeroBaseline(aggregatedData);
@@ -52,65 +54,23 @@ const ReadingProgressHistoryGraph = ({
     );
   }
 
-  // Prepare chart data points for display (includes synthetic 0% baseline)
-  const chartDataPoints: ChartDataPoint[] = displayData.map((entry) => ({
-    date: entry.createdAt,
-    displayDate: formatRelativeDateCompact(entry.createdAt),
-    progress: entry.progress,
-    progressSinceLast: entry.progressSinceLast,
-    comments: entry.comments,
-    fullDate: formatInTimeZone(entry.createdAt, timezone, "PPpp"),
-    originalEntry: entry,
-  }));
+  const lastEntryDate = aggregatedData[aggregatedData.length - 1].createdAt;
+  const projection = projectProgress(currentProgress, averagePace, lastEntryDate);
 
-  // Prepare data points for trendline (real data only, excludes synthetic baseline)
-  const trendlineSourcePoints: ChartDataPoint[] = aggregatedData.map((entry) => ({
-    date: entry.createdAt,
-    displayDate: formatRelativeDateCompact(entry.createdAt),
-    progress: entry.progress,
-    progressSinceLast: entry.progressSinceLast,
-    comments: entry.comments,
-    fullDate: formatInTimeZone(entry.createdAt, timezone, "PPpp"),
-    originalEntry: entry,
-  }));
-
-  // Calculate trendline from real data only
-  const { trendlineData } = calculateTrendline(trendlineSourcePoints);
-
-  // Merge actual progress data with trendline data
-  // Account for synthetic baseline offset (trendline is calculated from real data only)
-  const syntheticOffset = displayData.length - aggregatedData.length;
-  const chartData: {
-    date: string;
-    tooltipDate: string;
-    progress?: number;
-    trend?: number;
-    progressSinceLast: number;
-    entry: ReadingProgressWithProgressSinceLast | null;
-  }[] = chartDataPoints.map((point, index) => ({
-    date: point.displayDate,
-    tooltipDate: formatRelativeDatePrecise(point.date),
-    progress: point.progress,
-    // Synthetic baseline (index 0 when offset=1) has no trendline value
-    trend: index >= syntheticOffset ? trendlineData[index - syntheticOffset]?.trend : undefined,
-    progressSinceLast: point.progressSinceLast,
-    entry: point.originalEntry,
-  }));
-
-  // Add extended trendline points if they exist
-  const realDataPointsCount = chartDataPoints.length - syntheticOffset;
-  if (trendlineData.length > realDataPointsCount) {
-    for (let i = realDataPointsCount; i < trendlineData.length; i++) {
-      chartData.push({
-        date: trendlineData[i].displayDate,
-        tooltipDate: trendlineData[i].displayDate,
-        progress: undefined,
-        trend: trendlineData[i].trend,
-        progressSinceLast: 0,
-        entry: null,
-      });
-    }
-  }
+  const chartData: { date: string; tooltipDate: string; progress?: number; trend?: number }[] = [
+    ...displayData.map((entry, index) => ({
+      date: formatRelativeDateCompact(entry.createdAt),
+      tooltipDate: formatRelativeDatePrecise(entry.createdAt),
+      progress: entry.progress,
+      // The dashed line starts at the last entry, so it connects to the progress line
+      trend: projection.length > 0 && index === displayData.length - 1 ? currentProgress : undefined,
+    })),
+    ...projection.map((point) => ({
+      date: formatRelativeDateCompact(point.date),
+      tooltipDate: formatRelativeDatePrecise(point.date),
+      trend: point.progress,
+    })),
+  ];
 
   return (
     <div className={cn("bg-card h-[320px] w-full min-w-0 rounded-xl border p-4", className)}>

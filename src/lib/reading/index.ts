@@ -1,13 +1,13 @@
 export {
   aggregateByDay,
   calculateAveragePace,
-  calculateTrendline,
   ensureZeroBaseline,
   estimateCompletion,
   formatEstimatedDate,
   formatFullTimestamp,
   formatRelativeDateCompact,
   formatRelativeDatePrecise,
+  projectProgress,
 } from "./chart-utils";
 export { computeReadingStats, READING_STATS_BOOK_SELECT } from "./compute-reading-stats";
 export type { ComputedReadingStats, ReadingStatsSettings } from "./compute-reading-stats";
