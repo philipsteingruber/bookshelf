@@ -31,7 +31,6 @@ import {
   planHistoryDeletion,
 } from "@/lib/reading";
 import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
 /** The label of each kind of history marker row; a new marker kind fails to compile until it has one. */
@@ -90,14 +89,9 @@ const ReadingProgressHistory = ({
   });
 
   return (
-    <Card
-      className={cn(
-        "border-primary h-full flex-2 overflow-auto border-2",
-        historyRows.length <= 6 && "lg:overflow-y-hidden",
-      )}
-    >
+    <Card className="w-full">
       <CardHeader>
-        <CardTitle className="text-lg">{`Reading progress for ${book.title}`}</CardTitle>
+        <CardTitle className="text-lg">Reading history</CardTitle>
       </CardHeader>
       <CardContent>
         <Dialog open={isDeleteReadingProgressDialogOpen} onOpenChange={handleDeleteReadingProgressDialogOpenChange}>
@@ -135,9 +129,12 @@ const ReadingProgressHistory = ({
           <TableHeader>
             <TableRow>
               <TableHead className="font-semibold">Date</TableHead>
-              <TableHead className="font-semibold">Total progress</TableHead>
-              <TableHead className="w-20 font-semibold">Progress (%)</TableHead>
-              <TableHead className="hidden font-semibold md:table-cell">Progress (pages)</TableHead>
+              <TableHead className="text-center font-semibold whitespace-normal">Total progress</TableHead>
+              <TableHead className="text-center font-semibold whitespace-normal">Progress (%)</TableHead>
+              <TableHead className="hidden text-center font-semibold md:table-cell">Progress (pages)</TableHead>
+              <TableHead className="w-12">
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -159,8 +156,9 @@ const ReadingProgressHistory = ({
                       {/* Without a delete button, a spacer keeps the row as tall as a progress row */}
                       {canDelete(row.id) ? (
                         <Button
-                          variant={"destructive"}
+                          variant={"ghost"}
                           size={"icon"}
+                          className="text-muted-foreground hover:text-destructive"
                           aria-label={`Delete ${MARKER_LABELS[row.kind]} marker`}
                           onClick={() => {
                             setEntryToDelete({ id: row.id, markerKind: row.kind });
@@ -184,7 +182,7 @@ const ReadingProgressHistory = ({
                   <TableCell className="py-0.5 text-center font-semibold">
                     {roundToTwoDecimals(entry.progress)}
                   </TableCell>
-                  <TableCell className="w-20 py-0.5 text-center tabular-nums">
+                  <TableCell className="py-0.5 text-center tabular-nums">
                     {roundToTwoDecimals(entry.progressSinceLast)}
                   </TableCell>
                   <TableCell className="hidden py-0.5 text-center md:table-cell">
@@ -192,8 +190,10 @@ const ReadingProgressHistory = ({
                   </TableCell>
                   <TableCell className="py-0.5">
                     <Button
-                      variant={"destructive"}
+                      variant={"ghost"}
                       size={"icon"}
+                      className="text-muted-foreground hover:text-destructive"
+                      aria-label="Delete progress entry"
                       onClick={() => {
                         setEntryToDelete({ id: entry.id });
                         setIsDeleteReadingProgressDialogOpen(true);
