@@ -4,7 +4,6 @@ import { use, useState } from "react";
 
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import type { TRPCError } from "@trpc/server";
-import { PenIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import BookDetailsCover from "@/components/books/book-details/book-details-cover";
@@ -27,8 +26,7 @@ import { useBook } from "@/hooks/book";
 import { useReadingHistory } from "@/hooks/reading";
 import { useTimezone } from "@/hooks/ui";
 import { formatSeriesIndex } from "@/lib/book";
-import { aggregateByDay, calculateAveragePace, calculateTrendline, estimateCompletion } from "@/lib/reading";
-import type { ChartDataPoint } from "@/lib/types";
+import { calculateAveragePace } from "@/lib/reading";
 import { trpc } from "@/trpc/client";
 
 const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
@@ -37,30 +35,11 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
   const { result: readingHistory, attemptProgress } = useReadingHistory(parseInt(bookId));
   const timezone = useTimezone();
 
-  // Calculate chart data and estimates
-  // Estimates and the graph read the current attempt's logged progress only (since the latest Restart, ADR 0006):
+  // The pace and the graph read the current attempt's logged progress only (since the latest Restart, ADR 0006):
   // a marker is no reading, and an earlier attempt's progress isn't the reading going on now
-  const aggregatedData = aggregateByDay(attemptProgress, timezone);
-  const chartData: ChartDataPoint[] = aggregatedData.map((entry) => ({
-    date: entry.createdAt,
-    displayDate: "", // Not needed for calculation
-    progress: entry.progress,
-    progressSinceLast: entry.progressSinceLast,
-    comments: entry.comments,
-    fullDate: "",
-    originalEntry: entry,
-  }));
-
-  const { slope } = calculateTrendline(chartData);
-  const { estimatedDate, daysRemaining } = estimateCompletion(
-    book?.progress ?? 0,
-    slope,
-    aggregatedData[aggregatedData.length - 1]?.createdAt ?? new Date(),
-  );
+  const averagePace = calculateAveragePace(attemptProgress, timezone);
 
   const { isSignedIn, isLoaded } = useAuth();
-
-  const averagePace = calculateAveragePace(attemptProgress);
 
   // undefined = user hasn't interacted yet; falls back to book.rating when displaying.
   // This avoids a stale-init bug: useState(book?.rating) would be null during the
@@ -126,12 +105,9 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                 <BookGenres genres={book.genres} className="mt-2" />
               </div>
               <div className="text-primary flex items-center gap-x-4">
-                <div className="group flex cursor-pointer items-center gap-x-1 text-sm font-semibold">
-                  <span className="group-hover:underline">
-                    {book.pageCount ? `${book.pageCount} pages` : "Pages not set"}
-                  </span>
-                  <PenIcon className="size-3" />
-                </div>
+                <span className="text-sm font-semibold">
+                  {book.pageCount ? `${book.pageCount} pages` : "Pages not set"}
+                </span>
                 <span className="text-secondary align-middle">•</span>
                 {book.publishedYear ? (
                   <span className="text-sm">
@@ -153,14 +129,13 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                 <div className="grid w-full gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
                   <ReadingProgressHistoryGraph
                     readingHistory={attemptProgress}
+                    currentProgress={book.progress}
+                    averagePace={averagePace}
                     className="hidden md:flex"
                     timezone={timezone}
                   />
                   <ReadingProgressEstimateCard
                     currentProgress={book.progress}
-                    estimatedDate={estimatedDate}
-                    daysRemaining={daysRemaining}
-                    slope={slope}
                     pageCount={book.pageCount}
                     averagePace={averagePace}
                   />

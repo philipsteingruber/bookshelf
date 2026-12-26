@@ -23,12 +23,3 @@ export interface StreakDetails {
   isActiveToday: boolean;
   streakStart: Date | null;
 }
-export interface ChartDataPoint {
-  date: Date;
-  displayDate: string;
-  progress: number;
-  progressSinceLast: number;
-  comments: string | null;
-  fullDate: string;
-  originalEntry: ReadingProgressWithProgressSinceLast;
-}

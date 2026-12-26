@@ -3,13 +3,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   aggregateByDay,
-  calculateTrendline,
+  calculateAveragePace,
   ensureZeroBaseline,
   estimateCompletion,
   formatEstimatedDate,
   formatRelativeDateCompact,
+  projectProgress,
 } from "@/lib/reading";
-import { createFakeChartDataPoint, createFakeReadingProgressWithProgressSinceLast } from "@/lib/test-utils";
+import { createFakeReadingProgressWithProgressSinceLast } from "@/lib/test-utils";
+import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
 
 const mockDate = new Date("2026-01-15T12:00:00");
 
@@ -86,180 +88,118 @@ describe("chartUtils", () => {
     });
   });
 
-  describe("calculateTrendline", () => {
-    it("returns zero slope when there are too few points to fit a line", () => {
-      const emptyResult = calculateTrendline([]);
-      expect(emptyResult.slope).toEqual(0);
-      expect(emptyResult.trendlineData).toEqual([]);
+  describe("calculateAveragePace", () => {
+    const entryAt = (createdAt: Date, progress: number): ReadingProgressWithProgressSinceLast =>
+      createFakeReadingProgressWithProgressSinceLast({ createdAt, progress });
 
-      const singlePoint = createFakeChartDataPoint({ progress: 50 });
-      const singleResult = calculateTrendline([singlePoint]);
-      expect(singleResult.slope).toEqual(0);
-      expect(singleResult.trendlineData).toEqual([]);
+    it("averages the progress gained since the first day over the days since then", () => {
+      const pace = calculateAveragePace(
+        [entryAt(subDays(new Date(), 2), 10), entryAt(subDays(new Date(), 1), 20), entryAt(new Date(), 30)],
+        "UTC",
+      );
+
+      expect(pace).toBe(10);
     });
 
-    it("calculates the slope between a pair of data points", () => {
-      const firstPoint = createFakeChartDataPoint({
-        progress: 25,
-        progressSinceLast: 25,
-        date: subDays(new Date(), 1),
-      });
-      const secondPoint = createFakeChartDataPoint({
-        progress: 50,
-        progressSinceLast: 25,
-      });
+    it("measures from the end of the first day when that day has several entries", () => {
+      const firstDay = subDays(new Date(), 1);
 
-      const result = calculateTrendline([firstPoint, secondPoint]);
+      const pace = calculateAveragePace(
+        [entryAt(subHours(firstDay, 2), 5), entryAt(firstDay, 20), entryAt(new Date(), 30)],
+        "UTC",
+      );
 
-      expect(result.slope).toEqual((50 - 25) / 1);
+      expect(pace).toBe(10);
     });
 
-    it("calculates slope using calendar days (not elapsed time)", () => {
-      /* Both points are on the same calendar day (1 hour apart).
-      Since calculateTrendline uses startOfDay(), both get x=0,
-      causing division by zero in the slope formula, resulting in NaN.
-      If it used elapsed time instead, slope would be 50/hour.*/
-      const firstPoint = createFakeChartDataPoint({
-        date: subHours(new Date(), 1),
-        progress: 0,
-      });
-      const secondPoint = createFakeChartDataPoint({
-        date: new Date(),
-        progress: 50,
-      });
+    it("counts calendar days instead of elapsed hours", () => {
+      const pace = calculateAveragePace(
+        [entryAt(new Date("2026-01-13T23:00:00Z"), 10), entryAt(new Date("2026-01-14T08:00:00Z"), 30)],
+        "UTC",
+      );
 
-      const result = calculateTrendline([firstPoint, secondPoint]);
-
-      expect(result.slope).toBeNaN();
+      expect(pace).toBe(20);
     });
 
-    it("extends trendline to 100% for unfinished books", () => {
-      const firstPoint = createFakeChartDataPoint({
-        date: subDays(new Date(), 1),
-        progress: 0,
-      });
-      const secondPoint = createFakeChartDataPoint({
-        date: new Date(),
-        progress: 50,
-      });
+    it("counts the days in the reader's timezone", () => {
+      // Late evening on Jan 1 and midday on Jan 2 in Los Angeles, but both on Jan 2 in UTC
+      const pace = calculateAveragePace(
+        [entryAt(new Date("2026-01-02T07:00:00Z"), 10), entryAt(new Date("2026-01-02T20:00:00Z"), 30)],
+        "America/Los_Angeles",
+      );
 
-      const result = calculateTrendline([firstPoint, secondPoint]);
-
-      expect(result.trendlineData.length).toEqual(3);
-      expect(result.trendlineData[2].trend).toEqual(100);
+      expect(pace).toBe(20);
     });
 
-    it("does not extend trendline when book is finished (100% progress)", () => {
-      const firstPoint = createFakeChartDataPoint({
-        date: subDays(new Date(), 1),
-        progress: 0,
-      });
-      const secondPoint = createFakeChartDataPoint({
-        date: new Date(),
-        progress: 100,
-      });
-
-      const result = calculateTrendline([firstPoint, secondPoint]);
-
-      expect(result.trendlineData.length).toEqual(2);
+    it("is zero when no progress was gained since the first day", () => {
+      expect(calculateAveragePace([entryAt(subDays(new Date(), 1), 30), entryAt(new Date(), 30)], "UTC")).toBe(0);
     });
 
-    it("adds daily intermediate projection points for unfinished books", () => {
-      // Slope of 10% per day means it takes 8 days to go from 20% to 100%
-      const firstPoint = createFakeChartDataPoint({
-        date: subDays(new Date(), 1),
-        progress: 10,
-      });
-      const secondPoint = createFakeChartDataPoint({
-        date: new Date(),
-        progress: 20,
-      });
-
-      const result = calculateTrendline([firstPoint, secondPoint]);
-
-      // 2 actual data points + 8 projected days (20% -> 100% at 10%/day)
-      expect(result.trendlineData.length).toEqual(10);
-
-      // Verify intermediate points have daily increments
-      expect(result.trendlineData[2].displayDate).toEqual("Tomorrow");
-      expect(result.trendlineData[3].displayDate).toEqual("+2d");
-      expect(result.trendlineData[4].displayDate).toEqual("+3d");
+    it("is zero when all entries are from one day", () => {
+      expect(calculateAveragePace([entryAt(subHours(new Date(), 2), 10), entryAt(new Date(), 30)], "UTC")).toBe(0);
     });
 
-    it("caps the projection at the maximum projected days", () => {
-      // Slope of 1% per day means 80 days to reach 100%, but should cap at 14
-      const firstPoint = createFakeChartDataPoint({
-        date: subDays(new Date(), 1),
-        progress: 19,
-      });
-      const secondPoint = createFakeChartDataPoint({
-        date: new Date(),
-        progress: 20,
-      });
-
-      const result = calculateTrendline([firstPoint, secondPoint]);
-
-      // 2 actual data points + 14 projected days (capped)
-      expect(result.trendlineData.length).toEqual(16);
-
-      // Last projected point should be at 14 days out, not reaching 100%
-      const lastPoint = result.trendlineData[result.trendlineData.length - 1];
-      expect(lastPoint.trend).toBeLessThan(100);
-    });
-
-    it("stops projection early when 100% is reached", () => {
-      // Slope of 25% per day means 100% reached in 4 days (from 0%)
-      // Starting at 50%, should reach 100% in 2 days
-      const firstPoint = createFakeChartDataPoint({
-        date: subDays(new Date(), 1),
-        progress: 25,
-      });
-      const secondPoint = createFakeChartDataPoint({
-        date: new Date(),
-        progress: 50,
-      });
-
-      const result = calculateTrendline([firstPoint, secondPoint]);
-
-      // 2 actual data points + 2 projected days to reach 100%
-      expect(result.trendlineData.length).toEqual(4);
-
-      // Last projected point should be exactly 100%
-      const lastPoint = result.trendlineData[result.trendlineData.length - 1];
-      expect(lastPoint.trend).toEqual(100);
+    it("is zero without any entries", () => {
+      expect(calculateAveragePace([], "UTC")).toBe(0);
     });
   });
 
   describe("estimateCompletion", () => {
-    it("returns null when slope is zero or negative", () => {
-      const zeroSlopeResult = estimateCompletion(50, 0, new Date());
-      expect(zeroSlopeResult).toEqual({
-        estimatedDate: null,
-        daysRemaining: null,
+    it("counts the days left at the given pace from today", () => {
+      expect(estimateCompletion(50, 10)).toEqual({ daysRemaining: 5, estimatedDate: new Date("2026-01-20T00:00:00") });
+    });
+
+    it("rounds a part of a day up to a whole one", () => {
+      expect(estimateCompletion(50, 20)?.daysRemaining).toBe(3);
+    });
+
+    it("adds no extra day for a floating-point remainder", () => {
+      // 41% left at 41% per 7 days divides to 7.000000000000001
+      expect(estimateCompletion(59, 41 / 7)?.daysRemaining).toBe(7);
+    });
+
+    it("gives no estimate without a pace", () => {
+      expect(estimateCompletion(50, 0)).toBeNull();
+    });
+
+    it("gives no estimate for a negative pace", () => {
+      expect(estimateCompletion(50, -1)).toBeNull();
+    });
+
+    it("gives no estimate for a finished book", () => {
+      expect(estimateCompletion(100, 20)).toBeNull();
+    });
+  });
+
+  describe("projectProgress", () => {
+    it("climbs from tomorrow when the last entry is from today", () => {
+      expect(projectProgress(80, 10, new Date())).toEqual([
+        { date: new Date("2026-01-16T00:00:00"), progress: 90 },
+        { date: new Date("2026-01-17T00:00:00"), progress: 100 },
+      ]);
+    });
+
+    it("stays flat from an older last entry until today", () => {
+      const [firstPoint] = projectProgress(80, 10, subDays(new Date(), 5));
+
+      expect(firstPoint).toEqual({ date: new Date("2026-01-15T00:00:00"), progress: 80 });
+    });
+
+    it("reaches 100% on the estimated finish date after days without reading", () => {
+      const projection = projectProgress(23, 9, subDays(new Date(), 3));
+
+      expect(projection.at(-1)).toEqual({ date: estimateCompletion(23, 9)?.estimatedDate, progress: 100 });
+    });
+
+    it("stops short of 100% when the finish lies beyond the projected days", () => {
+      expect(projectProgress(20, 1, new Date()).at(-1)).toEqual({
+        date: new Date("2026-01-29T00:00:00"),
+        progress: 34,
       });
-
-      const negativeSlopeResult = estimateCompletion(50, -1, new Date());
-      expect(negativeSlopeResult).toEqual({
-        estimatedDate: null,
-        daysRemaining: null,
-      });
     });
 
-    it("returns null when progress is already 100%", () => {
-      const result = estimateCompletion(100, 20, new Date());
-      expect(result).toEqual({ estimatedDate: null, daysRemaining: null });
-    });
-
-    it("calculates the days remaining from the slope", () => {
-      const result = estimateCompletion(50, 10, new Date());
-      expect(result.daysRemaining).toEqual(5);
-    });
-
-    it("calculates estimated date from last update date", () => {
-      const lastUpdate = new Date("2026-01-15");
-
-      const result = estimateCompletion(50, 10, lastUpdate);
-      expect(result.estimatedDate).toEqual(new Date("2026-01-20"));
+    it("is empty without an estimate", () => {
+      expect(projectProgress(100, 10, subDays(new Date(), 5))).toEqual([]);
     });
   });
 

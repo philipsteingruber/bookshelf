@@ -1,8 +1,10 @@
-import { differenceInDays, format, isSameYear, isToday, isYesterday, startOfDay } from "date-fns";
+import { addDays, differenceInDays, format, isSameYear, isToday, isYesterday, startOfDay } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
 
 import { DEFAULT_TIMEZONE } from "@/lib/constants";
-import type { ChartDataPoint, ReadingProgressWithProgressSinceLast } from "@/lib/types";
+import type { ReadingProgressWithProgressSinceLast } from "@/lib/types";
+
+import { daysBetweenKeys, toDateKey } from "./reading-stats-utils";
 
 /**
  * Formats a date as a compact relative string for chart X-axis labels
@@ -21,7 +23,7 @@ export const formatRelativeDateCompact = (date: Date): string => {
   const targetDay = startOfDay(date);
   const daysDiff = differenceInDays(today, targetDay);
 
-  // Handle future dates (for projected trendline)
+  // Handle future dates (for the graph's projection)
   if (daysDiff < 0) {
     const futureDays = Math.abs(daysDiff);
     if (futureDays === 1) return "Tomorrow";
@@ -106,124 +108,62 @@ export const aggregateByDay = (
 };
 
 /**
- * Calculates linear regression trendline for reading progress
- * Returns trendline data points and slope (progress per day)
- * Extends trendline to 100% if book not yet finished
- *
- * Note: Expects data to already be aggregated by day (one entry per day).
- * Use aggregateByDay() before calling this function.
+ * The average progress (%) per day between the first and the last day with an entry; 0 without two such days.
+ * The first day's own progress is left out: the entries don't show how long it took.
  */
-export const calculateTrendline = (
-  data: ChartDataPoint[],
-): {
-  trendlineData: { displayDate: string; trend: number }[];
-  slope: number;
-  intercept: number;
-} => {
-  if (data.length < 2) {
-    return { trendlineData: [], slope: 0, intercept: 0 };
-  }
+export const calculateAveragePace = (
+  readingHistory: ReadingProgressWithProgressSinceLast[],
+  timezone: string,
+): number => {
+  const days = aggregateByDay(readingHistory, timezone);
+  const firstDay = days.at(0);
+  const lastDay = days.at(-1);
+  if (!firstDay || !lastDay) return 0;
 
-  // Convert dates to numeric: days since first entry (normalized to start of day)
-  const startDate = startOfDay(data[0].date).getTime();
-  const points = data.map((d) => ({
-    x: (startOfDay(d.date).getTime() - startDate) / (1000 * 60 * 60 * 24), // days
-    y: d.progress,
-  }));
-
-  // Calculate means
-  const n = points.length;
-  const meanX = points.reduce((sum, p) => sum + p.x, 0) / n;
-  const meanY = points.reduce((sum, p) => sum + p.y, 0) / n;
-
-  // Calculate slope (m) and intercept (b) for y = mx + b
-  const numerator = points.reduce((sum, p) => sum + (p.x - meanX) * (p.y - meanY), 0);
-  const denominator = points.reduce((sum, p) => sum + Math.pow(p.x - meanX, 2), 0);
-
-  const slope = numerator / denominator;
-  const intercept = meanY - slope * meanX;
-
-  // Generate trendline points for visualization (one per day)
-  const trendlineData: { displayDate: string; trend: number }[] = [];
-
-  data.forEach((d) => {
-    const x = (startOfDay(d.date).getTime() - startDate) / (1000 * 60 * 60 * 24);
-    trendlineData.push({
-      displayDate: d.displayDate,
-      trend: Math.max(0, Math.min(100, slope * x + intercept)),
-    });
-  });
-
-  // Extend trendline with daily projected points if not at 100%
-  const lastProgress = data[data.length - 1].progress;
-  const MAX_PROJECTED_DAYS = 14;
-
-  if (lastProgress < 100 && slope > 0) {
-    const lastX = points[points.length - 1].x;
-    const lastDate = startOfDay(data[data.length - 1].date);
-
-    // Add daily projection points until 100% or max days reached
-    for (let dayOffset = 1; dayOffset <= MAX_PROJECTED_DAYS; dayOffset++) {
-      const projectedX = lastX + dayOffset;
-      const projectedTrend = slope * projectedX + intercept;
-
-      const projectedDate = new Date(lastDate);
-      projectedDate.setDate(projectedDate.getDate() + dayOffset);
-
-      trendlineData.push({
-        displayDate: formatRelativeDateCompact(projectedDate),
-        trend: Math.min(100, projectedTrend),
-      });
-
-      // Stop if we've reached 100%
-      if (projectedTrend >= 100) {
-        break;
-      }
-    }
-  }
-
-  return { trendlineData, slope, intercept };
+  const daysElapsed = daysBetweenKeys(toDateKey(firstDay.createdAt, timezone), toDateKey(lastDay.createdAt, timezone));
+  return daysElapsed === 0 ? 0 : (lastDay.progress - firstDay.progress) / daysElapsed;
 };
 
 /**
- * Estimates completion date based on reading pace
- * Returns null if no progress or book already finished
+ * When the book will be finished, reading on from today at the given pace (% per day).
+ * Null when it is already finished or there is no pace to go by.
  */
 export const estimateCompletion = (
   currentProgress: number,
-  slope: number,
-  lastUpdateDate: Date,
-): { estimatedDate: Date | null; daysRemaining: number | null } => {
-  if (slope <= 0 || currentProgress >= 100) {
-    return { estimatedDate: null, daysRemaining: null };
-  }
+  pace: number,
+): { daysRemaining: number; estimatedDate: Date } | null => {
+  if (pace <= 0 || currentProgress >= 100) return null;
 
-  const remainingProgress = 100 - currentProgress;
-  const daysRemaining = Math.ceil(remainingProgress / slope);
-
-  const estimatedDate = new Date(lastUpdateDate);
-  estimatedDate.setDate(estimatedDate.getDate() + daysRemaining);
-
-  return { estimatedDate, daysRemaining };
+  // The tolerance keeps a floating-point remainder (7.000000000000001) from adding a day
+  const daysRemaining = Math.ceil((100 - currentProgress) / pace - 1e-9);
+  return { daysRemaining, estimatedDate: addDays(startOfDay(new Date()), daysRemaining) };
 };
 
-export const calculateAveragePace = (readingHistory: ReadingProgressWithProgressSinceLast[]): number => {
-  if (readingHistory.length < 2) {
-    return 0;
-  }
+const MAX_PROJECTED_DAYS = 14;
 
-  const sortedHistory = [...readingHistory].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+/**
+ * The expected progress for each day after the last entry, for the graph: flat until today, then climbing to 100% on
+ * the date from estimateCompletion(), or for MAX_PROJECTED_DAYS if that comes first. Empty without an estimate.
+ */
+export const projectProgress = (
+  currentProgress: number,
+  pace: number,
+  lastEntryDate: Date,
+): { date: Date; progress: number }[] => {
+  const estimate = estimateCompletion(currentProgress, pace);
+  if (!estimate) return [];
 
-  const firstEntry = sortedHistory[0];
-  const lastEntry = sortedHistory[sortedHistory.length - 1];
+  const today = startOfDay(new Date());
+  const firstOffset = isToday(lastEntryDate) ? 1 : 0;
+  const lastOffset = Math.min(estimate.daysRemaining, MAX_PROJECTED_DAYS);
 
-  const daysElapsed = differenceInDays(startOfDay(lastEntry.createdAt), startOfDay(firstEntry.createdAt));
-
-  if (daysElapsed === 0) {
-    return 0;
-  }
-
-  return lastEntry.progress / daysElapsed;
+  return Array.from({ length: lastOffset - firstOffset + 1 }, (_, index) => {
+    const daysFromToday = firstOffset + index;
+    return {
+      date: addDays(today, daysFromToday),
+      progress: daysFromToday === estimate.daysRemaining ? 100 : currentProgress + pace * daysFromToday,
+    };
+  });
 };
 
 /**

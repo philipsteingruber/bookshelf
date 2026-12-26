@@ -6,8 +6,7 @@ import type { Book, Prisma, PrismaClient, ReadingGoal, ReadingProgress, User } f
 import type { PrivacyMode } from "@/generated/prisma/enums";
 import type { PrivacyGenre, PrivacyInput } from "@/lib/book";
 import { READING_GOAL_DEFAULT_THRESHOLD } from "@/lib/constants";
-import { formatRelativeDateCompact } from "@/lib/reading";
-import type { ChartDataPoint, ReadingProgressWithBook, ReadingProgressWithProgressSinceLast } from "@/lib/types";
+import type { ReadingProgressWithBook, ReadingProgressWithProgressSinceLast } from "@/lib/types";
 import type { BookWithSeries } from "@/lib/types/book";
 
 // Extract the auth type from Clerk's auth() function
@@ -264,23 +263,6 @@ export function createMockContext(
     auth: { userId: clerkId } as unknown as AuthType,
     logger: mockLogger,
   };
-}
-
-export function createFakeChartDataPoint(overrides: Partial<ChartDataPoint> = {}): ChartDataPoint {
-  const date = overrides.date ?? new Date();
-  return {
-    date,
-    displayDate: formatRelativeDateCompact(date),
-    progress: 10,
-    progressSinceLast: 10,
-    comments: null,
-    fullDate: date.toLocaleString(),
-    originalEntry: createFakeReadingProgressWithProgressSinceLast({
-      progress: 10,
-      progressSinceLast: 10,
-    }),
-    ...overrides,
-  } as ChartDataPoint;
 }
 
 export interface MockStorage {

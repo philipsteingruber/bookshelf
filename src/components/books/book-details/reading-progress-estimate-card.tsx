@@ -1,28 +1,20 @@
-import { addDays } from "date-fns";
-
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { calculatePagesFromProgress } from "@/lib/book";
-import { formatEstimatedDate } from "@/lib/reading";
+import { estimateCompletion, formatEstimatedDate } from "@/lib/reading";
 
 interface ReadingProgressEstimateCardProps {
   currentProgress: number;
-  estimatedDate: Date | null;
-  daysRemaining: number | null;
-  slope: number;
   pageCount: number | null;
   averagePace: number;
 }
 
 export const ReadingProgressEstimateCard = ({
   currentProgress,
-  estimatedDate,
-  slope,
   pageCount,
   averagePace,
 }: ReadingProgressEstimateCardProps): React.ReactElement => {
   const isFinished = currentProgress >= 100;
-  const canEstimate = slope > 0 && !isFinished;
-  const daysRemaining = (100 - currentProgress) / averagePace;
+  const estimate = estimateCompletion(currentProgress, averagePace);
 
   return (
     <Card className="h-full w-full">
@@ -41,14 +33,12 @@ export const ReadingProgressEstimateCard = ({
         </div>
 
         {/* Estimated completion */}
-        {canEstimate && estimatedDate && daysRemaining && (
+        {estimate && (
           <div className="border-border border-t pt-2">
             <p className="text-muted-foreground text-sm">Estimated finish</p>
-            <p className="text-foreground text-lg font-semibold">
-              {formatEstimatedDate(addDays(new Date(), Math.round(daysRemaining)))}
-            </p>
+            <p className="text-foreground text-lg font-semibold">{formatEstimatedDate(estimate.estimatedDate)}</p>
             <p className="text-muted-foreground text-sm">
-              ({daysRemaining.toFixed(1)} {daysRemaining === 1 ? "day" : "days"} remaining)
+              ({estimate.daysRemaining} {estimate.daysRemaining === 1 ? "day" : "days"} remaining)
             </p>
           </div>
         )}
@@ -61,7 +51,7 @@ export const ReadingProgressEstimateCard = ({
         )}
 
         {/* No progress state */}
-        {!canEstimate && !isFinished && (
+        {!estimate && !isFinished && (
           <p className="text-muted-foreground pt-2 text-sm italic">Keep reading to see your estimated finish date</p>
         )}
       </CardContent>
