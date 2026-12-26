@@ -20,8 +20,11 @@ set +e
 # 30min ceiling, SIGKILL 60s after SIGTERM if the process ignores it — a stuck
 # run would otherwise hold the flock above indefinitely, blocking every
 # future run silently. See docs/kb/bookshelf.md's 2026-08-24 incident entry.
+# The audiobook library is pinned because sync-abs.ts refuses to guess once
+# Audiobookshelf has more than one book library (e.g. a separate ebook one).
 timeout --kill-after=60 1800 \
   node node_modules/tsx/dist/cli.mjs scripts/sync-abs.ts \
+  --library-id 9920190d-f047-4d42-9163-4cbf9f490e99 \
   --apply \
   >> "$LOG_FILE" 2>&1
 EXIT_CODE=$?
