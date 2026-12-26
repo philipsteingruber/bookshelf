@@ -25,17 +25,11 @@ export const ReadingProgressEstimateCard = ({
   const daysRemaining = (100 - currentProgress) / averagePace;
 
   return (
-    <Card className="border-primary h-full w-full flex-1 border-2">
+    <Card className="h-full w-full">
       <CardHeader>
         <CardTitle className="text-lg">Reading pace</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3">
-        {/* Current progress */}
-        <div>
-          <p className="text-muted-foreground text-sm">Current progress</p>
-          <p className="text-primary text-2xl font-bold">{Math.round(currentProgress)}%</p>
-        </div>
-
         {/* Daily pace */}
         <div>
           <p className="text-muted-foreground text-sm">Average pace</p>

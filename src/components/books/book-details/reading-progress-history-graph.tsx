@@ -40,7 +40,7 @@ const ReadingProgressHistoryGraph = ({
   // Check minimum data (use real data count, not including synthetic entry)
   if (aggregatedData.length < 3) {
     return (
-      <div className="border-primary flex h-[368px] w-full max-w-4xl items-center justify-center rounded-lg border-2">
+      <div className="bg-card flex h-[320px] w-full items-center justify-center rounded-xl border">
         <div className="px-4 text-center">
           <p className="text-foreground text-lg font-semibold">Keep tracking your progress!</p>
           <p className="text-muted-foreground mt-2 text-sm">
@@ -113,7 +113,7 @@ const ReadingProgressHistoryGraph = ({
   }
 
   return (
-    <div className={cn("border-primary h-[368px] w-full max-w-4xl rounded-lg border-2 p-4", className)}>
+    <div className={cn("bg-card h-[320px] w-full min-w-0 rounded-xl border p-4", className)}>
       <ChartContainer config={chartConfig} className="h-full w-full">
         <LineChart data={chartData}>
           <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />

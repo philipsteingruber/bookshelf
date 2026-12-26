@@ -11,6 +11,8 @@ import BookDetailsCover from "@/components/books/book-details/book-details-cover
 import BookDetailsHeader from "@/components/books/book-details/book-details-header";
 import BookGenres from "@/components/books/book-genres";
 import BookPrivacyControl from "@/components/books/book-details/book-privacy-control";
+import BookProgressBar from "@/components/books/book-details/book-progress-bar";
+import BookSummary from "@/components/books/book-details/book-summary";
 import { ReadingProgressEstimateCard } from "@/components/books/book-details/reading-progress-estimate-card";
 import ReadingProgressHistoryGraph from "@/components/books/book-details/reading-progress-history-graph";
 import ReadingProgressHistory from "@/components/books/book-details/reading-progress-history-table";
@@ -20,7 +22,6 @@ import UpdateReadingProgressCard from "@/components/books/book-details/update-re
 import PrivateBadge from "@/components/books/private-badge";
 import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
-import { Progress } from "@/components/ui/progress";
 import { StarRating } from "@/components/ui/star-rating";
 import { useBook } from "@/hooks/book";
 import { useReadingHistory } from "@/hooks/reading";
@@ -28,7 +29,6 @@ import { useTimezone } from "@/hooks/ui";
 import { formatSeriesIndex } from "@/lib/book";
 import { aggregateByDay, calculateAveragePace, calculateTrendline, estimateCompletion } from "@/lib/reading";
 import type { ChartDataPoint } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
 const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
@@ -102,20 +102,23 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
     return <ErrorState code="NOT_FOUND" />;
   }
 
+  const showHistory =
+    book.status !== "READ_NEXT" && book.status !== "TO_READ" && (isReading || readingHistory.length > 0);
+
   return (
-    <>
+    <div className="mx-auto w-full max-w-7xl pb-8">
       <BookDetailsHeader book={book} />
-      <div className="flex h-full w-full flex-col items-center justify-center px-4 lg:px-0">
-        <div className="flex h-full w-full flex-col justify-center px-4 lg:flex-row lg:px-8">
-          <div className="flex w-full flex-col items-center gap-y-4 lg:w-3/4 lg:flex-row lg:items-start lg:gap-x-4">
-            <div className="flex flex-col gap-y-4">
+      <div className="flex w-full flex-col gap-6 px-4 pt-2 md:px-8">
+        <div className="w-full">
+          <div className="flex w-full flex-col items-center gap-6 lg:flex-row lg:items-start lg:gap-8">
+            <div className="flex shrink-0 flex-col gap-y-4">
               <BookDetailsCover book={book} />
               <ReadingStatusDialog book={book} />
               <RestartBookDialog book={book} />
               <BookPrivacyControl book={book} />
             </div>
-            <div className="flex w-full flex-col gap-y-2 lg:w-3/4">
-              <div className="w-3/4">
+            <div className="flex w-full min-w-0 flex-1 flex-col gap-y-4">
+              <div>
                 {book.series?.name && book.seriesIndex && (
                   <p className="font-serif text-sm font-light italic">{`${book.series.name} #${formatSeriesIndex(book.seriesIndex)}`}</p>
                 )}
@@ -144,54 +147,34 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                   </>
                 )}
               </div>
-              {isReading && (
-                <div className="relative w-full lg:w-3/4">
-                  <Progress value={book.progress} className="h-6 rounded-md" />
-                  <span className="absolute inset-0 flex items-center justify-center text-sm text-white">
-                    {book.pageCount
-                      ? `${Math.round(book.progress)}% / ${Math.round((book.progress / 100) * book.pageCount)}/${book.pageCount} pages`
-                      : `${Math.round(book.progress)}%`}
-                  </span>
-                </div>
-              )}
+              {isReading && <BookProgressBar progress={book.progress} pageCount={book.pageCount} />}
               {isReading && <UpdateReadingProgressCard book={book} />}
-              {book.summary && (
-                <div
-                  className={cn(
-                    "border-primary rounded-md border p-1 text-sm leading-5 font-normal text-pretty whitespace-pre-line lg:border-0",
-                    isReading
-                      ? "h-auto max-h-[35%] w-full overflow-y-auto lg:w-3/4"
-                      : "h-auto w-full max-w-full lg:w-2/3 lg:max-w-[57%]",
-                  )}
-                >
-                  {book.summary}
+              {showHistory && (
+                <div className="grid w-full gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
+                  <ReadingProgressHistoryGraph
+                    readingHistory={attemptProgress}
+                    className="hidden md:flex"
+                    timezone={timezone}
+                  />
+                  <ReadingProgressEstimateCard
+                    currentProgress={book.progress}
+                    estimatedDate={estimatedDate}
+                    daysRemaining={daysRemaining}
+                    slope={slope}
+                    pageCount={book.pageCount}
+                    averagePace={averagePace}
+                  />
                 </div>
               )}
+              {book.summary && <BookSummary summary={book.summary} isCollapsible={isReading} />}
             </div>
           </div>
         </div>
-        {book.status !== "READ_NEXT" && book.status !== "TO_READ" && (isReading || readingHistory.length > 0) && (
-          <div className="mt-4 flex w-full flex-col items-center justify-center gap-4 px-4 lg:flex-row">
-            <ReadingProgressHistoryGraph
-              readingHistory={attemptProgress}
-              className="hidden md:flex"
-              timezone={timezone}
-            />
-            <div className="flex h-auto w-full max-w-4xl flex-1 flex-col gap-4 lg:h-[368px] lg:flex-row">
-              <ReadingProgressEstimateCard
-                currentProgress={book.progress}
-                estimatedDate={estimatedDate}
-                daysRemaining={daysRemaining}
-                slope={slope}
-                pageCount={book.pageCount}
-                averagePace={averagePace}
-              />
-              <ReadingProgressHistory readingProgressHistory={readingHistory} book={book} timezone={timezone} />
-            </div>
-          </div>
+        {showHistory && (
+          <ReadingProgressHistory readingProgressHistory={readingHistory} book={book} timezone={timezone} />
         )}
       </div>
-    </>
+    </div>
   );
 };
 
