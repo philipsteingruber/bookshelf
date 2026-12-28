@@ -19,6 +19,7 @@ import ReadingStatusDialog from "@/components/books/book-details/reading-status-
 import RestartBookDialog from "@/components/books/book-details/restart-book-dialog";
 import UpdateReadingProgressCard from "@/components/books/book-details/update-reading-progress-card";
 import PrivateBadge from "@/components/books/private-badge";
+import SteamLevelBadge from "@/components/books/steam-level-badge";
 import ErrorState from "@/components/error-state";
 import LoadingState from "@/components/loading-state";
 import { StarRating } from "@/components/ui/star-rating";
@@ -103,6 +104,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                 )}
                 {book.privacy.isPrivate && <PrivateBadge />}
                 <BookGenres genres={book.genres} className="mt-2" />
+                <SteamLevelBadge level={book.steamLevel} className="mt-2" />
               </div>
               <div className="text-primary flex items-center gap-x-4">
                 <span className="text-sm font-semibold">

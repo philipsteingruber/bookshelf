@@ -42,3 +42,7 @@ A book created with reading progress (`readPercent > 0`) also gets a `ReadingPro
 The sync reads each book's Calibre tags (`tags` + `books_tags_link`) and turns the ones on the canonical genre allowlist into Genres; every other tag, including `Uncategorized`, is ignored. Matching is case-insensitive and stores the canonical spelling. On every run it upserts the user's Genres by name (never touching `isPrivate`, never deleting a Genre) and replaces each created or updated book's Genre links. Genres are only ever looked up within the book's own user. Nothing is written back to Calibre, and `privacyMode` is never touched.
 
 The allowlist lives in `scripts/lib/genre-allowlist.ts`, copied from `CANONICAL_TAGS` (minus `Uncategorized`) in `scripts/shared/tag_taxonomy.py` in the homelab repo. **Update it whenever the homelab taxonomy changes**, or new genres will be silently dropped.
+
+## Steam Level
+
+`Book.steamLevel` mirrors the Calibre identifier of type `romiosteam` (1 to 5). Calibre owns it: every run overwrites the stored level, and clears it when the identifier is gone or isn't a whole number from 1 to 5. The app never edits it. The sync doesn't check the book's Genres: whatever sets the identifier in Calibre decides which books have one.

@@ -18,6 +18,7 @@ export function calibreBookSync(overrides: Partial<CalibreBookSync> = {}): Calib
     publishedYear: null,
     summary: null,
     rating: null,
+    steamLevel: null,
     coverPath: null,
     bookFilePath: null,
     readStatus: 0,
@@ -53,6 +54,7 @@ export function bookshelfBookFrom(row: BookRow): BookshelfBook {
     publishedYear: row.publishedYear,
     summary: row.summary,
     rating: row.rating,
+    steamLevel: row.steamLevel,
     genres: row.genres.map((g) => g.name),
     readingEntries: [],
   };

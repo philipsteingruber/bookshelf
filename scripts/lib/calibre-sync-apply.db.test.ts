@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import type { Prisma } from "@/generated/prisma/client";
+import type { SteamLevel } from "@/lib/book/steam-level";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
 import { seedBook, seedUser } from "@/lib/test-utils";
 
@@ -205,6 +206,23 @@ describe("calibre sync apply steps against a real database", () => {
       const row = await db.prisma.book.findUniqueOrThrow({ where: { id: fine.id }, select: { summary: true } });
       expect(row.summary).toBe("A new summary");
     });
+
+    async function steamLevelAfterSync(stored: SteamLevel, inCalibre: SteamLevel | null): Promise<number | null> {
+      const user = await seedUser(db.prisma);
+      const book = await seedCalibreBook(user.id, 1, { steamLevel: stored });
+      const { metadataUpdates } = computeResults([calibreBookSync({ calibreId: 1, steamLevel: inCalibre })], [book]);
+      await applyMetadataUpdates(db.prisma, metadataUpdates, user.id);
+      const row = await db.prisma.book.findUniqueOrThrow({ where: { id: book.id }, select: { steamLevel: true } });
+      return row.steamLevel;
+    }
+
+    it("replaces a book's Steam Level with Calibre's", async () => {
+      expect(await steamLevelAfterSync(2, 4)).toBe(4);
+    });
+
+    it("clears the Steam Level of a book that has none in Calibre", async () => {
+      expect(await steamLevelAfterSync(2, null)).toBeNull();
+    });
   });
 
   describe("applyCreates", () => {
@@ -309,6 +327,15 @@ describe("calibre sync apply steps against a real database", () => {
       expect(errors).toEqual([]);
       const created = await db.prisma.book.findFirstOrThrow({ select: { rating: true } });
       expect(created.rating).toBe(4.5);
+    });
+
+    it("imports a book with its Steam Level", async () => {
+      const user = await seedUser(db.prisma);
+
+      await applyCreates(db.prisma, [calibreBookSync({ steamLevel: 3 })], user.id, new Map(), syncedAt, noCover);
+
+      const created = await db.prisma.book.findFirstOrThrow({ select: { steamLevel: true } });
+      expect(created.steamLevel).toBe(3);
     });
   });
 

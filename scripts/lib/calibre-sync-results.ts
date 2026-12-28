@@ -1,5 +1,6 @@
 import type { ReadingProgressKind, ReadStatus } from "@/generated/prisma/enums";
 import type { ReadingProgressUncheckedCreateInput } from "@/generated/prisma/models/ReadingProgress";
+import type { SteamLevel } from "@/lib/book/steam-level";
 import { type AbandonedBook, abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 
 import { toGenreNames } from "./genre-allowlist";
@@ -27,6 +28,7 @@ export interface BookshelfBook {
   publishedYear: number | null;
   summary: string | null;
   rating: number | null; // bookshelf scale: 1–5
+  steamLevel: number | null;
   genres: string[]; // names of the Genres currently linked to the book
   // The book's reading-progress entries, all kinds: they decide whether it has a reading history.
   readingEntries: { kind: ReadingProgressKind; progress: number }[];
@@ -90,6 +92,8 @@ export interface MetadataUpdate {
   // 2026-08-26 entry (series/seriesIndex were never refreshed on an
   // already-matched book, only set at CREATE time).
   newSeries: { name: string | null; index: number | null } | null;
+  // Wrapped for the same reason: a null level clears the stored one.
+  newSteamLevel: { level: SteamLevel | null } | null;
 }
 
 // Book ids whose current series number must be cleared before any series write.
@@ -223,6 +227,9 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       calibreBook.seriesName !== currentSeriesName || calibreBook.seriesIndex !== bookshelfBook.seriesIndex;
     const newSeries = seriesChanged ? { name: calibreBook.seriesName, index: calibreBook.seriesIndex } : null;
 
+    const newSteamLevel =
+      calibreBook.steamLevel !== bookshelfBook.steamLevel ? { level: calibreBook.steamLevel } : null;
+
     if (
       newTitle !== null ||
       newAuthor !== null ||
@@ -230,7 +237,8 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       newPublishedYear !== null ||
       newSummary !== null ||
       newCalibreId !== null ||
-      newSeries !== null
+      newSeries !== null ||
+      newSteamLevel !== null
     ) {
       results.metadataUpdates.push({
         calibreBook,
@@ -242,6 +250,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         newSummary,
         newCalibreId,
         newSeries,
+        newSteamLevel,
       });
     }
 

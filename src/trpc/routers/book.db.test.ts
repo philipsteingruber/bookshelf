@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import type z from "zod";
+
+import { syncBookGenres } from "@/lib/book";
+import type { SteamLevel } from "@/lib/book/steam-level";
+import type { bookFiltersSchema } from "@/lib/schemas/book-filters";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
-import { createDatabaseCaller } from "@/lib/test-utils";
+import { createDatabaseCaller, seedBook } from "@/lib/test-utils";
 
 import { bookRouter } from "./book";
 
@@ -233,6 +238,72 @@ describe("bookRouter against a real database", () => {
       const { books } = await caller.getBooks({ rating: 4 });
 
       expect(books.map((b) => b.id)).toEqual([book.id]);
+    });
+  });
+
+  describe("Steam Level", () => {
+    type LibraryQuery = NonNullable<z.input<typeof bookFiltersSchema>>;
+
+    /** Titles the library lists for a query, over books seeded in this order. */
+    async function listedTitles(
+      seeds: { title: string; steamLevel: SteamLevel | null; genre?: string }[],
+      query: LibraryQuery,
+    ): Promise<string[]> {
+      const { caller, user } = await createDatabaseCaller(bookRouter, db.prisma);
+      for (const { title, steamLevel, genre } of seeds) {
+        const book = await seedBook(db.prisma, user.id, { title, titleSort: title.toLowerCase(), steamLevel });
+        if (genre) await syncBookGenres(db.prisma, [genre], book.id, user.id);
+      }
+      const { books } = await caller.getBooks(query);
+      return books.map((b) => b.title);
+    }
+
+    it("lists only books with one of the chosen levels", async () => {
+      const seeds = [
+        { title: "A", steamLevel: 1 as const },
+        { title: "B", steamLevel: 3 as const },
+        { title: "C", steamLevel: 5 as const },
+        { title: "D", steamLevel: null },
+      ];
+
+      expect(await listedTitles(seeds, { steamLevels: [1, 5] })).toEqual(["A", "C"]);
+    });
+
+    it("narrows a Genre filter to the chosen levels", async () => {
+      const seeds = [
+        { title: "A", steamLevel: 4 as const, genre: "Fantasy" },
+        { title: "B", steamLevel: 4 as const, genre: "Romance" },
+        { title: "C", steamLevel: 2 as const, genre: "Romance" },
+      ];
+
+      expect(await listedTitles(seeds, { steamLevels: [4], genres: ["Romance"] })).toEqual(["B"]);
+    });
+
+    const unsorted = [
+      { title: "None", steamLevel: null },
+      { title: "Mild", steamLevel: 1 as const },
+      { title: "Hot", steamLevel: 5 as const },
+    ];
+
+    it("lists books without a level last when sorting from the lowest level", async () => {
+      const titles = await listedTitles(unsorted, { sortBy: "steamLevel", sortDirection: "asc" });
+
+      expect(titles).toEqual(["Mild", "Hot", "None"]);
+    });
+
+    it("lists books without a level last when sorting from the highest level", async () => {
+      const titles = await listedTitles(unsorted, { sortBy: "steamLevel", sortDirection: "desc" });
+
+      expect(titles).toEqual(["Hot", "Mild", "None"]);
+    });
+
+    it("lists books with the same level by title", async () => {
+      const seeds = [
+        { title: "Zephyr", steamLevel: 3 as const },
+        { title: "Anchor", steamLevel: 3 as const },
+      ];
+
+      expect(await listedTitles(seeds, { sortBy: "steamLevel", sortDirection: "desc" })).toEqual(["Anchor", "Zephyr"]);
     });
   });
 });

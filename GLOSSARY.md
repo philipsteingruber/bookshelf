@@ -52,6 +52,10 @@ _Avoid_: Tag, category, subject
 A **Genre** the reader has chosen to make **Private Books** of: every book with it becomes private unless the reader has marked that book public.
 _Avoid_: Hidden genre
 
+**Steam Level**:
+How explicit a romance is, from 1 (glimpses and kisses) to 5 (explicit and plentiful), taken from the reader's ebook library, which looks it up for romance books. The library owns it: the app shows it and filters and sorts by it, but never edits it. Most books have none.
+_Avoid_: Spice (a different 1–3 per-chapter scale used by reading companions), steam rating or heat rating (a book's rating is the reader's own stars)
+
 **Top Author**:
 An author with the most **Finished Books** in a year or **Period**, counting each credited author of a co-written book separately.
 _Avoid_: Favourite author

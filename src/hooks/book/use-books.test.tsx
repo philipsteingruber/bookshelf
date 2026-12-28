@@ -124,6 +124,12 @@ describe("useBooks", () => {
       expect(withSearch.result.current.hasFilters).toEqual(true);
     });
 
+    it("counts a chosen Steam Level as a filter", () => {
+      const { result } = renderHook(() => useBooks({ steamLevels: [4] }));
+
+      expect(result.current.hasFilters).toEqual(true);
+    });
+
     it("counts a cleared search as a filter until the clearing has debounced", async () => {
       const { useDebounce } = await import("use-debounce");
       vi.mocked(useDebounce).mockReturnValueOnce(["old query"] as never);
