@@ -269,7 +269,7 @@ describe("bookRouter against a real database", () => {
       expect(await listedTitles(seeds, { steamLevels: [1, 5] })).toEqual(["A", "C"]);
     });
 
-    it("lists only books that match both the chosen levels and the chosen Genres", async () => {
+    it("narrows a Genre filter to the chosen levels", async () => {
       const seeds = [
         { title: "A", steamLevel: 4 as const, genre: "Fantasy" },
         { title: "B", steamLevel: 4 as const, genre: "Romance" },

@@ -71,7 +71,7 @@ describe("LibraryPage Steam Level filter", () => {
     expect(useBooks).toHaveBeenCalledWith(expect.objectContaining({ steamLevels: [4] }));
   });
 
-  it("shows the chosen level by number and label", () => {
+  it("shows the chosen level as a removable chip", () => {
     render(<LibraryPage />);
 
     expect(screen.getByRole("button", { name: "Remove 4 · Explicit open door" })).toBeInTheDocument();
