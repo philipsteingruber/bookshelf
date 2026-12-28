@@ -89,10 +89,11 @@ Stores external IDs for each book. One row per identifier type per book.
 
 **Types used by scripts:**
 
-| Type        | Used by                    | Notes                                                                                                                                                                                |
-| ----------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `isbn`      | sync, enrich-isbns         | All ISBNs are stored under this type, regardless of whether they are ISBN-10 or ISBN-13. `enrich-isbns` looks for books with no row of this type and writes results here via upsert. |
-| `goodreads` | sync, enrich-goodreads-url | Goodreads numeric ID (e.g. `"33138950"`).                                                                                                                                            |
+| Type         | Used by                    | Notes                                                                                                                                                                                |
+| ------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `isbn`       | sync, enrich-isbns         | All ISBNs are stored under this type, regardless of whether they are ISBN-10 or ISBN-13. `enrich-isbns` looks for books with no row of this type and writes results here via upsert. |
+| `goodreads`  | sync, enrich-goodreads-url | Goodreads numeric ID (e.g. `"33138950"`).                                                                                                                                            |
+| `romiosteam` | sync                       | Steam Level, `"1"` to `"5"`.                                                                                                                                                         |
 
 **Other types present in the library** (not read by any script): `google`, `amazon`, `amazon_uk`, `asin`, `hardcover-id`, `hardcover-slug`, `grrating`, `grvotes`, `kobo`, `isbn-10`, `isbn-13`, and others. The sync ignores all of these.
 

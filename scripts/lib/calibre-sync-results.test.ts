@@ -19,6 +19,7 @@ function makeCalibре(overrides: Partial<CalibreBookSync> = {}): CalibreBookSyn
     publishedYear: null,
     summary: null,
     rating: null,
+    steamLevel: null,
     coverPath: null,
     bookFilePath: null,
     readStatus: 0,
@@ -51,6 +52,7 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     publishedYear: null,
     summary: null,
     rating: null,
+    steamLevel: null,
     genres: [],
     readingEntries: [],
     ...overrides,
@@ -248,6 +250,21 @@ describe("computeResults — metadata updates", () => {
   it("does not add to metadataUpdates when series name and index already match", () => {
     const { metadataUpdates } = computeResults([makeCalibре()], [makeBookshelf()]);
     expect(metadataUpdates.every((u) => u.newSeries === null)).toBe(true);
+  });
+
+  it("replaces a Steam Level that differs from Calibre's", () => {
+    const { metadataUpdates } = computeResults([makeCalibре({ steamLevel: 4 })], [makeBookshelf({ steamLevel: 2 })]);
+    expect(metadataUpdates.map((u) => u.newSteamLevel)).toEqual([{ level: 4 }]);
+  });
+
+  it("clears a Steam Level that Calibre no longer has", () => {
+    const { metadataUpdates } = computeResults([makeCalibре({ steamLevel: null })], [makeBookshelf({ steamLevel: 2 })]);
+    expect(metadataUpdates.map((u) => u.newSteamLevel)).toEqual([{ level: null }]);
+  });
+
+  it("leaves a book alone when its Steam Level matches Calibre's", () => {
+    const { metadataUpdates } = computeResults([makeCalibре({ steamLevel: 4 })], [makeBookshelf({ steamLevel: 4 })]);
+    expect(metadataUpdates).toEqual([]);
   });
 });
 

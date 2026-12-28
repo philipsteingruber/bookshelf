@@ -2,6 +2,7 @@ import path from "node:path";
 
 import Database from "better-sqlite3";
 
+import { toSteamLevel, type SteamLevel } from "@/lib/book/steam-level";
 import { newestDate } from "@/lib/common/newest-date";
 
 import { normalizeProgressPercent } from "./sync-utils";
@@ -28,6 +29,7 @@ export interface CalibreBookSync {
   summary: string | null;
   // Calibre rating on the 2–10 scale (even numbers only), null if unrated
   rating: number | null;
+  steamLevel: SteamLevel | null;
   coverPath: string | null;
   bookFilePath: string | null;
   // CWA reading state (null if book not in CWA)
@@ -57,6 +59,7 @@ const CALIBRE_QUERY = `
     b.has_cover,
     i.val                      AS goodreads_id,
     i10.val                    AS isbn,
+    ist.val                    AS steam_level,
     b.pubdate                  AS pubdate,
     cm.text                    AS description,
     cc23.value                 AS datestarted,
@@ -67,6 +70,7 @@ const CALIBRE_QUERY = `
   LEFT JOIN series s                ON bsl.series = s.id
   LEFT JOIN identifiers i           ON b.id = i.book AND i.type = 'goodreads'
   LEFT JOIN identifiers i10         ON b.id = i10.book AND i10.type = 'isbn'
+  LEFT JOIN identifiers ist         ON b.id = ist.book AND ist.type = 'romiosteam'
   LEFT JOIN comments    cm          ON cm.book = b.id
   LEFT JOIN custom_column_23 cc23   ON cc23.book = b.id
   LEFT JOIN custom_column_29 cc29   ON cc29.book = b.id
@@ -116,6 +120,7 @@ interface CalibreRawRow {
   has_cover: number;
   goodreads_id: string | null;
   isbn: string | null;
+  steam_level: string | null;
   pubdate: string | null;
   description: string | null;
   datestarted: string | null;
@@ -262,6 +267,7 @@ export function readCalibreSyncData(calibreDbPath: string, cwaDbPath: string): C
         isReadNext: readNextBookIds.has(row.id),
         tags: tagsByBookId.get(row.id) ?? [],
         rating: row.rating ?? null,
+        steamLevel: toSteamLevel(row.steam_level),
       };
     });
   } finally {

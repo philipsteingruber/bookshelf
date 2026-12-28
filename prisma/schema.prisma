@@ -162,6 +162,9 @@ model Book {
     // composite key. Null for books with no Calibre copy (ABS-only, manual).
     calibreId Int?
 
+    // Steam Level, 1-5. Calibre owns it: every Calibre sync overwrites or clears it.
+    steamLevel Int?
+
     seriesIndex Float?
 
     series   Series? @relation(fields: [seriesId], references: [id])

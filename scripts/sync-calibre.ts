@@ -87,7 +87,8 @@ function printResults(
     const genres = toGenreNames(b.tags);
     const genreSuffix = genres.length > 0 ? ` | Genres: ${genres.join(", ")}` : "";
     console.log(`  • ${formatBook(b.title, b.author, b.seriesName, b.seriesIndex)}`);
-    console.log(`    Status: ${derived}${pct}${pages}${started}${genreSuffix}`);
+    const steam = b.steamLevel !== null ? ` | Steam Level: ${b.steamLevel}` : "";
+    console.log(`    Status: ${derived}${pct}${pages}${started}${genreSuffix}${steam}`);
   }
 
   const bookUpdatesWithStatus = results.bookUpdates.filter((u) => u.newStatus !== null);
@@ -114,6 +115,7 @@ function printResults(
     newSummary,
     newCalibreId,
     newSeries,
+    newSteamLevel,
   } of results.metadataUpdates) {
     console.log(`  • ${formatBook(bookshelfBook.title, bookshelfBook.author, null, null)}`);
     if (newTitle !== null) console.log(`    Title: "${bookshelfBook.title}" → "${newTitle}"`);
@@ -126,6 +128,9 @@ function printResults(
       const from = bookshelfBook.series ? `${bookshelfBook.series.name} #${bookshelfBook.seriesIndex}` : "(none)";
       const to = newSeries.name ? `${newSeries.name} #${newSeries.index}` : "(none)";
       console.log(`    Series: ${from} → ${to}`);
+    }
+    if (newSteamLevel !== null) {
+      console.log(`    Steam Level: ${bookshelfBook.steamLevel ?? "(none)"} → ${newSteamLevel.level ?? "(none)"}`);
     }
   }
 
@@ -353,6 +358,7 @@ async function main(): Promise<void> {
         publishedYear: true,
         summary: true,
         rating: true,
+        steamLevel: true,
         genres: { select: { name: true } },
       },
     });

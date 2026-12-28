@@ -60,6 +60,7 @@ export async function applyMetadataUpdates(
     newSummary,
     newCalibreId,
     newSeries,
+    newSteamLevel,
   } of metadataUpdates) {
     try {
       const data: {
@@ -73,6 +74,7 @@ export async function applyMetadataUpdates(
         summary?: string;
         seriesId?: string | null;
         seriesIndex?: number | null;
+        steamLevel?: number | null;
       } = {};
       if (newTitle !== null) {
         data.title = newTitle;
@@ -88,6 +90,7 @@ export async function applyMetadataUpdates(
       if (newCalibreId !== null) data.calibreId = newCalibreId;
       if (newPublishedYear !== null) data.publishedYear = newPublishedYear;
       if (newSummary !== null) data.summary = newSummary;
+      if (newSteamLevel !== null) data.steamLevel = newSteamLevel.level;
 
       const oldSeriesId = bookshelfBook.series?.id ?? null;
 
@@ -177,6 +180,7 @@ export async function applyCreates(
             startedAt: b.datestarted,
             finishedAt: derived === "READ" ? new Date() : null,
             rating: b.rating !== null ? b.rating / 2 : null,
+            steamLevel: b.steamLevel,
             userId,
           },
         });
