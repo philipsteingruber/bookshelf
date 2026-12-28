@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PeriodSelection } from "@/lib/period-stats/period";
 
-import { periodParser, serializeLibraryUrl } from "./url-state";
+import { periodParser, serializeLibraryUrl, steamLevelsParser } from "./url-state";
 
 describe("serializeLibraryUrl", () => {
   it("adds no parameters for an empty Genre filter and no year", () => {
@@ -19,6 +19,18 @@ describe("serializeLibraryUrl", () => {
     const url = new URL(serializeLibraryUrl("https://bookshelf.example/library", { finished: 2025 }));
 
     expect(url.searchParams.get("finished")).toBe("2025");
+  });
+
+  it("keeps every chosen Steam Level in the URL", () => {
+    const url = new URL(serializeLibraryUrl("https://bookshelf.example/library", { steam: [1, 4] }));
+
+    expect(url.searchParams.get("steam")).toBe("1,4");
+  });
+});
+
+describe("steamLevelsParser", () => {
+  it("ignores values in the URL that aren't Steam Levels", () => {
+    expect(steamLevelsParser.parseServerSide("0,4,6,spicy")).toEqual([4]);
   });
 });
 

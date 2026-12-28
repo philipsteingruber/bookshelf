@@ -10,22 +10,23 @@ vi.mock("@clerk/nextjs", () => ({
   useAuth: () => ({ isSignedIn: true }),
 }));
 
+const defaultParams = {
+  sort: "RECENTLY_UPDATED" as const,
+  status: "ALL_BOOKS" as const,
+  q: "",
+  page: 1,
+  pageSize: 24,
+  unrated: false,
+  genres: [] as string[],
+  steam: [] as number[],
+  finished: null,
+};
+let urlParams = defaultParams;
+
 vi.mock("nuqs", async () => ({
   ...(await vi.importActual("nuqs")),
   throttle: vi.fn(),
-  useQueryStates: () => [
-    {
-      sort: "TITLE_AZ" as const,
-      status: "ALL_BOOKS" as const,
-      q: "",
-      page: 1,
-      pageSize: 24,
-      unrated: false,
-      genres: [] as string[],
-      finished: null,
-    },
-    vi.fn(),
-  ],
+  useQueryStates: () => [urlParams, vi.fn()],
 }));
 
 vi.mock("@/hooks/book", () => ({ useBooks: vi.fn() }));
@@ -57,9 +58,36 @@ const mockEmptyLibrary = ({ hasFilters }: { hasFilters: boolean }): void => {
   });
 };
 
+describe("LibraryPage Steam Level filter", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    urlParams = { ...defaultParams, steam: [4] };
+    mockEmptyLibrary({ hasFilters: true });
+  });
+
+  it("asks for books with the levels chosen in the URL", () => {
+    render(<LibraryPage />);
+
+    expect(useBooks).toHaveBeenCalledWith(expect.objectContaining({ steamLevels: [4] }));
+  });
+
+  it("shows the chosen level by number and label", () => {
+    render(<LibraryPage />);
+
+    expect(screen.getByRole("button", { name: "Remove 4 · Explicit open door" })).toBeInTheDocument();
+  });
+
+  it("can be reset when it is the only active filter", () => {
+    render(<LibraryPage />);
+
+    expect(screen.getByRole("button", { name: "Reset filters" })).toBeEnabled();
+  });
+});
+
 describe("LibraryPage empty states", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    urlParams = defaultParams;
   });
 
   it("tells the user nothing matches when filters are active and no books come back", () => {

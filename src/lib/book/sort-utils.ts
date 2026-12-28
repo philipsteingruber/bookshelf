@@ -28,6 +28,8 @@ function sortKeys(sortBy: SortableField, direction: SortDirection): BookOrderByW
       return [{ rating: direction }];
     case "pageCount":
       return [{ pageCount: { sort: direction, nulls: "last" } }];
+    case "steamLevel":
+      return [{ steamLevel: { sort: direction, nulls: "last" } }, { titleSort: "asc" }];
     default: {
       const _exhaustive: never = sortBy;
       throw new Error(`Unhandled sort field: ${_exhaustive}`);

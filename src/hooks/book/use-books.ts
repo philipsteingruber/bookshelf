@@ -30,6 +30,7 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
     search,
     unrated,
     genres,
+    steamLevels,
     finishedYear,
     sortBy = "title",
     sortDirection = "asc",
@@ -41,7 +42,15 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
   const [debouncedSearch] = useDebounce(search, DEBOUNCE_INTERVAL);
 
   // Describes the query behind the books on screen, so it reads the debounced search, not the typed one.
-  const hasFilters = !!(status || rating || debouncedSearch || unrated || genres?.length || finishedYear);
+  const hasFilters = !!(
+    status ||
+    rating ||
+    debouncedSearch ||
+    unrated ||
+    genres?.length ||
+    steamLevels?.length ||
+    finishedYear
+  );
 
   const { data, isPending, isPlaceholderData, isError, error } = trpc.book.getBooks.useQuery(
     {
@@ -54,6 +63,7 @@ export const useBooks = (options?: BookFilters & { enabled?: boolean }): UseBook
       page,
       unrated,
       genres,
+      steamLevels,
       finishedYear,
     },
     { enabled, placeholderData: (prev) => prev },

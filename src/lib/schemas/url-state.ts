@@ -6,10 +6,12 @@ import {
   parseAsArrayOf,
   parseAsBoolean,
   parseAsInteger,
+  parseAsNumberLiteral,
   parseAsString,
   parseAsStringLiteral,
 } from "nuqs";
 
+import { STEAM_LEVELS } from "@/lib/book/steam-level";
 import { DEFAULT_FILTER, DEFAULT_SORTING, READ_STATUS_OPTIONS, sortGroups, VALIDATION_LIMITS } from "@/lib/constants";
 import { DEFAULT_PERIOD, type PeriodSelection, periodSelectionSchema } from "@/lib/period-stats/period";
 import type { SortOptions } from "@/lib/types";
@@ -25,6 +27,7 @@ export const pageParser = parseAsInteger.withDefault(1);
 export const pageSizeParser = parseAsInteger.withDefault(VALIDATION_LIMITS.BOOKS_QUERY_DEFAULT);
 export const unratedParser = parseAsBoolean.withDefault(false);
 export const genresParser = parseAsArrayOf(parseAsString).withDefault([]);
+export const steamLevelsParser = parseAsArrayOf(parseAsNumberLiteral(STEAM_LEVELS)).withDefault([]);
 export const finishedYearParser = parseAsInteger;
 
 export const librarySearchParams = {
@@ -35,6 +38,7 @@ export const librarySearchParams = {
   pageSize: pageSizeParser,
   unrated: unratedParser,
   genres: genresParser,
+  steam: steamLevelsParser,
   finished: finishedYearParser,
 };
 

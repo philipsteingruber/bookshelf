@@ -93,6 +93,13 @@ export const sortGroups: { text: string; items: SortItem[] }[] = [
     ],
   },
   {
+    text: "BY STEAM LEVEL",
+    items: [
+      { text: "Highest steam", Icon: TrendingUp, value: "HIGHEST_STEAM" },
+      { text: "Lowest steam", Icon: TrendingDown, value: "LOWEST_STEAM" },
+    ],
+  },
+  {
     text: "BY SERIES",
     items: [{ text: "Series order", Icon: LibraryIcon, value: "SERIES_ORDER" }],
   },

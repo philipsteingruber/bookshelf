@@ -33,6 +33,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger } from "@
 import type { ReadStatus } from "@/generated/prisma/enums";
 import { useBooks } from "@/hooks/book";
 import type { SortableField, SortDirection } from "@/lib/book";
+import { formatSteamLevel, STEAM_LEVELS, type SteamLevel } from "@/lib/book/steam-level";
 import { DEBOUNCE_INTERVAL, DEFAULT_FILTER, DEFAULT_SORTING, sortGroups } from "@/lib/constants";
 import { librarySearchParams } from "@/lib/schemas/url-state";
 import type { SortItem, SortOptions, StatusFilterOption } from "@/lib/types";
@@ -54,8 +55,12 @@ const SORT_CONFIG: Record<SortOptions, { sortBy: SortableField; sortDirection: S
   LOWEST_RATED: { sortBy: "rating", sortDirection: "asc" },
   SHORTEST_FIRST: { sortBy: "pageCount", sortDirection: "asc" },
   LONGEST_FIRST: { sortBy: "pageCount", sortDirection: "desc" },
+  HIGHEST_STEAM: { sortBy: "steamLevel", sortDirection: "desc" },
+  LOWEST_STEAM: { sortBy: "steamLevel", sortDirection: "asc" },
   SERIES_ORDER: { sortBy: "series", sortDirection: "asc" },
 } as const;
+
+const steamLevelOptions = STEAM_LEVELS.map((level) => ({ value: String(level), label: formatSteamLevel(level) }));
 
 const statusFilterOptions: StatusFilterOption[] = [
   {
@@ -139,6 +144,7 @@ const LibraryPage = (): React.ReactElement => {
     sortDirection,
     unrated: params.unrated,
     genres: params.genres,
+    steamLevels: params.steam,
     finishedYear: params.finished ?? undefined,
     search: params.q,
     status: parseSelectedFilter(params.status),
@@ -188,6 +194,8 @@ const LibraryPage = (): React.ReactElement => {
         onUnratedChange={(val) => setParams({ unrated: val, page: null })}
         genres={params.genres}
         onGenresChange={(newGenres) => setParams({ genres: newGenres, page: null })}
+        steamLevels={params.steam}
+        onSteamLevelsChange={(newLevels) => setParams({ steam: newLevels, page: null })}
         finishedYear={params.finished}
         onFinishedYearChange={(year) => setParams({ finished: year, page: null })}
         className="w-full md:w-5/6"
@@ -229,6 +237,8 @@ const LibraryFilterPicker = ({
   onUnratedChange,
   genres,
   onGenresChange,
+  steamLevels,
+  onSteamLevelsChange,
   finishedYear,
   onFinishedYearChange,
   className,
@@ -244,6 +254,8 @@ const LibraryFilterPicker = ({
   onUnratedChange: (val: boolean) => void;
   genres: string[];
   onGenresChange: (genres: string[]) => void;
+  steamLevels: SteamLevel[];
+  onSteamLevelsChange: (levels: SteamLevel[]) => void;
   finishedYear: number | null;
   onFinishedYearChange: (year: number | null) => void;
   className?: string;
@@ -257,6 +269,7 @@ const LibraryFilterPicker = ({
     selectedSorting !== DEFAULT_SORTING ||
     unrated ||
     genres.length > 0 ||
+    steamLevels.length > 0 ||
     finishedYear !== null;
   const genreOptions = (filterOptions?.genres ?? []).map((name) => ({ value: name, label: name }));
 
@@ -350,15 +363,24 @@ const LibraryFilterPicker = ({
           Reset filters
         </Button>
       </div>
-      <MultiSelect
-        options={genreOptions}
-        value={genres}
-        onChange={onGenresChange}
-        placeholder="Any Genre"
-        searchPlaceholder="Search Genres, e.g. Fantasy"
-        emptyMessage="No matching Genre."
-        className="mt-4 md:w-1/2"
-      />
+      <div className="mt-4 flex w-full flex-col gap-4 md:flex-row">
+        <MultiSelect
+          options={genreOptions}
+          value={genres}
+          onChange={onGenresChange}
+          placeholder="Any Genre"
+          searchPlaceholder="Search Genres, e.g. Fantasy"
+          emptyMessage="No matching Genre."
+        />
+        <MultiSelect
+          options={steamLevelOptions}
+          value={steamLevels.map(String)}
+          onChange={(values) => onSteamLevelsChange(STEAM_LEVELS.filter((level) => values.includes(String(level))))}
+          placeholder="Any Steam Level"
+          searchPlaceholder="Search Steam Levels, e.g. Open door"
+          emptyMessage="No matching Steam Level."
+        />
+      </div>
     </Card>
   );
 };

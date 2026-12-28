@@ -68,6 +68,9 @@ export const bookRouter = createTRPCRouter({
     if (filters?.genres?.length) {
       where.genres = { some: { name: { in: filters.genres } } };
     }
+    if (filters?.steamLevels?.length) {
+      where.steamLevel = { in: filters.steamLevels };
+    }
     if (filters?.finishedYear) {
       const { start, end } = getYearRangeInTimezone(filters.finishedYear, ctx.currentUser.timezone);
       where.finishedAt = { gte: start, lt: end };
