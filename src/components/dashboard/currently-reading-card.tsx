@@ -82,9 +82,9 @@ const CurrentlyReadingCard = ({
             </div>
           </Link>
           <div className="flex items-end pb-0">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Dialog open={readingProgressDialogOpen} onOpenChange={setReadingProgressDialogOpen}>
+            <Dialog open={readingProgressDialogOpen} onOpenChange={setReadingProgressDialogOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <DialogTrigger asChild>
                     <Button
                       variant={"ghost"}
@@ -94,18 +94,18 @@ const CurrentlyReadingCard = ({
                       <PenIcon />
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="flex flex-col items-center" aria-describedby={undefined}>
-                    <DialogTitle className="flex items-center gap-x-1">
-                      Update reading progress for <span className="italic">{book.title}</span>
-                    </DialogTitle>
-                    <ProgressForm book={book} onSaved={() => setReadingProgressDialogOpen(false)} />
-                  </DialogContent>
-                </Dialog>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Update reading progress</p>
-              </TooltipContent>
-            </Tooltip>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Update reading progress</p>
+                </TooltipContent>
+              </Tooltip>
+              <DialogContent className="flex flex-col items-center" aria-describedby={undefined}>
+                <DialogTitle className="flex items-center gap-x-1">
+                  Update reading progress for <span className="italic">{book.title}</span>
+                </DialogTitle>
+                <ProgressForm book={book} onSaved={() => setReadingProgressDialogOpen(false)} />
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
       </CardContent>
