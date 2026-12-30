@@ -11,7 +11,6 @@ import BookDetailsHeader from "@/components/book-details/book-details-header";
 import BookPrivacyControl from "@/components/book-details/book-privacy-control";
 import BookProgressBar from "@/components/book-details/book-progress-bar";
 import BookSummary from "@/components/book-details/book-summary";
-import ProgressForm from "@/components/book-details/progress-form";
 import { ReadingProgressEstimateCard } from "@/components/book-details/reading-progress-estimate-card";
 import ReadingProgressHistoryGraph from "@/components/book-details/reading-progress-history-graph";
 import ReadingProgressHistoryTable from "@/components/book-details/reading-progress-history-table";
@@ -21,7 +20,9 @@ import BookGenres from "@/components/shared/book-genres";
 import ErrorState from "@/components/shared/error-state";
 import LoadingState from "@/components/shared/loading-state";
 import PrivateBadge from "@/components/shared/private-badge";
+import ProgressForm from "@/components/shared/progress-form";
 import ReadingStatusDialog from "@/components/shared/reading-status-dialog";
+import { Card, CardContent } from "@/components/ui/card";
 import { StarRating } from "@/components/ui/star-rating";
 import { useBook } from "@/hooks/book";
 import { useReadingHistory } from "@/hooks/reading";
@@ -126,7 +127,13 @@ const BookDetailsPage = ({ params }: { params: Promise<{ bookId: string }> }): R
                 )}
               </div>
               {isReading && <BookProgressBar progress={book.progress} pageCount={book.pageCount} />}
-              {isReading && <ProgressForm book={book} />}
+              {isReading && (
+                <Card className="bg-card/40 w-full rounded-md py-4">
+                  <CardContent>
+                    <ProgressForm book={book} />
+                  </CardContent>
+                </Card>
+              )}
               {showHistory && (
                 <div className="grid w-full gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
                   <ReadingProgressHistoryGraph
