@@ -1,66 +1,14 @@
-"use client";
-
-import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { BookIcon, FileTextIcon, StarIcon } from "lucide-react";
-import { useQueryStates } from "nuqs";
 
 import StatCard from "@/components/shared/stat-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { MultiSelect } from "@/components/ui/multi-select";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { PeriodStats } from "@/lib/period-stats/period-stats";
-import { statsSearchParams } from "@/lib/schemas/url-state";
-import { trpc } from "@/trpc/client";
 
 import PeriodBarChart from "./period-bar-chart";
-import PeriodPicker, { formatDay } from "./period-picker";
+import { formatDay } from "./period-picker";
 
 const pluralBooks = (count: number): string => `${count} ${count === 1 ? "book" : "books"}`;
-
-/** Reading stats for a chosen Period and Genre filter, both kept in the URL. */
-const StatsPage = (): React.ReactElement => {
-  const { isSignedIn } = useAuth();
-  const [{ period, genres }, setParams] = useQueryStates(statsSearchParams, { history: "push" });
-  const { data: options } = trpc.stats.getOptions.useQuery();
-  const { data: stats, isPending, isError, error } = trpc.stats.getPeriodStats.useQuery({ period, genres });
-
-  if (!isSignedIn) {
-    return <RedirectToSignIn />;
-  }
-
-  const genreOptions = (options?.genres ?? []).map((name) => ({ value: name, label: name }));
-
-  return (
-    <div className="flex w-full flex-col items-center gap-6 px-4 pb-8 md:px-8">
-      <Card className="w-full max-w-5xl">
-        <CardContent className="flex flex-col gap-4 md:flex-row md:items-center">
-          <PeriodPicker
-            period={period}
-            years={options?.years ?? []}
-            onChange={(newPeriod) => setParams({ period: newPeriod })}
-          />
-          <MultiSelect
-            options={genreOptions}
-            value={genres}
-            onChange={(newGenres) => setParams({ genres: newGenres })}
-            placeholder="Any Genre"
-            searchPlaceholder="Search Genres, e.g. Fantasy"
-            emptyMessage="No matching Genre."
-            className="md:flex-1"
-          />
-        </CardContent>
-      </Card>
-      {isError ? (
-        <p className="text-destructive">Error loading stats: {error.message}</p>
-      ) : isPending ? (
-        <Skeleton className="h-96 w-full max-w-5xl" />
-      ) : (
-        <PeriodStatsView stats={stats} />
-      )}
-    </div>
-  );
-};
 
 const PeriodStatsView = ({ stats }: { stats: PeriodStats }): React.ReactElement => {
   const { period, booksFinished, pagesRead, averageRating, topAuthors, topGenres, finishedBooksChart, pagesReadChart } =
@@ -140,4 +88,4 @@ const PeriodStatsView = ({ stats }: { stats: PeriodStats }): React.ReactElement 
   );
 };
 
-export default StatsPage;
+export default PeriodStatsView;

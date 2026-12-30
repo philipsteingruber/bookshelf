@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBooks } from "@/hooks/book";
 
-import LibraryPage from "./library-page";
+import LibraryPage from "./page";
 
 vi.mock("@clerk/nextjs", () => ({
   RedirectToSignIn: () => null,

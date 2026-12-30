@@ -5,6 +5,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 // Tests that render React or run hooks need a DOM; everything else runs in plain Node,
 // which skips creating a jsdom instance for each file.
 const DOM_TESTS = [
+  "src/app/**/*.test.tsx",
   "src/components/**/*.test.tsx",
   "src/hooks/**/*.test.tsx",
   // Plain .ts tests that still touch document or localStorage.
