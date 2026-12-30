@@ -10,6 +10,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { Book } from "@/generated/prisma/client";
 import { useProgressValidation } from "@/hooks/book";
+import { handleTRPCError } from "@/lib/common";
 import { trpc } from "@/trpc/client";
 
 interface ProgressFormProps {
@@ -47,6 +48,7 @@ const ProgressForm = ({ book, onSaved }: ProgressFormProps): React.ReactElement 
       toast.success("Successfully updated reading progress.");
       onSaved?.();
     },
+    onError: (error) => handleTRPCError(error),
   });
   const {
     inputValue: progressValue,

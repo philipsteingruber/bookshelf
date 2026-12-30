@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { TRPCLink } from "@trpc/client";
+import { TRPCClientError, type TRPCLink } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
@@ -15,12 +15,18 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const requestedPaths: string[] = [];
 
-/** Answers every request locally: a progress update comes back as a finished book. */
+let updateFails = false;
+
+/** Answers every request locally: a progress update comes back as a finished book, or fails when `updateFails` is set. */
 const finishedBookLink: TRPCLink<AppRouter> =
   () =>
   ({ op }) =>
     observable((observer) => {
       requestedPaths.push(op.path);
+      if (updateFails && op.path === "readingProgress.createReadingProgressInstance") {
+        observer.error(new TRPCClientError("Failed to fetch"));
+        return;
+      }
       const data =
         op.path === "readingProgress.createReadingProgressInstance" ? { updatedBook: { status: "READ" } } : null;
       observer.next({ result: { type: "data", data } });
@@ -58,6 +64,18 @@ describe("ProgressForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requestedPaths.length = 0;
+    updateFails = false;
+  });
+
+  it("tells the reader when the update fails", async () => {
+    updateFails = true;
+    renderCard();
+
+    finishBook();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Network error. Please check your connection and try again."),
+    );
   });
 
   it("confirms the update when it finishes the book", async () => {
