@@ -18,6 +18,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { handleTRPCError } from "@/lib/common";
 import { setGoalSchema } from "@/lib/schemas/reading-goal";
 
 interface SetGoalDialogProps {
@@ -48,10 +49,10 @@ const SetGoalDialog = ({
     }
   }, [open, currentGoal, form]);
 
-  const onSubmit = async (data: SetGoalFormValues): Promise<void> => {
-    await onSave(data.goal);
-    onOpenChange(false);
-  };
+  const onSubmit = (data: SetGoalFormValues): Promise<void> =>
+    onSave(data.goal)
+      .then(() => onOpenChange(false))
+      .catch((err) => handleTRPCError(err));
 
   return (
     <Dialog

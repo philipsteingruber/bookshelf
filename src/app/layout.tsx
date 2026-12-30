@@ -5,10 +5,10 @@ import { fontVariables } from "@/app/fonts";
 import type { Metadata } from "next";
 import { ThemeProvider } from "next-themes";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
-import { Toaster } from "sonner";
 
 import ThemeAttributeSync from "@/components/layout/theme-attribute-sync";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
 import { THEME_PRE_PAINT_SCRIPT } from "@/lib/theme/themes";
 import { TRPCProvider } from "@/trpc/client";
 
@@ -33,8 +33,8 @@ const Layout = ({ children }: { children: React.ReactNode }): React.ReactElement
               <SidebarProvider className="h-full w-full" style={{ "--sidebar-width": "13rem" } as React.CSSProperties}>
                 <NuqsAdapter>{children}</NuqsAdapter>
               </SidebarProvider>
+              <Toaster />
             </ThemeProvider>
-            <Toaster />
           </body>
         </html>
       </TRPCProvider>

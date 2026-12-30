@@ -16,6 +16,7 @@ import type { Book } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import { useDialogState } from "@/hooks/ui";
 import { getStatusButtonStyle, isStatusTransitionAllowed, parseReadStatus } from "@/lib/book";
+import { handleTRPCError } from "@/lib/common";
 import { cn } from "@/lib/utils";
 import { trpc } from "@/trpc/client";
 
@@ -48,12 +49,15 @@ const ReadingStatusDialog = ({ book, triggerClassName }: ReadingStatusDialogProp
         trpcUtils.user.getReadingGoal.invalidate();
       }
     },
+    onError: (error) => handleTRPCError(error),
   });
   const { mutate: updatePageCount, isPending: isUpdatingPageCount } = trpc.book.updatePageCount.useMutation({
     onSuccess: () => trpcUtils.book.getBook.invalidate(book.id),
+    onError: (error) => handleTRPCError(error),
   });
   const { mutate: updateRating } = trpc.book.updateRating.useMutation({
     onSuccess: () => trpcUtils.book.getBook.invalidate(book.id),
+    onError: (error) => handleTRPCError(error),
   });
 
   const {

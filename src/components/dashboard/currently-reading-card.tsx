@@ -7,6 +7,7 @@ import { PenIcon } from "lucide-react";
 
 import BookCoverFallback from "@/components/shared/book-cover-fallback";
 import PrivateBadge from "@/components/shared/private-badge";
+import ProgressForm from "@/components/shared/progress-form";
 import type { Book } from "@/generated/prisma/client";
 import { useDialogState, useImageError } from "@/hooks/ui";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
@@ -81,28 +82,30 @@ const CurrentlyReadingCard = ({
             </div>
           </Link>
           <div className="flex items-end pb-0">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Dialog open={readingProgressDialogOpen} onOpenChange={setReadingProgressDialogOpen}>
+            <Dialog open={readingProgressDialogOpen} onOpenChange={setReadingProgressDialogOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
                   <DialogTrigger asChild>
                     <Button
                       variant={"ghost"}
+                      aria-label="Update reading progress"
                       className="hover:border-primary hover:ring-primary absolute right-1 bottom-1 cursor-pointer border-none hover:border-2 hover:ring-2"
                     >
                       <PenIcon />
                     </Button>
                   </DialogTrigger>
-                  <DialogContent className="flex flex-col items-center">
-                    <DialogTitle className="flex items-center gap-x-1">
-                      Update reading progress for <span className="italic">{book.title}</span>
-                    </DialogTitle>
-                  </DialogContent>
-                </Dialog>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Update reading progress</p>
-              </TooltipContent>
-            </Tooltip>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Update reading progress</p>
+                </TooltipContent>
+              </Tooltip>
+              <DialogContent className="flex flex-col items-center" aria-describedby={undefined}>
+                <DialogTitle className="flex items-center gap-x-1">
+                  Update reading progress for <span className="italic">{book.title}</span>
+                </DialogTitle>
+                <ProgressForm book={book} onSaved={() => setReadingProgressDialogOpen(false)} />
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
       </CardContent>
