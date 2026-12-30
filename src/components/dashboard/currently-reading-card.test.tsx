@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TRPCClientError, type TRPCLink } from "@trpc/client";
 import { observable } from "@trpc/server/observable";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { withEffectivePrivacy } from "@/lib/book";
 import { createFakeBook } from "@/lib/test-utils";
@@ -68,6 +68,15 @@ const submitProgress = (percentage: string): void => {
 };
 
 describe("CurrentlyReadingCard", () => {
+  beforeAll(() => {
+    // Radix measures the pencil button's tooltip, which jsdom can't do
+    globalThis.ResizeObserver = class {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     updateFails = false;

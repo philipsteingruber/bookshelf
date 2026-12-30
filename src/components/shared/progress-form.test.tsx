@@ -18,7 +18,7 @@ const requestedPaths: string[] = [];
 let updateFails = false;
 
 /** Answers every request locally: a progress update comes back as a finished book, or fails when `updateFails` is set. */
-const finishedBookLink: TRPCLink<AppRouter> =
+const progressLink: TRPCLink<AppRouter> =
   () =>
   ({ op }) =>
     observable((observer) => {
@@ -41,7 +41,7 @@ const ReadingGoalReader = (): React.ReactElement => {
 // The real tRPC client, not a mock: a mocked useUtils would hide a hook called outside render.
 const renderCard = (): void => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const trpcClient = trpc.createClient({ links: [finishedBookLink] });
+  const trpcClient = trpc.createClient({ links: [progressLink] });
 
   render(
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
