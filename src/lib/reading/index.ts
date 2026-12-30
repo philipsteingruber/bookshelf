@@ -4,7 +4,6 @@ export {
   ensureZeroBaseline,
   estimateCompletion,
   formatEstimatedDate,
-  formatFullTimestamp,
   formatRelativeDateCompact,
   formatRelativeDatePrecise,
   projectProgress,
