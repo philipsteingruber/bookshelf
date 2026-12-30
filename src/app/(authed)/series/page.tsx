@@ -18,7 +18,7 @@ type CSSVars = {
   [key: `--${string}`]: string | number;
 };
 
-const Page = (): React.ReactElement => {
+const SeriesPage = (): React.ReactElement => {
   const { data, isPending } = trpc.book.getSeriesList.useQuery();
   const { userId } = useAuth();
   const breakPoint = useBreakPoint();
@@ -113,4 +113,4 @@ const Page = (): React.ReactElement => {
   );
 };
 
-export default Page;
+export default SeriesPage;

@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../ui/dialog"
 import { Progress } from "../ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-const ReadingProgressCard = ({
+const CurrentlyReadingCard = ({
   book,
   className,
 }: {
@@ -110,4 +110,4 @@ const ReadingProgressCard = ({
   );
 };
 
-export default ReadingProgressCard;
+export default CurrentlyReadingCard;

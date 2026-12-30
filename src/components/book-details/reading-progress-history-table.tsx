@@ -36,7 +36,7 @@ import { trpc } from "@/trpc/client";
 /** The label of each kind of history marker row; a new marker kind fails to compile until it has one. */
 const MARKER_LABELS: Record<HistoryMarkerKind, string> = { ABANDONMENT: "Abandoned", RESTART: "Restarted" };
 
-const ReadingProgressHistory = ({
+const ReadingProgressHistoryTable = ({
   readingProgressHistory,
   book,
   timezone,
@@ -212,4 +212,4 @@ const ReadingProgressHistory = ({
   );
 };
 
-export default ReadingProgressHistory;
+export default ReadingProgressHistoryTable;

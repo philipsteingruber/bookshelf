@@ -4,7 +4,7 @@ import { currentUser } from "@clerk/nextjs/server";
 import CreateBookForm from "@/components/book-form/create-book-form";
 import PageHeader from "@/components/layout/page-header";
 
-const Page = async (): Promise<React.ReactElement> => {
+const CreateBookPage = async (): Promise<React.ReactElement> => {
   const user = await currentUser();
 
   if (!user) {
@@ -24,4 +24,4 @@ const Page = async (): Promise<React.ReactElement> => {
   );
 };
 
-export default Page;
+export default CreateBookPage;

@@ -4,7 +4,7 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { BookIcon, FileTextIcon, StarIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 
-import DashboardCard from "@/components/shared/dashboard-card";
+import StatCard from "@/components/shared/stat-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { MultiSelect } from "@/components/ui/multi-select";
@@ -72,10 +72,10 @@ const PeriodStatsView = ({ stats }: { stats: PeriodStats }): React.ReactElement 
     <div className="flex w-full max-w-5xl flex-col gap-4">
       <p className="text-muted-foreground text-sm">{span}</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <DashboardCard header="Books finished" value={booksFinished} footer="Finished Books" icon={BookIcon} />
-        <DashboardCard header="Pages Read" value={pagesRead} footer="Across every book read" icon={FileTextIcon} />
+        <StatCard header="Books finished" value={booksFinished} footer="Finished Books" icon={BookIcon} />
+        <StatCard header="Pages Read" value={pagesRead} footer="Across every book read" icon={FileTextIcon} />
         {averageRating !== undefined && (
-          <DashboardCard
+          <StatCard
             header="Average rating"
             value={averageRating.toFixed(1)}
             footer="Of the rated Finished Books"

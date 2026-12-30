@@ -11,7 +11,7 @@ import ErrorState from "@/components/shared/error-state";
 import LoadingState from "@/components/shared/loading-state";
 import { useBook } from "@/hooks/book";
 
-const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
+const EditBookPage = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
   const { bookId } = use(params);
 
   const { book, error, isNotFound, isPending, isForbidden } = useBook(bookId);
@@ -42,4 +42,4 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
   );
 };
 
-export default Page;
+export default EditBookPage;

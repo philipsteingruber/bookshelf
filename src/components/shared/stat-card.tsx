@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 import { Card, CardContent } from "../ui/card";
 
-export interface DashboardCardProps {
+export interface StatCardProps {
   header: string;
   value: number | string;
   footer: string;
@@ -12,7 +12,7 @@ export interface DashboardCardProps {
   className?: string;
 }
 
-const DashboardCard = ({ header, value, footer, icon: Icon, className }: DashboardCardProps): React.ReactElement => {
+const StatCard = ({ header, value, footer, icon: Icon, className }: StatCardProps): React.ReactElement => {
   return (
     <Card className={cn("h-40 w-full", className)}>
       <CardContent className="flex h-full w-full items-start justify-between">
@@ -27,4 +27,4 @@ const DashboardCard = ({ header, value, footer, icon: Icon, className }: Dashboa
   );
 };
 
-export default DashboardCard;
+export default StatCard;

@@ -14,7 +14,7 @@ import YearPicker from "@/components/year-in-review/year-picker";
 import { parseReviewYear } from "@/lib/year-in-review/year-in-review";
 import { trpc } from "@/trpc/client";
 
-const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactElement => {
+const YearInReviewPage = ({ params }: { params: Promise<{ year: string }> }): React.ReactElement => {
   const { year: yearParam } = use(params);
   const year = parseReviewYear(yearParam);
   const { isSignedIn, isLoaded } = useAuth();
@@ -72,4 +72,4 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
   );
 };
 
-export default Page;
+export default YearInReviewPage;
