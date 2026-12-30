@@ -14,12 +14,27 @@ import CurrentlyReadingCard from "./currently-reading-card";
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 let updateFails = false;
+const requestedPaths: string[] = [];
+
+const STATS_PATHS = ["user.getUserStats", "user.getYearlyBookStats", "user.getDashboardCharts"];
+const statsRequests = (): string[] => requestedPaths.filter((path) => STATS_PATHS.includes(path)).toSorted();
+
+/** Reads the same stats queries as the rest of the dashboard. */
+const DashboardStatsReader = (): React.ReactElement => {
+  const queries = [
+    trpc.user.getUserStats.useQuery({ includePrivate: false }),
+    trpc.user.getYearlyBookStats.useQuery({ includePrivate: false }),
+    trpc.user.getDashboardCharts.useQuery({ includePrivate: false }),
+  ];
+  return <p>{queries.every((query) => query.isSuccess) ? "Stats loaded" : "Stats loading"}</p>;
+};
 
 /** Answers every request locally; a progress update fails when `updateFails` is set. */
 const progressLink: TRPCLink<AppRouter> =
   () =>
   ({ op }) =>
     observable((observer) => {
+      requestedPaths.push(op.path);
       if (op.path === "readingProgress.createReadingProgressInstance") {
         if (updateFails) {
           setTimeout(() => observer.error(new TRPCClientError("Update failed")), 50);
@@ -39,6 +54,7 @@ const openProgressDialog = (): void => {
   render(
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
+        <DashboardStatsReader />
         <CurrentlyReadingCard book={withEffectivePrivacy(createFakeBook({ status: "READING", progress: 40 }))} />
       </QueryClientProvider>
     </trpc.Provider>,
@@ -55,6 +71,7 @@ describe("CurrentlyReadingCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     updateFails = false;
+    requestedPaths.length = 0;
   });
 
   it("offers the progress form in the dialog its pencil button opens", () => {
@@ -69,6 +86,16 @@ describe("CurrentlyReadingCard", () => {
     submitProgress("50");
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("refreshes the dashboard's reading stats once the update is saved", async () => {
+    openProgressDialog();
+    await screen.findByText("Stats loaded");
+    requestedPaths.length = 0;
+
+    submitProgress("50");
+
+    await waitFor(() => expect(statsRequests()).toEqual(STATS_PATHS.toSorted()));
   });
 
   it("keeps the entered progress on screen when the update fails", async () => {

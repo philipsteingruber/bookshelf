@@ -34,6 +34,9 @@ const ProgressForm = ({ book, onSaved }: ProgressFormProps): React.ReactElement 
       });
       utils.readingProgress.getAllReadingProgress.invalidate();
       utils.book.getDashBoardBooks.invalidate();
+      utils.user.getUserStats.invalidate();
+      utils.user.getYearlyBookStats.invalidate();
+      utils.user.getDashboardCharts.invalidate();
 
       if (data.updatedBook.status === "READ") {
         utils.user.getReadingGoal.invalidate();
