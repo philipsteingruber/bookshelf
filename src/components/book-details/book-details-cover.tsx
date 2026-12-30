@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import BookCoverFallback from "@/components/books/book-cover-fallback";
+import BookCoverFallback from "@/components/shared/book-cover-fallback";
 import type { Book } from "@/generated/prisma/client";
 import { useImageError } from "@/hooks/ui";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";

@@ -3,9 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import BookCoverFallback from "@/components/books/book-cover-fallback";
-import BookGenres from "@/components/books/book-genres";
-import PrivateBadge from "@/components/books/private-badge";
+import BookCoverFallback from "@/components/shared/book-cover-fallback";
+import BookGenres from "@/components/shared/book-genres";
+import PrivateBadge from "@/components/shared/private-badge";
 import { useImageError } from "@/hooks/ui";
 import type { BookWithPrivacy } from "@/lib/types/book";
 import { formatSeriesIndex } from "@/lib/book";
@@ -16,7 +16,7 @@ import { trpc } from "@/trpc/client";
 import { Card, CardContent } from "../ui/card";
 import { StarRating } from "../ui/star-rating";
 
-import ReadingStatusDialog from "./book-details/reading-status-dialog";
+import ReadingStatusDialog from "./reading-status-dialog";
 
 /** How many Genres a card shows before folding the rest into a "+N" badge. */
 export const CARD_GENRE_LIMIT = 2;

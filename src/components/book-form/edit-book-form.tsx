@@ -8,9 +8,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type z from "zod";
 
-import { BasicInfoSection } from "@/components/books/create-form/form-sections/basic-info-section";
-import CoverSection, { type CoverValue } from "@/components/books/create-form/form-sections/cover-section";
-import { OptionalInfoSection } from "@/components/books/create-form/form-sections/optional-info-section";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
@@ -21,6 +18,10 @@ import { estimateKepubPageCount } from "@/lib/book";
 import { createFormSchema } from "@/lib/schemas/book";
 import type { BookWithSeries } from "@/lib/types/book";
 import { trpc } from "@/trpc/client";
+
+import { BasicInfoSection } from "./basic-info-section";
+import CoverSection, { type CoverValue } from "./cover-section";
+import { OptionalInfoSection } from "./optional-info-section";
 
 export const EditBookForm = ({ book }: { book: BookWithSeries }): React.ReactElement => {
   const [coverValue, setCoverValue] = useState<CoverValue>({ type: "unchanged" });

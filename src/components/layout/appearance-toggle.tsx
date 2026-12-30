@@ -5,7 +5,7 @@ import { MotionConfig, motion } from "framer-motion";
 import { Moon, Sun } from "lucide-react"; // Or any other icons
 import { useTheme } from "next-themes";
 
-import { Button } from "./ui/button";
+import { Button } from "../ui/button";
 
 // Whether we are past hydration never changes once true, so there is nothing to subscribe to.
 const subscribeToNothing = (): (() => void) => () => {};

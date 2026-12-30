@@ -1,6 +1,6 @@
 "use client";
 
-import { columns } from "@/components/reading-goals/reading-goal-columns";
+import { columns } from "@/components/history/reading-goal-columns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import DataTable from "@/components/ui/data-table";
 import type { EnrichedGoalHistoryEntry } from "@/lib/types";

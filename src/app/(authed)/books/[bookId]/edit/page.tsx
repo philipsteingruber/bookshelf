@@ -5,10 +5,10 @@ import { use } from "react";
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import type { TRPCError } from "@trpc/server";
 
-import { EditBookForm } from "@/components/books/edit-form/edit-form";
-import ErrorState from "@/components/error-state";
+import { EditBookForm } from "@/components/book-form/edit-book-form";
 import PageHeader from "@/components/layout/page-header";
-import LoadingState from "@/components/loading-state";
+import ErrorState from "@/components/shared/error-state";
+import LoadingState from "@/components/shared/loading-state";
 import { useBook } from "@/hooks/book";
 
 const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {

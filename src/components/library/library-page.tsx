@@ -18,11 +18,11 @@ import {
 } from "lucide-react";
 import { throttle, useQueryStates } from "nuqs";
 
-import BaseState from "@/components/base-state";
-import BookCard from "@/components/books/book-card";
-import ErrorState from "@/components/error-state";
 import LibraryPagination from "@/components/library/library-pagination";
-import LoadingState from "@/components/loading-state";
+import BaseState from "@/components/shared/base-state";
+import BookCard from "@/components/shared/book-card";
+import ErrorState from "@/components/shared/error-state";
+import LoadingState from "@/components/shared/loading-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";

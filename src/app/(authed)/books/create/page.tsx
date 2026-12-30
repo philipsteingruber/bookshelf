@@ -1,7 +1,7 @@
 import { RedirectToSignIn } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
 
-import CreateBookForm from "@/components/books/create-form";
+import CreateBookForm from "@/components/book-form/create-book-form";
 import PageHeader from "@/components/layout/page-header";
 
 const Page = async (): Promise<React.ReactElement> => {

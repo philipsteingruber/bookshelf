@@ -39,7 +39,7 @@ vi.mock("@/trpc/client", () => ({
   },
 }));
 
-vi.mock("@/components/books/book-card", () => ({ default: () => null }));
+vi.mock("@/components/shared/book-card", () => ({ default: () => null }));
 vi.mock("@/components/library/library-pagination", () => ({ default: () => null }));
 
 const mockEmptyLibrary = ({ hasFilters }: { hasFilters: boolean }): void => {

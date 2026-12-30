@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useMounted } from "@/hooks/ui";
 
-import AppearanceToggle from "../appearance-toggle";
+import AppearanceToggle from "./appearance-toggle";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 

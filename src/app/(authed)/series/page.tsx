@@ -5,9 +5,9 @@ import Link from "next/link";
 
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 
-import ErrorState from "@/components/error-state";
 import PageHeader from "@/components/layout/page-header";
-import LoadingState from "@/components/loading-state";
+import ErrorState from "@/components/shared/error-state";
+import LoadingState from "@/components/shared/loading-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { useBreakPoint } from "@/hooks/ui";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";

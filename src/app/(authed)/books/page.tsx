@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 
-import LibraryPage from "@/components/books/library-page";
 import PageHeader from "@/components/layout/page-header";
-import LoadingState from "@/components/loading-state";
+import LibraryPage from "@/components/library/library-page";
+import LoadingState from "@/components/shared/loading-state";
 
 const Page = (): React.ReactElement => {
   return (

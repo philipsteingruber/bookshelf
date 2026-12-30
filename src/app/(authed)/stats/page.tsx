@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import PageHeader from "@/components/layout/page-header";
-import LoadingState from "@/components/loading-state";
+import LoadingState from "@/components/shared/loading-state";
 import StatsPage from "@/components/stats/stats-page";
 
 const Page = (): React.ReactElement => {

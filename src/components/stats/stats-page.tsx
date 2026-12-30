@@ -4,7 +4,7 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { BookIcon, FileTextIcon, StarIcon } from "lucide-react";
 import { useQueryStates } from "nuqs";
 
-import DashboardCard from "@/components/dashboard/dashboard-card";
+import DashboardCard from "@/components/shared/dashboard-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { MultiSelect } from "@/components/ui/multi-select";

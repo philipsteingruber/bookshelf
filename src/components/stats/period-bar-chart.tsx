@@ -3,7 +3,7 @@
 import { format, parse } from "date-fns";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
-import ChartCard, { CHART_AXIS_PROPS } from "@/components/dashboard/chart-card";
+import ChartCard, { CHART_AXIS_PROPS } from "@/components/shared/chart-card";
 import type { ChartConfig } from "@/components/ui/chart";
 import { ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { ChartGranularity, PeriodChart } from "@/lib/period-stats/period-stats";

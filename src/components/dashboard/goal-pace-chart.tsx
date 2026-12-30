@@ -8,7 +8,7 @@ import { ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } fr
 import { expandGoalPace } from "@/lib/reading";
 import type { GoalPace } from "@/lib/reading";
 
-import ChartCard, { CHART_AXIS_PROPS } from "./chart-card";
+import ChartCard, { CHART_AXIS_PROPS } from "@/components/shared/chart-card";
 
 const chartConfig = {
   finished: { label: "Finished books", color: "var(--chart-1)" },

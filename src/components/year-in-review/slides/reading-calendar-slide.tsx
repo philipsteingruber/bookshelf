@@ -1,4 +1,4 @@
-import { ReadingCalendarGrid } from "@/components/reading-calendar/reading-calendar-grid";
+import { ReadingCalendarGrid } from "@/components/shared/reading-calendar-grid";
 import type { ReadingCalendarStat } from "@/lib/year-in-review/reading-calendar";
 
 import SlideFrame from "../slide-frame";

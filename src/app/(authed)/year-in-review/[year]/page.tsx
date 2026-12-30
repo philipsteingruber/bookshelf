@@ -6,8 +6,8 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { skipToken } from "@tanstack/react-query";
 import { CircleAlertIcon } from "lucide-react";
 
-import ErrorState from "@/components/error-state";
-import LoadingState from "@/components/loading-state";
+import ErrorState from "@/components/shared/error-state";
+import LoadingState from "@/components/shared/loading-state";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import Story from "@/components/year-in-review/story";
 import YearPicker from "@/components/year-in-review/year-picker";

@@ -5,11 +5,11 @@ import React from "react";
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { BookIcon, FileTextIcon } from "lucide-react";
 
-import DashboardCard from "@/components/dashboard/dashboard-card";
+import ReadingCalendarCard from "@/components/history/reading-calendar-card";
+import ReadingGoalHistoryTable from "@/components/history/reading-goal-history-table";
 import PageHeader from "@/components/layout/page-header";
-import LoadingState from "@/components/loading-state";
-import ReadingCalendarCard from "@/components/reading-calendar/reading-calendar-card";
-import ReadingGoalHistoryTable from "@/components/reading-goals/reading-goal-history-table";
+import DashboardCard from "@/components/shared/dashboard-card";
+import LoadingState from "@/components/shared/loading-state";
 import { useReadingGoals } from "@/hooks/reading";
 
 const Page = (): React.ReactElement => {

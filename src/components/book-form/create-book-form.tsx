@@ -8,8 +8,6 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type z from "zod";
 
-import CoverSection, { type CoverValue } from "@/components/books/create-form/form-sections/cover-section";
-import GoodreadsImportPanel from "@/components/books/create-form/goodreads-import-panel";
 import { handleTRPCError, handleUploadError } from "@/lib/common";
 import { useCoverUpload } from "@/hooks/upload";
 import { estimateKepubPageCount } from "@/lib/book";
@@ -23,9 +21,11 @@ import { Field } from "../ui/field";
 import { Separator } from "../ui/separator";
 import { Spinner } from "../ui/spinner";
 
-import { BasicInfoSection } from "./create-form/form-sections/basic-info-section";
-import { OptionalInfoSection } from "./create-form/form-sections/optional-info-section";
-import { ReadingHistorySection } from "./create-form/form-sections/reading-history-section";
+import { BasicInfoSection } from "./basic-info-section";
+import CoverSection, { type CoverValue } from "./cover-section";
+import GoodreadsImportPanel from "./goodreads-import-panel";
+import { OptionalInfoSection } from "./optional-info-section";
+import { ReadingHistorySection } from "./reading-history-section";
 
 const CreateBookForm = (): React.ReactElement => {
   const [coverValue, setCoverValue] = useState<CoverValue>({ type: "unchanged" });
