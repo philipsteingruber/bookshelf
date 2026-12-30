@@ -7,7 +7,7 @@ import HeroSection from "@/components/landing/hero-section";
 import StepByStep from "@/components/landing/step-by-step";
 import { Separator } from "@/components/ui/separator";
 
-const Page = async (): Promise<React.ReactElement> => {
+const LandingPage = async (): Promise<React.ReactElement> => {
   const { userId } = await auth();
 
   if (userId) {
@@ -25,4 +25,4 @@ const Page = async (): Promise<React.ReactElement> => {
   );
 };
 
-export default Page;
+export default LandingPage;

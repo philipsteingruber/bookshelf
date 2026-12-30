@@ -6,22 +6,22 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import type { TRPCError } from "@trpc/server";
 import { toast } from "sonner";
 
-import BookDetailsCover from "@/components/books/book-details/book-details-cover";
-import BookDetailsHeader from "@/components/books/book-details/book-details-header";
-import BookGenres from "@/components/books/book-genres";
-import BookPrivacyControl from "@/components/books/book-details/book-privacy-control";
-import BookProgressBar from "@/components/books/book-details/book-progress-bar";
-import BookSummary from "@/components/books/book-details/book-summary";
-import { ReadingProgressEstimateCard } from "@/components/books/book-details/reading-progress-estimate-card";
-import ReadingProgressHistoryGraph from "@/components/books/book-details/reading-progress-history-graph";
-import ReadingProgressHistory from "@/components/books/book-details/reading-progress-history-table";
-import ReadingStatusDialog from "@/components/books/book-details/reading-status-dialog";
-import RestartBookDialog from "@/components/books/book-details/restart-book-dialog";
-import UpdateReadingProgressCard from "@/components/books/book-details/update-reading-progress-card";
-import PrivateBadge from "@/components/books/private-badge";
-import SteamLevelBadge from "@/components/books/steam-level-badge";
-import ErrorState from "@/components/error-state";
-import LoadingState from "@/components/loading-state";
+import BookDetailsCover from "@/components/book-details/book-details-cover";
+import BookDetailsHeader from "@/components/book-details/book-details-header";
+import BookPrivacyControl from "@/components/book-details/book-privacy-control";
+import BookProgressBar from "@/components/book-details/book-progress-bar";
+import BookSummary from "@/components/book-details/book-summary";
+import ProgressForm from "@/components/book-details/progress-form";
+import { ReadingProgressEstimateCard } from "@/components/book-details/reading-progress-estimate-card";
+import ReadingProgressHistoryGraph from "@/components/book-details/reading-progress-history-graph";
+import ReadingProgressHistoryTable from "@/components/book-details/reading-progress-history-table";
+import RestartBookDialog from "@/components/book-details/restart-book-dialog";
+import SteamLevelBadge from "@/components/book-details/steam-level-badge";
+import BookGenres from "@/components/shared/book-genres";
+import ErrorState from "@/components/shared/error-state";
+import LoadingState from "@/components/shared/loading-state";
+import PrivateBadge from "@/components/shared/private-badge";
+import ReadingStatusDialog from "@/components/shared/reading-status-dialog";
 import { StarRating } from "@/components/ui/star-rating";
 import { useBook } from "@/hooks/book";
 import { useReadingHistory } from "@/hooks/reading";
@@ -30,7 +30,7 @@ import { formatSeriesIndex } from "@/lib/book";
 import { calculateAveragePace } from "@/lib/reading";
 import { trpc } from "@/trpc/client";
 
-const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
+const BookDetailsPage = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactElement => {
   const { bookId } = use(params);
   const { book, isPending, isForbidden, isNotFound, error, isReading } = useBook(bookId);
   const { result: readingHistory, attemptProgress } = useReadingHistory(parseInt(bookId));
@@ -126,7 +126,7 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
                 )}
               </div>
               {isReading && <BookProgressBar progress={book.progress} pageCount={book.pageCount} />}
-              {isReading && <UpdateReadingProgressCard book={book} />}
+              {isReading && <ProgressForm book={book} />}
               {showHistory && (
                 <div className="grid w-full gap-4 xl:grid-cols-[minmax(0,1fr)_15rem]">
                   <ReadingProgressHistoryGraph
@@ -148,11 +148,11 @@ const Page = ({ params }: { params: Promise<{ bookId: string }> }): React.ReactE
           </div>
         </div>
         {showHistory && (
-          <ReadingProgressHistory readingProgressHistory={readingHistory} book={book} timezone={timezone} />
+          <ReadingProgressHistoryTable readingProgressHistory={readingHistory} book={book} timezone={timezone} />
         )}
       </div>
     </div>
   );
 };
 
-export default Page;
+export default BookDetailsPage;

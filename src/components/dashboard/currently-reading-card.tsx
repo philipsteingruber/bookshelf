@@ -5,8 +5,8 @@ import Link from "next/link";
 
 import { PenIcon } from "lucide-react";
 
-import BookCoverFallback from "@/components/books/book-cover-fallback";
-import PrivateBadge from "@/components/books/private-badge";
+import BookCoverFallback from "@/components/shared/book-cover-fallback";
+import PrivateBadge from "@/components/shared/private-badge";
 import type { Book } from "@/generated/prisma/client";
 import { useDialogState, useImageError } from "@/hooks/ui";
 import { BOOK_COVER_PLACEHOLDER_URL } from "@/lib/constants";
@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "../ui/dialog"
 import { Progress } from "../ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-const ReadingProgressCard = ({
+const CurrentlyReadingCard = ({
   book,
   className,
 }: {
@@ -110,4 +110,4 @@ const ReadingProgressCard = ({
   );
 };
 
-export default ReadingProgressCard;
+export default CurrentlyReadingCard;

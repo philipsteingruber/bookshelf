@@ -7,7 +7,7 @@ import { ThemeProvider } from "next-themes";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Toaster } from "sonner";
 
-import ThemeAttributeSync from "@/components/theme/theme-attribute-sync";
+import ThemeAttributeSync from "@/components/layout/theme-attribute-sync";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { THEME_PRE_PAINT_SCRIPT } from "@/lib/theme/themes";
 import { TRPCProvider } from "@/trpc/client";

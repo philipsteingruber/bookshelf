@@ -5,14 +5,14 @@ import React from "react";
 import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { BookIcon, FileTextIcon } from "lucide-react";
 
-import DashboardCard from "@/components/dashboard/dashboard-card";
+import ReadingCalendarCard from "@/components/history/reading-calendar-card";
+import ReadingGoalHistoryTable from "@/components/history/reading-goal-history-table";
 import PageHeader from "@/components/layout/page-header";
-import LoadingState from "@/components/loading-state";
-import ReadingCalendarCard from "@/components/reading-calendar/reading-calendar-card";
-import ReadingGoalHistoryTable from "@/components/reading-goals/reading-goal-history-table";
+import LoadingState from "@/components/shared/loading-state";
+import StatCard from "@/components/shared/stat-card";
 import { useReadingGoals } from "@/hooks/reading";
 
-const Page = (): React.ReactElement => {
+const HistoryPage = (): React.ReactElement => {
   const {
     goalHistory,
     isPending: isLoadingGoals,
@@ -35,13 +35,13 @@ const Page = (): React.ReactElement => {
       <PageHeader title="History" description="Your reading this year and how past reading goals turned out." />
       <div className="flex h-full w-full flex-col items-center gap-8 p-8">
         <div className="grid w-3/5 grid-cols-1 gap-4 sm:grid-cols-2">
-          <DashboardCard
+          <StatCard
             header="Books read this year"
             value={booksReadThisYear}
             footer={`On pace for ${onPaceForBooks} by Dec 31`}
             icon={BookIcon}
           />
-          <DashboardCard
+          <StatCard
             header="Pages Read this year"
             value={pagesReadThisYear}
             footer={`On pace for ${onPaceForPages} by Dec 31`}
@@ -59,4 +59,4 @@ const Page = (): React.ReactElement => {
   );
 };
 
-export default Page;
+export default HistoryPage;

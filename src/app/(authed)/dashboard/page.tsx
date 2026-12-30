@@ -4,21 +4,21 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { formatInTimeZone } from "date-fns-tz";
 import { BookOpenIcon, CalendarIcon, FlameIcon, TrendingUpIcon } from "lucide-react";
 
-import BookCard from "@/components/books/book-card";
 import DashboardCharts from "@/components/dashboard/dashboard-charts";
-import type { DashboardCardProps } from "@/components/dashboard/dashboard-card";
-import DashboardCard from "@/components/dashboard/dashboard-card";
+import CurrentlyReadingCard from "@/components/dashboard/currently-reading-card";
 import ReadingGoalCard from "@/components/dashboard/reading-goal-card";
-import ReadingProgressCard from "@/components/dashboard/reading-progress-card";
+import ReviewBanner from "@/components/dashboard/review-banner";
 import SetGoalDialog from "@/components/dashboard/set-goal-dialog";
 import StatusCategoryHeader from "@/components/dashboard/status-category-header";
-import ErrorState from "@/components/error-state";
 import PageHeader from "@/components/layout/page-header";
-import LoadingState from "@/components/loading-state";
+import BookCard from "@/components/shared/book-card";
+import ErrorState from "@/components/shared/error-state";
+import LoadingState from "@/components/shared/loading-state";
+import type { StatCardProps } from "@/components/shared/stat-card";
+import StatCard from "@/components/shared/stat-card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import ReviewBanner from "@/components/year-in-review/review-banner";
 import { useDashBoardData } from "@/hooks/book/use-dashboard-data";
 import { useShowPrivateBooks } from "@/hooks/book/use-show-private-books";
 import { useReadingGoals, useReadingStats } from "@/hooks/reading";
@@ -30,7 +30,7 @@ import {
 } from "@/lib/reading";
 import { serializeLibraryUrl } from "@/lib/schemas";
 
-const Page = (): React.ReactElement => {
+const DashboardPage = (): React.ReactElement => {
   const { showPrivateBooks, setShowPrivateBooks } = useShowPrivateBooks();
   const {
     readingBooksCount,
@@ -76,7 +76,7 @@ const Page = (): React.ReactElement => {
     return <RedirectToSignIn />;
   }
 
-  const dashBoardCardData: DashboardCardProps[] = [
+  const statCards: StatCardProps[] = [
     {
       header: "Currently reading",
       value: readingBooksCount,
@@ -141,7 +141,7 @@ const Page = (): React.ReactElement => {
                 breakPoint === "sm" ? (
                   <BookCard book={book} key={book.id} showStatusButton={false} className="w-64" />
                 ) : (
-                  <ReadingProgressCard
+                  <CurrentlyReadingCard
                     book={book}
                     key={book.id}
                     className="w-full min-w-[240px] md:w-[450px] md:max-w-[500px] xl:h-68"
@@ -213,8 +213,8 @@ const Page = (): React.ReactElement => {
             onSave={setGoal}
             isSaving={isSettingGoal}
           />
-          {dashBoardCardData.map((item) => (
-            <DashboardCard {...item} key={item.header} />
+          {statCards.map((item) => (
+            <StatCard {...item} key={item.header} />
           ))}
         </div>
         <div className="mt-4 md:pr-4">
@@ -225,4 +225,4 @@ const Page = (): React.ReactElement => {
   );
 };
 
-export default Page;
+export default DashboardPage;

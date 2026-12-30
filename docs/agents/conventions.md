@@ -10,6 +10,7 @@ Prettier (config in `.prettierrc`) and ESLint run on commit; formatting is settl
 - Double quotes, 2-space indentation.
 - Functional React components. Compute values during render, run logic in event handlers, and reset component state with `key`; an effect is the last resort, with a reason it is needed.
 - UI uses ShadCN components (`src/components/ui/`) wherever one fits; add a missing one with `pnpm dlx shadcn@latest add <name>`. If `shadcn add` installs an npm package named `cn` or rewrites imports to it, revert that and import `cn` from `@/lib/utils`.
+- Every page starts in its `page.tsx`, named after the page (`LibraryPage`, not `Page`). A component goes in the folder of the page that uses it (`src/components/library/`), and moves to `src/components/shared/` once a second page needs it. The exceptions are `layout/` (app shell), `settings/` (dialogs opened from the app header) and `book-form/` (the create and edit pages). File names match the component: `StatCard` is in `stat-card.tsx`.
 - Layouts stay usable from phone to desktop widths.
 - Errors are handled where they occur: tRPC procedures throw `TRPCError`, scripts report and exit non-zero.
 - pnpm only. Check `package.json` before adding a dependency; new dependencies are welcome when they improve the project.

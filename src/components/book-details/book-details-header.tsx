@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { PenIcon } from "lucide-react";
 
-import DeleteBookDialog from "@/components/books/book-details/delete-book-dialog";
+import DeleteBookDialog from "@/components/book-details/delete-book-dialog";
 import PageHeader from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";

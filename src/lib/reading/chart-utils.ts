@@ -68,14 +68,6 @@ export const formatRelativeDatePrecise = (date: Date): string => {
 };
 
 /**
- * Formats a date as a full timestamp for display in tooltips/modals
- * Example: "Jan 9, 2026 at 3:45 PM"
- */
-export const formatFullTimestamp = (date: Date): string => {
-  return format(date, "PPpp");
-};
-
-/**
  * Formats a date for estimated completion display
  * Shows year only if different from current year
  * Example: "January 15" or "January 15, 2027"

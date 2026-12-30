@@ -100,7 +100,7 @@ const CONFIRM_DESCRIPTIONS: Record<PendingConfirm, string> = {
 
 // --- Component ---
 
-const Page = (): React.ReactElement => {
+const RecommendationsPage = (): React.ReactElement => {
   const { userId, isSignedIn, isLoaded } = useAuth();
 
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
@@ -424,4 +424,4 @@ const Page = (): React.ReactElement => {
   );
 };
 
-export default Page;
+export default RecommendationsPage;

@@ -6,7 +6,7 @@ import Link from "next/link";
 
 import ReactMarkdown from "react-markdown";
 
-import BookCoverFallback from "@/components/books/book-cover-fallback";
+import BookCoverFallback from "@/components/shared/book-cover-fallback";
 import { Badge } from "@/components/ui/badge";
 import { useImageError } from "@/hooks/ui";
 import { cn } from "@/lib/utils";

@@ -284,10 +284,12 @@ src/
 │       ├── upload/         # Vercel Blob upload handler
 │       └── webhooks/       # Clerk webhook handler
 ├── components/             # React components
-│   ├── ui/                 # Base UI components (ShadCN/Radix)
-│   ├── books/              # Book-specific components
-│   ├── dashboard/          # Dashboard components
-│   └── layout/             # Layout components (header, etc.)
+│   ├── book-details/       # One folder per page: dashboard/, library/, history/, stats/, ...
+│   ├── book-form/          # Form used by the create and edit pages
+│   ├── layout/             # App shell (header, sidebar, page header)
+│   ├── settings/           # Settings opened from the app header
+│   ├── shared/             # Components used by more than one page
+│   └── ui/                 # Base UI components (ShadCN/Radix)
 ├── hooks/                  # Custom React hooks
 │   ├── book/               # Book data fetching hooks
 │   ├── reading/            # Reading stats and goal hooks

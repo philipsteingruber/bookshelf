@@ -6,15 +6,15 @@ import { RedirectToSignIn, useAuth } from "@clerk/nextjs";
 import { skipToken } from "@tanstack/react-query";
 import { CircleAlertIcon } from "lucide-react";
 
-import ErrorState from "@/components/error-state";
-import LoadingState from "@/components/loading-state";
+import ErrorState from "@/components/shared/error-state";
+import LoadingState from "@/components/shared/loading-state";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import Story from "@/components/year-in-review/story";
 import YearPicker from "@/components/year-in-review/year-picker";
 import { parseReviewYear } from "@/lib/year-in-review/year-in-review";
 import { trpc } from "@/trpc/client";
 
-const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactElement => {
+const YearInReviewPage = ({ params }: { params: Promise<{ year: string }> }): React.ReactElement => {
   const { year: yearParam } = use(params);
   const year = parseReviewYear(yearParam);
   const { isSignedIn, isLoaded } = useAuth();
@@ -72,4 +72,4 @@ const Page = ({ params }: { params: Promise<{ year: string }> }): React.ReactEle
   );
 };
 
-export default Page;
+export default YearInReviewPage;

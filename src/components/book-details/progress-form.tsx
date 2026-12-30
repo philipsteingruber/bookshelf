@@ -13,7 +13,7 @@ import type { Book } from "@/generated/prisma/client";
 import { useProgressValidation } from "@/hooks/book";
 import { trpc } from "@/trpc/client";
 
-const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement => {
+const ProgressForm = ({ book }: { book: Book }): React.ReactElement => {
   const { pageCount, progress } = book;
   const utils = trpc.useUtils();
 
@@ -135,4 +135,4 @@ const UpdateReadingProgressCard = ({ book }: { book: Book }): React.ReactElement
   );
 };
 
-export default UpdateReadingProgressCard;
+export default ProgressForm;

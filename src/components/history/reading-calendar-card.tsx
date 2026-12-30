@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { trpc } from "@/trpc/client";
 
-import { ReadingCalendarGrid } from "./reading-calendar-grid";
+import { ReadingCalendarGrid } from "@/components/shared/reading-calendar-grid";
 
 /** The current year's Reading Calendar, for the History page. */
 const ReadingCalendarCard = (): React.ReactElement => {

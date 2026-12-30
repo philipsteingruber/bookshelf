@@ -9,7 +9,7 @@ import { createFakeBook } from "@/lib/test-utils";
 import { trpc } from "@/trpc/client";
 import type { AppRouter } from "@/trpc/routers/_app";
 
-import UpdateReadingProgressCard from "./update-reading-progress-card";
+import ProgressForm from "./progress-form";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -41,7 +41,7 @@ const renderCard = (): void => {
     <trpc.Provider client={trpcClient} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <ReadingGoalReader />
-        <UpdateReadingProgressCard book={createFakeBook({ status: "READING", progress: 90 })} />
+        <ProgressForm book={createFakeBook({ status: "READING", progress: 90 })} />
       </QueryClientProvider>
     </trpc.Provider>,
   );
@@ -54,7 +54,7 @@ const finishBook = (): void => {
 
 const goalRequests = (): number => requestedPaths.filter((path) => path === "user.getReadingGoal").length;
 
-describe("UpdateReadingProgressCard", () => {
+describe("ProgressForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requestedPaths.length = 0;

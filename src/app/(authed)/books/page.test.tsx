@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useBooks } from "@/hooks/book";
 
-import LibraryPage from "./library-page";
+import LibraryPage from "./page";
 
 vi.mock("@clerk/nextjs", () => ({
   RedirectToSignIn: () => null,
@@ -39,7 +39,7 @@ vi.mock("@/trpc/client", () => ({
   },
 }));
 
-vi.mock("@/components/books/book-card", () => ({ default: () => null }));
+vi.mock("@/components/shared/book-card", () => ({ default: () => null }));
 vi.mock("@/components/library/library-pagination", () => ({ default: () => null }));
 
 const mockEmptyLibrary = ({ hasFilters }: { hasFilters: boolean }): void => {

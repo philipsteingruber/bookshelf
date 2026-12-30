@@ -6,7 +6,7 @@ import type { ChartConfig } from "@/components/ui/chart";
 import { ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import type { BooksPerMonth } from "@/lib/reading";
 
-import ChartCard, { CHART_AXIS_PROPS } from "./chart-card";
+import ChartCard, { CHART_AXIS_PROPS } from "@/components/shared/chart-card";
 
 /** The current month is still going, so its bars are drawn lighter. */
 const CURRENT_MONTH_OPACITY = 0.45;
