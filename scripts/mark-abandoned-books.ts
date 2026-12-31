@@ -4,7 +4,6 @@ import { parseArgs } from "node:util";
 
 import prisma from "@/lib/prisma";
 
-import { removeFromConcordanceAllowlist } from "./lib/concordance-allowlist";
 import { applyAbandonments } from "./lib/mark-abandoned-apply";
 import { exitOnError } from "./lib/script-exit";
 
@@ -54,7 +53,6 @@ const markAbandonedBooks = async (): Promise<void> => {
       startedAt: true,
       createdAt: true,
       progress: true,
-      calibreId: true,
       userId: true,
     },
   });
@@ -69,7 +67,6 @@ const markAbandonedBooks = async (): Promise<void> => {
     daysStale: number;
     userId: string;
     progress: number;
-    calibreId: number | null;
     action: "dnf" | "reset";
   }[] = [];
 
@@ -97,7 +94,6 @@ const markAbandonedBooks = async (): Promise<void> => {
         daysStale: Math.floor(daysStale),
         userId: book.userId,
         progress: book.progress,
-        calibreId: book.calibreId,
         action: book.progress < resetBelowPercent ? "reset" : "dnf",
       });
     }
@@ -152,13 +148,6 @@ const markAbandonedBooks = async (): Promise<void> => {
   if (apply) {
     await applyAbandonments(prisma, { dnfTargets, resetTargets }, new Date());
     console.log(`\nUpdated ${dnfTargets.length} book(s) to DNF, reset ${resetTargets.length} book(s) to TO_READ.`);
-    // Both outcomes leave the book not READING, so Concordance (the CWA/ABS
-    // position sync) must stop writing it. Its sync would prune it after 24h
-    // anyway; this makes it immediate. A FAILED line here deliberately does not
-    // fail the run: the DB changes are already applied and Concordance catches up.
-    for (const line of removeFromConcordanceAllowlist(targets.map((candidate) => candidate.calibreId))) {
-      console.log(line);
-    }
   } else {
     console.log("\nDry run complete. Run with --apply to apply those changes.");
     console.log(
