@@ -1,12 +1,18 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import type { Book, User } from "@/generated/prisma/client";
 import type { ReadStatus } from "@/generated/prisma/enums";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
 import { seedBook, seedUser } from "@/lib/test-utils";
 
 import { applyAbsResults, applyStatusUpdates } from "./abs-sync-apply";
 import type { AbsBookSync } from "./abs-sync-reader";
-import { computeAbsResults, type AbsStatusUpdate, type BookshelfBookForAbs } from "./abs-sync-results";
+import {
+  computeAbsResults,
+  type AbsStatusUpdate,
+  type AbsSyncResults,
+  type BookshelfBookForAbs,
+} from "./abs-sync-results";
 
 let db: TestDatabase;
 beforeAll(async () => {
@@ -23,7 +29,10 @@ describe("applyAbsResults", () => {
   const syncedAt = new Date("2026-02-01T00:00:00Z");
 
   /** A book at 10% whose last stored ABS position is 10%, and what the sync makes of ABS reporting `percent`. */
-  async function seedSync(percent: number, status: ReadStatus = "TO_READ") {
+  async function seedSync(
+    percent: number,
+    status: ReadStatus = "TO_READ",
+  ): Promise<{ user: User; row: Book; results: AbsSyncResults; reload: () => Promise<Book> }> {
     const user = await seedUser(db.prisma);
     const row = await seedBook(db.prisma, user.id, {
       status,
