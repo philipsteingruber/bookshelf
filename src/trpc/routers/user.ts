@@ -330,11 +330,14 @@ export const userRouter = createTRPCRouter({
 
     // Flatten series relation to a plain name string to preserve export format,
     // and Genres to their names (their private flags are exported once, below).
-    const books: BookForExport[] = rawBooks.map(({ series, seriesId: _seriesId, genres, ...book }) => ({
-      ...book,
-      series: series?.name ?? null,
-      genres: genres.map((genre) => genre.name),
-    }));
+    // absProgress is the ABS sync's own bookkeeping, not the reader's data.
+    const books: BookForExport[] = rawBooks.map(
+      ({ series, seriesId: _seriesId, absProgress: _absProgress, genres, ...book }) => ({
+        ...book,
+        series: series?.name ?? null,
+        genres: genres.map((genre) => genre.name),
+      }),
+    );
 
     const user = await ctx.db.user.findUnique({
       where: { id: ctx.currentUser.id },

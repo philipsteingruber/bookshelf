@@ -989,6 +989,17 @@ describe("userRouter", () => {
       expect(mockDb.genre.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { userId: mockUser.id } }));
     });
 
+    it("leaves the ABS sync's remembered position out of the export", async () => {
+      const { mockDb, caller } = createMockCaller(userRouter);
+      vi.mocked(mockDb.book.findMany).mockResolvedValue([createFakeBook({ genres: [], absProgress: 40 })]);
+      vi.mocked(mockDb.readingProgress.findMany).mockResolvedValue([]);
+      vi.mocked(mockDb.readingGoal.findMany).mockResolvedValue([]);
+
+      const exported = await caller.getExportData();
+
+      expect(exported.books[0]).not.toHaveProperty("absProgress");
+    });
+
     it("leaves the reading stats out of the export", async () => {
       const { mockDb, caller } = createMockCaller(userRouter);
       vi.mocked(mockDb.book.findMany).mockResolvedValue([]);
