@@ -95,7 +95,6 @@ async function main(): Promise<void> {
   const absUrl = (values["abs-url"] as string | undefined) ?? DEFAULT_ABS_URL;
   const userEmail = (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
   const absToken = process.env.ABS_TOKEN;
-  const hylla = hyllaSettingsFrom(process.env);
 
   if (!absToken) {
     console.error("Error: ABS_TOKEN env var is not set — add it to /etc/environment or ~/.profile");
@@ -127,15 +126,16 @@ async function main(): Promise<void> {
   console.log(`Loaded ${audiobooks.length} in-progress/finished items from ABS`);
 
   let ebooks: AbsBookSync[] = [];
-  if (hylla) {
-    try {
+  try {
+    const hylla = hyllaSettingsFrom(process.env);
+    if (hylla) {
       ebooks = await readHyllaSyncData(absUrl, absToken, hylla);
       console.log(`Loaded ${ebooks.length} ebook positions from Hylla: ${hylla.url}`);
-    } catch (err) {
-      // The audiobooks still sync, and the next run picks the ebooks up.
-      console.error(`  ✗ Could not read ebook positions from Hylla: ${extractErrorMessage(err)}`);
-      exitCode = 1;
     }
+  } catch (err) {
+    // The audiobooks still sync, and the next run picks the ebooks up.
+    console.error(`  ✗ Could not read ebook positions: ${extractErrorMessage(err)}`);
+    exitCode = 1;
   }
 
   const { kept: absBooks, skipped: excludedAbs } = partitionExcluded(

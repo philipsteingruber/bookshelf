@@ -88,13 +88,9 @@ describe("readHyllaSyncData", () => {
     expect(await read([link("li_ebook", null)])).toEqual([]);
   });
 
-  it("uses the newest position when the ebook was replaced", async () => {
-    const links = [
-      link("li_ebook", 0.2, "2026-03-03T00:00:00Z"),
-      link("li_ebook", 0.6, "2026-03-01T00:00:00Z"),
-      link("li_ebook", null),
-    ];
-    expect(await read(links)).toMatchObject([{ progressPercent: 20 }]);
+  it("reads the position in each version of a replaced ebook", async () => {
+    const links = [link("li_ebook", 0.2), link("li_ebook", 0.6)];
+    expect(await read(links)).toMatchObject([{ progressPercent: 20 }, { progressPercent: 60 }]);
   });
 
   it("leaves out an ebook that is gone from Audiobookshelf", async () => {

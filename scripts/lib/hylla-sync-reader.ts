@@ -36,30 +36,21 @@ export async function readHyllaSyncData(
 ): Promise<AbsBookSync[]> {
   const [links, itemsById] = await Promise.all([fetchLinks(hylla), fetchAllBookItems(absUrl, absToken)]);
 
-  // A replaced ebook has one link per version, each with its own position: the newest is where the reader is.
-  const newestPositions = new Map<string, { percentage: number; receivedAt: Date }>();
-  for (const { item_id: itemId, position } of links) {
-    if (position === null) continue;
-    const receivedAt = new Date(position.received_at);
-    const known = newestPositions.get(itemId);
-    if (!known || receivedAt > known.receivedAt) {
-      newestPositions.set(itemId, { percentage: position.percentage, receivedAt });
-    }
-  }
-
   const result: AbsBookSync[] = [];
-  for (const [itemId, { percentage, receivedAt }] of newestPositions) {
+  // A replaced ebook has one link per version, each with its own position.
+  for (const { item_id: itemId, position } of links) {
     const item = itemsById.get(itemId);
-    if (!item) continue;
+    if (!item || position === null) continue;
 
-    const isFinished = percentage >= 1;
+    const receivedAt = new Date(position.received_at);
+    const isFinished = position.percentage >= 1;
     result.push({
       kind: "ebook",
       absLibraryItemId: itemId,
       title: item.media.metadata.title,
       author: item.media.metadata.authorName ?? "Unknown",
       isbn: item.media.metadata.isbn,
-      progressPercent: normalizeProgressPercent(percentage * 100),
+      progressPercent: normalizeProgressPercent(position.percentage * 100),
       isFinished,
       // Hylla keeps only the latest position, so a book already finished says nothing about when it was started.
       startedAt: isFinished ? null : receivedAt,

@@ -378,6 +378,39 @@ describe("computeAbsResults — a book with an audiobook and an ebook position",
     expect(statusUpdates.map((u) => u.newStatus)).toEqual(["READ"]);
   });
 
+  it("logs a finished ebook's position over that of an audiobook finished before its end", () => {
+    const { progressUpdates } = computeAbsResults(
+      [
+        makeAbs({ progressPercent: 97, isFinished: true }),
+        makeAbs({ kind: "ebook", progressPercent: 100, isFinished: true }),
+      ],
+      [makeBookshelf({ status: "READING" })],
+    );
+    expect(progressUpdates.map((u) => u.newProgress)).toEqual([100]);
+  });
+
+  it("starts the book on the earliest start date of the two", () => {
+    const { statusUpdates } = computeAbsResults(
+      [
+        makeAbs({ progressPercent: 30, startedAt: before }),
+        makeAbs({ kind: "ebook", progressPercent: 40, startedAt: after }),
+      ],
+      [makeBookshelf()],
+    );
+    expect(statusUpdates.map((u) => u.newStartedAt)).toEqual([before]);
+  });
+
+  it("ignores the start date of a position older than a reset", () => {
+    const { statusUpdates } = computeAbsResults(
+      [
+        makeAbs({ progressPercent: 30, startedAt: before, progressUpdatedAt: before }),
+        makeAbs({ kind: "ebook", progressPercent: 5, startedAt: after, progressUpdatedAt: after }),
+      ],
+      [makeBookshelf({ resetAt: restartedAt })],
+    );
+    expect(statusUpdates.map((u) => u.newStartedAt)).toEqual([after]);
+  });
+
   it("remembers the audiobook's position when the ebook is further along", () => {
     const bookshelf = makeBookshelf({ status: "READING" });
     const { positionUpdates } = computeAbsResults(
