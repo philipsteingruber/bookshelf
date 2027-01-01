@@ -170,6 +170,18 @@ describe("shouldUpdateStatus", () => {
     expect(shouldUpdateStatus(book("TO_READ", null, { resetAt: RESET_AT }), "READING", NO_SIGNAL)).toBe(false);
   });
 
+  it("does not promote a reset READ_NEXT book when the source's progress signal predates the reset", () => {
+    expect(shouldUpdateStatus(book("READ_NEXT", null, { resetAt: RESET_AT }), "READING", signal(BEFORE_RESET))).toBe(
+      false,
+    );
+  });
+
+  it("promotes a reset READ_NEXT book to READING when the source's progress signal is newer than the reset", () => {
+    expect(shouldUpdateStatus(book("READ_NEXT", null, { resetAt: RESET_AT }), "READING", signal(AFTER_RESET))).toBe(
+      true,
+    );
+  });
+
   it("promotes an unreset TO_READ book to READING regardless of source timestamp", () => {
     expect(shouldUpdateStatus(book("TO_READ"), "READING", signal(BEFORE_RESET))).toBe(true);
   });

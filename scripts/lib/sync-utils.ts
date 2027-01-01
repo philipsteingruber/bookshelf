@@ -108,12 +108,15 @@ export function shouldUpdateStatus(
   // priority comparison would let that stale signal immediately promote the
   // book straight back to READING, undoing the reset on the very next sync.
   //
+  // A move to READ_NEXT is the same reset, so it gates the same way.
+  //
   // Unlike DNF, TO_READ is also the default status for a book that was never
   // started — resetAt is null for the overwhelming majority of TO_READ books,
   // and that ordinary "starting a new book" case must keep working. So this
   // only gates when a reset actually happened (resetAt !== null); otherwise
   // it falls through to the same unconditional promotion as before.
-  if (current === "TO_READ" && (derived === "READING" || derived === "READ") && book.resetAt !== null) {
+  const isUnstarted = current === "TO_READ" || current === "READ_NEXT";
+  if (isUnstarted && (derived === "READING" || derived === "READ") && book.resetAt !== null) {
     return sourceIsNewer;
   }
   return statusPriority(derived) > statusPriority(current);
