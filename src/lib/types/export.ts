@@ -11,7 +11,10 @@ export type ReadingProgressForExport = ReadingProgress & {
  * and remains compatible with existing import files. Genres are reduced to
  * their names; their private flags live once in `ExportData.genres`.
  */
-export type BookForExport = Omit<BookGetPayload<{ include: { series: true } }>, "series" | "seriesId"> & {
+export type BookForExport = Omit<
+  BookGetPayload<{ include: { series: true } }>,
+  "series" | "seriesId" | "absProgress"
+> & {
   series: string | null;
   genres: string[];
 };

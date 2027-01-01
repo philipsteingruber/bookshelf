@@ -1,24 +1,124 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import type { Book, User } from "@/generated/prisma/client";
+import type { ReadStatus } from "@/generated/prisma/enums";
 import { createTestDatabase, type TestDatabase } from "@/lib/test-database";
 import { seedBook, seedUser } from "@/lib/test-utils";
 
-import { applyStatusUpdates } from "./abs-sync-apply";
+import { applyAbsResults, applyStatusUpdates } from "./abs-sync-apply";
 import type { AbsBookSync } from "./abs-sync-reader";
-import type { AbsStatusUpdate, BookshelfBookForAbs } from "./abs-sync-results";
+import {
+  computeAbsResults,
+  type AbsStatusUpdate,
+  type AbsSyncResults,
+  type BookshelfBookForAbs,
+} from "./abs-sync-results";
+
+let db: TestDatabase;
+beforeAll(async () => {
+  db = await createTestDatabase();
+});
+beforeEach(async () => {
+  await db.reset();
+});
+afterAll(async () => {
+  await db.close();
+});
+
+describe("applyAbsResults", () => {
+  const syncedAt = new Date("2026-02-01T00:00:00Z");
+
+  /** A book at 10% whose last stored ABS position is 10%, and what the sync makes of ABS reporting `percent`. */
+  async function seedSync(
+    percent: number,
+    status: ReadStatus = "TO_READ",
+  ): Promise<{ user: User; row: Book; results: AbsSyncResults; reload: () => Promise<Book> }> {
+    const user = await seedUser(db.prisma);
+    const row = await seedBook(db.prisma, user.id, {
+      status,
+      progress: 10,
+      absProgress: 10,
+      updatedAt: new Date("2026-01-01T00:00:00Z"),
+    });
+    const results = computeAbsResults(
+      [
+        {
+          absLibraryItemId: "li_1",
+          title: row.title,
+          author: row.author,
+          isbn: null,
+          progressPercent: percent,
+          isFinished: false,
+          startedAt: null,
+          finishedAt: null,
+          progressUpdatedAt: syncedAt,
+        },
+      ],
+      [{ ...row, abandonedAt: null, restartedAt: null }],
+    );
+    return { user, row, results, reload: () => db.prisma.book.findUniqueOrThrow({ where: { id: row.id } }) };
+  }
+
+  it("stores the position of a book that moved on", async () => {
+    const { user, results, reload } = await seedSync(40);
+
+    await applyAbsResults(db.prisma, results, user.id);
+
+    expect(await reload()).toMatchObject({ absProgress: 40 });
+  });
+
+  // Clearing DNF needs more progress than Bookshelf has, so logging it here
+  // would leave the next run nothing to clear the DNF with.
+  it("logs no progress for a book whose status update failed", async () => {
+    const { results, user, reload } = await seedSync(40);
+    try {
+      await db.prisma.$executeRawUnsafe(
+        `ALTER TABLE "Book" ADD CONSTRAINT "book_never_reading" CHECK (status <> 'READING')`,
+      );
+
+      await applyAbsResults(db.prisma, results, user.id);
+
+      expect((await reload()).progress).toBe(10);
+    } finally {
+      await db.prisma.$executeRawUnsafe(`ALTER TABLE "Book" DROP CONSTRAINT IF EXISTS "book_never_reading"`);
+    }
+  });
+
+  it("leaves updatedAt alone when only the remembered position changes", async () => {
+    const { user, row, results, reload } = await seedSync(5, "READING");
+
+    await applyAbsResults(db.prisma, results, user.id);
+
+    expect(await reload()).toMatchObject({ absProgress: 5, updatedAt: row.updatedAt });
+  });
+
+  it("keeps the remembered position when logging the progress fails", async () => {
+    const { results, reload } = await seedSync(40);
+
+    const { progressErrors } = await applyAbsResults(db.prisma, results, "no-such-user");
+
+    expect(progressErrors).toHaveLength(1);
+    expect((await reload()).absProgress).toBe(10);
+  });
+
+  it("keeps the remembered position when the status update fails", async () => {
+    const { user, results, reload } = await seedSync(40);
+    try {
+      await db.prisma.$executeRawUnsafe(
+        `ALTER TABLE "Book" ADD CONSTRAINT "book_never_reading" CHECK (status <> 'READING')`,
+      );
+
+      const { statusErrors } = await applyAbsResults(db.prisma, results, user.id);
+
+      expect(statusErrors).toHaveLength(1);
+      expect((await reload()).absProgress).toBe(10);
+    } finally {
+      await db.prisma.$executeRawUnsafe(`ALTER TABLE "Book" DROP CONSTRAINT IF EXISTS "book_never_reading"`);
+    }
+  });
+});
 
 describe("applyStatusUpdates", () => {
-  let db: TestDatabase;
-  beforeAll(async () => {
-    db = await createTestDatabase();
-  });
-  beforeEach(async () => {
-    await db.reset();
-  });
-  afterAll(async () => {
-    await db.close();
-  });
-
   async function seedAbsBook(): Promise<BookshelfBookForAbs> {
     const user = await seedUser(db.prisma);
     const row = await seedBook(db.prisma, user.id, { status: "TO_READ" });
@@ -33,6 +133,7 @@ describe("applyStatusUpdates", () => {
       abandonedAt: null,
       resetAt: null,
       restartedAt: null,
+      absProgress: null,
       isbn: null,
     };
   }
