@@ -101,19 +101,13 @@ export function shouldUpdateStatus(
     }
     return timestampNewer && sourceProgress > currentProgress;
   }
-  // Same problem, one priority tier down: a book reset to TO_READ (by
-  // mark-abandoned-books.ts's --reset-below branch, or manually via the UI)
-  // wipes Bookshelf's own progress, but the source (ABS/Calibre) isn't
-  // touched — it can still report the pre-reset progress it always had. Bare
-  // priority comparison would let that stale signal immediately promote the
-  // book straight back to READING, undoing the reset on the very next sync.
-  //
-  // Unlike DNF, TO_READ is also the default status for a book that was never
-  // started — resetAt is null for the overwhelming majority of TO_READ books,
-  // and that ordinary "starting a new book" case must keep working. So this
-  // only gates when a reset actually happened (resetAt !== null); otherwise
-  // it falls through to the same unconditional promotion as before.
-  if (current === "TO_READ" && (derived === "READING" || derived === "READ") && book.resetAt !== null) {
+  // A reset wipes Bookshelf's progress, but the source (ABS/Calibre) isn't
+  // touched and can keep reporting pre-reset progress. A reader may set the
+  // reset book to READING by hand before the next sync, so gate source-derived
+  // READING and READ states against the latest override regardless of its
+  // current status. DNF and READ_NEXT have no progress signal and stay outside
+  // this check.
+  if (book.resetAt !== null && (derived === "READING" || derived === "READ")) {
     return sourceIsNewer;
   }
   return statusPriority(derived) > statusPriority(current);
