@@ -6,9 +6,8 @@ import { DEFAULT_ABS_URL, resolveBookLibraryId } from "./lib/abs-client";
 import { readAbsSyncData } from "./lib/abs-sync-reader";
 import { exitOnError } from "./lib/script-exit";
 import { EXCLUDED_ABS_ITEM_IDS, partitionExcluded } from "./lib/sync-exclusions";
-import { applyStatusUpdates } from "./lib/abs-sync-apply";
+import { applyAbsResults } from "./lib/abs-sync-apply";
 import { computeAbsResults, type AbsSyncResults } from "./lib/abs-sync-results";
-import { applyProgressUpdates } from "./lib/sync-apply";
 import prisma from "@/lib/prisma";
 import { HISTORY_MARKER_DATES_QUERY, latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
 
@@ -142,6 +141,7 @@ async function main(): Promise<void> {
       startedAt: true,
       finishedAt: true,
       resetAt: true,
+      absProgress: true,
       isbn: true,
       // The latest Abandonment and Restart gate stale source signals, like resetAt (ADR 0006).
       readingProgresses: HISTORY_MARKER_DATES_QUERY,
@@ -161,15 +161,11 @@ async function main(): Promise<void> {
 
   let exitCode = 0;
   if (apply) {
-    const statusErrors = await applyStatusUpdates(
-      prisma,
-      results.statusUpdates.filter((u) => u.newStatus !== null),
-    );
-    const progressErrors = await applyProgressUpdates(prisma, results.progressUpdates, user.id);
+    const { statusErrors, progressErrors, positionErrors } = await applyAbsResults(prisma, results, user.id);
 
     printApplySummary(results, statusErrors, progressErrors);
 
-    const allErrors = [...statusErrors, ...progressErrors];
+    const allErrors = [...statusErrors, ...progressErrors, ...positionErrors];
     if (allErrors.length > 0) {
       console.log(`\n=== Errors (${allErrors.length}) ===`);
       for (const msg of allErrors) console.error(`  ✗ ${msg}`);

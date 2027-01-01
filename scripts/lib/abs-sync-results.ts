@@ -17,6 +17,8 @@ export interface BookshelfBookForAbs {
   resetAt: Date | null;
   // Date of the book's latest Restart entry (ADR 0006): an override like abandonedAt and resetAt.
   restartedAt: Date | null;
+  // The position ABS reported at the last sync, null if none has been stored.
+  absProgress: number | null;
   isbn: string | null;
 }
 
@@ -39,9 +41,17 @@ export interface AbsProgressSkip {
   bookshelfBook: BookshelfBookForAbs;
 }
 
+// A position that differs from the one stored at the last sync. It is stored even when the sync ignores it, so a
+// later timestamp change can't make it pass for new listening.
+export interface AbsPositionUpdate {
+  bookshelfBook: BookshelfBookForAbs;
+  newAbsProgress: number;
+}
+
 export interface AbsSyncResults {
   statusUpdates: AbsStatusUpdate[];
   progressUpdates: AbsProgressUpdate[];
+  positionUpdates: AbsPositionUpdate[];
   progressSkips: AbsProgressSkip[];
   notInBookshelf: AbsBookSync[];
 }
@@ -65,6 +75,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
   const results: AbsSyncResults = {
     statusUpdates: [],
     progressUpdates: [],
+    positionUpdates: [],
     progressSkips: [],
     notInBookshelf: [],
   };
@@ -85,7 +96,17 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
 
     const derived = deriveAbsStatus(absBook.progressPercent, absBook.isFinished);
 
-    const source = { progress: absBook.progressPercent, updatedAt: absBook.progressUpdatedAt };
+    // ABS bumps lastUpdate on saves that don't move the position (hiding a book
+    // from Continue Listening, for one). For an unmoved position it doesn't say
+    // when the reader got there, so that time is unknown and no override is beaten.
+    const hasMoved = absBook.progressPercent !== bookshelfBook.absProgress;
+    const source = {
+      progress: absBook.progressPercent,
+      updatedAt: hasMoved ? absBook.progressUpdatedAt : null,
+    };
+    if (hasMoved) {
+      results.positionUpdates.push({ bookshelfBook, newAbsProgress: absBook.progressPercent });
+    }
     const newStatus = shouldUpdateStatus(bookshelfBook, derived, source) ? derived : null;
     const effectiveStatus = newStatus ?? bookshelfBook.status;
 

@@ -162,6 +162,11 @@ model Book {
     // composite key. Null for books with no Calibre copy (ABS-only, manual).
     calibreId Int?
 
+    // The audiobook position (0-100) Audiobookshelf reported at the last ABS sync, whether or not the
+    // sync logged it; null before the first. ABS changes its timestamp on saves that don't move the
+    // position, so after a Restart, reset or Abandonment the sync ignores a position equal to this one.
+    absProgress Int?
+
     // Steam Level, 1-5. Calibre owns it: every Calibre sync overwrites or clears it.
     steamLevel Int?
 

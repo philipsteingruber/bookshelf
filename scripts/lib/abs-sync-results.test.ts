@@ -31,6 +31,7 @@ function makeBookshelf(overrides: Partial<BookshelfBookForAbs> = {}): BookshelfB
     abandonedAt: null,
     resetAt: null,
     restartedAt: null,
+    absProgress: null,
     isbn: null,
     ...overrides,
   };
@@ -254,6 +255,82 @@ describe("computeAbsResults — Restart boundary", () => {
   });
 });
 
+// ABS bumps lastUpdate on saves that don't move the position, such as hiding a
+// book from Continue Listening, so a newer timestamp alone proves no listening.
+describe("computeAbsResults — position unchanged since the last sync", () => {
+  const overriddenAt = new Date("2026-08-30T00:00:00Z");
+  const savedAfter = new Date("2026-09-02T00:00:00Z");
+
+  it("does not log an unmoved position on a restarted book", () => {
+    const abs = makeAbs({ progressPercent: 40, progressUpdatedAt: savedAfter });
+    const bookshelf = makeBookshelf({ status: "READING", restartedAt: overriddenAt, absProgress: 40 });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
+  });
+
+  it("does not log an unmoved position on a reset book", () => {
+    const abs = makeAbs({ progressPercent: 40, progressUpdatedAt: savedAfter });
+    const bookshelf = makeBookshelf({ status: "TO_READ", resetAt: overriddenAt, absProgress: 40 });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates).toHaveLength(0);
+  });
+
+  it("does not promote a reset book from an unmoved position", () => {
+    const abs = makeAbs({ progressPercent: 40, progressUpdatedAt: savedAfter });
+    const bookshelf = makeBookshelf({ status: "TO_READ", resetAt: overriddenAt, absProgress: 40 });
+    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(statusUpdates).toHaveLength(0);
+  });
+
+  it("does not clear DNF from an unmoved position higher than Bookshelf's progress", () => {
+    const abs = makeAbs({ progressPercent: 40, progressUpdatedAt: savedAfter });
+    const bookshelf = makeBookshelf({ status: "DNF", progress: 35, abandonedAt: overriddenAt, absProgress: 40 });
+    const { statusUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(statusUpdates).toHaveLength(0);
+  });
+
+  it("logs a position that moved back after the Restart", () => {
+    const abs = makeAbs({ progressPercent: 4, progressUpdatedAt: savedAfter });
+    const bookshelf = makeBookshelf({ status: "READING", restartedAt: overriddenAt, absProgress: 40 });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates[0]!.newProgress).toBe(4);
+  });
+
+  it("logs an unmoved position on a book without an override", () => {
+    const abs = makeAbs({ progressPercent: 40, progressUpdatedAt: savedAfter });
+    const bookshelf = makeBookshelf({ status: "READING", progress: 30, absProgress: 40 });
+    const { progressUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(progressUpdates[0]!.newProgress).toBe(40);
+  });
+});
+
+describe("computeAbsResults — remembered position", () => {
+  it("stores the first position ABS reports", () => {
+    const bookshelf = makeBookshelf({ absProgress: null });
+    const { positionUpdates } = computeAbsResults([makeAbs({ progressPercent: 40 })], [bookshelf]);
+    expect(positionUpdates).toEqual([{ bookshelfBook: bookshelf, newAbsProgress: 40 }]);
+  });
+
+  it("stores a moved position the sync ignored because it predates the Restart", () => {
+    const abs = makeAbs({ progressPercent: 41, progressUpdatedAt: new Date("2026-08-20T00:00:00Z") });
+    const bookshelf = makeBookshelf({
+      status: "READING",
+      restartedAt: new Date("2026-08-30T00:00:00Z"),
+      absProgress: 40,
+    });
+    const { positionUpdates } = computeAbsResults([abs], [bookshelf]);
+    expect(positionUpdates).toEqual([{ bookshelfBook: bookshelf, newAbsProgress: 41 }]);
+  });
+
+  it("stores nothing for an unmoved position", () => {
+    const { positionUpdates } = computeAbsResults(
+      [makeAbs({ progressPercent: 40 })],
+      [makeBookshelf({ absProgress: 40 })],
+    );
+    expect(positionUpdates).toEqual([]);
+  });
+});
+
 describe("computeAbsResults — progress drop on a READ book", () => {
   it("ignores a progress drop on a READ book", () => {
     const abs = makeAbs({ progressPercent: 5, isFinished: false, progressUpdatedAt: new Date("2026-07-01") });
@@ -262,6 +339,7 @@ describe("computeAbsResults — progress drop on a READ book", () => {
     expect(results).toEqual({
       statusUpdates: [],
       progressUpdates: [],
+      positionUpdates: [{ bookshelfBook: bookshelf, newAbsProgress: 5 }],
       progressSkips: [],
       notInBookshelf: [],
     });
