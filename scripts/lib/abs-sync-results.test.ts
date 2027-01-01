@@ -6,6 +6,7 @@ import type { BookshelfBookForAbs } from "./abs-sync-results";
 
 function makeAbs(overrides: Partial<AbsBookSync> = {}): AbsBookSync {
   return {
+    kind: "audiobook",
     absLibraryItemId: "li_1",
     title: "Blood Pact",
     author: "Dan Abnett",
@@ -328,6 +329,80 @@ describe("computeAbsResults — remembered position", () => {
       [makeBookshelf({ absProgress: 40 })],
     );
     expect(positionUpdates).toEqual([]);
+  });
+});
+
+describe("computeAbsResults — a book with an audiobook and an ebook position", () => {
+  const restartedAt = new Date("2026-08-30T00:00:00Z");
+  const before = new Date("2026-08-20T00:00:00Z");
+  const after = new Date("2026-09-02T00:00:00Z");
+
+  it("logs one entry, at the position that is further along", () => {
+    const { progressUpdates } = computeAbsResults(
+      [makeAbs({ progressPercent: 17 }), makeAbs({ kind: "ebook", progressPercent: 40.3 })],
+      [makeBookshelf({ status: "READING" })],
+    );
+    expect(progressUpdates.map((u) => u.newProgress)).toEqual([40.3]);
+  });
+
+  it("joins positions from separate Audiobookshelf items of the same book", () => {
+    const { progressUpdates } = computeAbsResults(
+      [
+        makeAbs({ progressPercent: 50 }),
+        makeAbs({ kind: "ebook", absLibraryItemId: "li_2", progressPercent: 30, title: "Blood Pact: A Novel" }),
+      ],
+      [makeBookshelf({ status: "READING" })],
+    );
+    expect(progressUpdates.map((u) => u.newProgress)).toEqual([50]);
+  });
+
+  it("logs the position newer than a Restart rather than an older one further along", () => {
+    const { progressUpdates } = computeAbsResults(
+      [
+        makeAbs({ progressPercent: 80, progressUpdatedAt: before }),
+        makeAbs({ kind: "ebook", progressPercent: 5, progressUpdatedAt: after }),
+      ],
+      [makeBookshelf({ status: "READING", restartedAt })],
+    );
+    expect(progressUpdates.map((u) => u.newProgress)).toEqual([5]);
+  });
+
+  it("finishes the book from a finished audiobook whose ebook isn't at the end", () => {
+    const { statusUpdates } = computeAbsResults(
+      [
+        makeAbs({ progressPercent: 97, isFinished: true }),
+        makeAbs({ kind: "ebook", progressPercent: 98.5, startedAt: after }),
+      ],
+      [makeBookshelf({ status: "READING" })],
+    );
+    expect(statusUpdates.map((u) => u.newStatus)).toEqual(["READ"]);
+  });
+
+  it("remembers the audiobook's position when the ebook is further along", () => {
+    const bookshelf = makeBookshelf({ status: "READING" });
+    const { positionUpdates } = computeAbsResults(
+      [makeAbs({ progressPercent: 17 }), makeAbs({ kind: "ebook", progressPercent: 40.3 })],
+      [bookshelf],
+    );
+    expect(positionUpdates).toEqual([{ bookshelfBook: bookshelf, newAbsProgress: 17 }]);
+  });
+});
+
+describe("computeAbsResults — ebook position", () => {
+  it("is not remembered as the audiobook's position", () => {
+    const { positionUpdates } = computeAbsResults(
+      [makeAbs({ kind: "ebook", progressPercent: 40.3 })],
+      [makeBookshelf()],
+    );
+    expect(positionUpdates).toEqual([]);
+  });
+
+  it("counts as new after a Restart even at the percentage the audiobook was last at", () => {
+    const { progressUpdates } = computeAbsResults(
+      [makeAbs({ kind: "ebook", progressPercent: 40, progressUpdatedAt: new Date("2026-09-02T00:00:00Z") })],
+      [makeBookshelf({ status: "READING", absProgress: 40, restartedAt: new Date("2026-08-30T00:00:00Z") })],
+    );
+    expect(progressUpdates.map((u) => u.newProgress)).toEqual([40]);
   });
 });
 

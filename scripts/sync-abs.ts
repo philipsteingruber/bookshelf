@@ -3,7 +3,9 @@ import "dotenv/config";
 import { parseArgs } from "node:util";
 
 import { DEFAULT_ABS_URL, resolveBookLibraryId } from "./lib/abs-client";
-import { readAbsSyncData } from "./lib/abs-sync-reader";
+import { readAbsSyncData, type AbsBookSync } from "./lib/abs-sync-reader";
+import { extractErrorMessage } from "./lib/calibre-constants";
+import { hyllaSettingsFrom, readHyllaSyncData } from "./lib/hylla-sync-reader";
 import { exitOnError } from "./lib/script-exit";
 import { EXCLUDED_ABS_ITEM_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { applyAbsResults } from "./lib/abs-sync-apply";
@@ -41,13 +43,13 @@ function printResults(results: AbsSyncResults, apply: boolean): void {
     console.log(`\nSKIPPED — NO PROGRESS INCREASE (${results.progressSkips.length})`);
     for (const { absBook, bookshelfBook } of results.progressSkips) {
       console.log(`  • ${formatBook(bookshelfBook.title, bookshelfBook.author)}`);
-      console.log(`    Already at ${bookshelfBook.progress}%, ABS reports ${absBook.progressPercent}%`);
+      console.log(`    Already at ${bookshelfBook.progress}%, the ${absBook.kind} is at ${absBook.progressPercent}%`);
     }
   }
 
   console.log(`\nNOT MATCHED IN BOOKSHELF (${results.notInBookshelf.length})`);
   for (const b of results.notInBookshelf) {
-    console.log(`  • ${formatBook(b.title, b.author)} (${b.progressPercent}%)`);
+    console.log(`  • ${formatBook(b.title, b.author)} (${b.kind}, ${b.progressPercent}%)`);
   }
 
   if (!apply) {
@@ -93,6 +95,7 @@ async function main(): Promise<void> {
   const absUrl = (values["abs-url"] as string | undefined) ?? DEFAULT_ABS_URL;
   const userEmail = (values["user-email"] as string | undefined) ?? process.env.CALIBRE_SYNC_USER_EMAIL;
   const absToken = process.env.ABS_TOKEN;
+  const hylla = hyllaSettingsFrom(process.env);
 
   if (!absToken) {
     console.error("Error: ABS_TOKEN env var is not set — add it to /etc/environment or ~/.profile");
@@ -117,13 +120,29 @@ async function main(): Promise<void> {
 
   const libraryId = (values["library-id"] as string | undefined) ?? (await resolveBookLibraryId(absUrl, absToken));
 
+  let exitCode = 0;
+
   console.log(`Reading ABS library from: ${absUrl} (library ${libraryId})`);
+  const audiobooks = await readAbsSyncData(absUrl, absToken, libraryId);
+  console.log(`Loaded ${audiobooks.length} in-progress/finished items from ABS`);
+
+  let ebooks: AbsBookSync[] = [];
+  if (hylla) {
+    try {
+      ebooks = await readHyllaSyncData(absUrl, absToken, hylla);
+      console.log(`Loaded ${ebooks.length} ebook positions from Hylla: ${hylla.url}`);
+    } catch (err) {
+      // The audiobooks still sync, and the next run picks the ebooks up.
+      console.error(`  ✗ Could not read ebook positions from Hylla: ${extractErrorMessage(err)}`);
+      exitCode = 1;
+    }
+  }
+
   const { kept: absBooks, skipped: excludedAbs } = partitionExcluded(
-    await readAbsSyncData(absUrl, absToken, libraryId),
+    [...audiobooks, ...ebooks],
     (b) => b.absLibraryItemId,
     EXCLUDED_ABS_ITEM_IDS,
   );
-  console.log(`Loaded ${absBooks.length} in-progress/finished items from ABS`);
   for (const b of excludedAbs) {
     console.log(`EXCLUDED (sync-exclusions.ts): ${b.title} [abs ${b.absLibraryItemId}]`);
   }
@@ -159,7 +178,6 @@ async function main(): Promise<void> {
   );
   printResults(results, apply);
 
-  let exitCode = 0;
   if (apply) {
     const { statusErrors, progressErrors, positionErrors } = await applyAbsResults(prisma, results, user.id);
 

@@ -52,7 +52,10 @@ export interface SourceSignal {
  * Whether the source's signal is newer than the reader's newest override of any kind. Trivially true when there is no
  * override; false when there is one and the source timestamp is unknown, since then it can't be shown to be newer.
  */
-function postdatesLatestOverride(source: SourceSignal, { abandonedAt, resetAt, restartedAt }: SyncOverrides): boolean {
+export function postdatesLatestOverride(
+  source: SourceSignal,
+  { abandonedAt, resetAt, restartedAt }: SyncOverrides,
+): boolean {
   const overriddenAt = newestDate(abandonedAt, resetAt, restartedAt);
   return overriddenAt === null || (source.updatedAt !== null && source.updatedAt > overriddenAt);
 }
