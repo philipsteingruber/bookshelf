@@ -29,6 +29,14 @@ export async function applyAbsResults(
     errors.statusErrors.push(...failures);
   }
   for (const update of results.progressUpdates) {
+    // Clearing a DNF needs more progress than Bookshelf has, so progress logged
+    // after a failed status update would keep the next run from clearing it.
+    if (failedBookIds.has(update.bookshelfBook.id)) {
+      errors.progressErrors.push(
+        `Did not log progress for "${update.bookshelfBook.title}": its status update failed, retrying next run`,
+      );
+      continue;
+    }
     const failures = await applyProgressUpdates(db, [update], userId);
     if (failures.length > 0) failedBookIds.add(update.bookshelfBook.id);
     errors.progressErrors.push(...failures);

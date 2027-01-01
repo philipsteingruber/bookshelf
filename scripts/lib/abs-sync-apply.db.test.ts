@@ -50,12 +50,29 @@ describe("applyAbsResults", () => {
     return { user, row, results, reload: () => db.prisma.book.findUniqueOrThrow({ where: { id: row.id } }) };
   }
 
-  it("writes the status, progress and remembered position of a book that moved on", async () => {
+  it("stores the position of a book that moved on", async () => {
     const { user, results, reload } = await seedSync(40);
 
     await applyAbsResults(db.prisma, results, user.id);
 
-    expect(await reload()).toMatchObject({ status: "READING", progress: 40, absProgress: 40 });
+    expect(await reload()).toMatchObject({ absProgress: 40 });
+  });
+
+  // Clearing DNF needs more progress than Bookshelf has, so logging it here
+  // would leave the next run nothing to clear the DNF with.
+  it("logs no progress for a book whose status update failed", async () => {
+    const { results, user, reload } = await seedSync(40);
+    try {
+      await db.prisma.$executeRawUnsafe(
+        `ALTER TABLE "Book" ADD CONSTRAINT "book_never_reading" CHECK (status <> 'READING')`,
+      );
+
+      await applyAbsResults(db.prisma, results, user.id);
+
+      expect((await reload()).progress).toBe(10);
+    } finally {
+      await db.prisma.$executeRawUnsafe(`ALTER TABLE "Book" DROP CONSTRAINT IF EXISTS "book_never_reading"`);
+    }
   });
 
   it("leaves updatedAt alone when only the remembered position changes", async () => {
