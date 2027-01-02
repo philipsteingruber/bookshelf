@@ -1,17 +1,19 @@
 import { fetchAbsLibraryItems, fetchAbsMediaProgress, type AbsLibraryItem } from "./abs-client";
 
 export interface AbsBookSync {
+  // Which position this is. An item with both an audiobook and an ebook can have one of each.
+  kind: "audiobook" | "ebook";
   absLibraryItemId: string;
   title: string;
   author: string;
   isbn: string | null;
-  // 0-100, rounded
+  // 0-100, a whole number for an audiobook
   progressPercent: number;
   isFinished: boolean;
   startedAt: Date | null;
   finishedAt: Date | null;
-  // When ABS last recorded progress for this item — used to tell a genuine
-  // resume from a stale signal that predates a DNF (see shouldUpdateStatus).
+  // When ABS (or Hylla, for an ebook) last recorded progress for this item — used to tell
+  // a genuine resume from a stale signal that predates a DNF (see shouldUpdateStatus).
   progressUpdatedAt: Date;
 }
 
@@ -32,6 +34,7 @@ export async function readAbsSyncData(baseUrl: string, token: string, libraryId:
     if (!item) continue;
 
     result.push({
+      kind: "audiobook",
       absLibraryItemId: item.id,
       title: item.media.metadata.title,
       author: item.media.metadata.authorName ?? "Unknown",

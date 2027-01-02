@@ -32,6 +32,7 @@ describe("applyAbsResults", () => {
   async function seedSync(
     percent: number,
     status: ReadStatus = "TO_READ",
+    kind: AbsBookSync["kind"] = "audiobook",
   ): Promise<{ user: User; row: Book; results: AbsSyncResults; reload: () => Promise<Book> }> {
     const user = await seedUser(db.prisma);
     const row = await seedBook(db.prisma, user.id, {
@@ -43,6 +44,7 @@ describe("applyAbsResults", () => {
     const results = computeAbsResults(
       [
         {
+          kind,
           absLibraryItemId: "li_1",
           title: row.title,
           author: row.author,
@@ -65,6 +67,14 @@ describe("applyAbsResults", () => {
     await applyAbsResults(db.prisma, results, user.id);
 
     expect(await reload()).toMatchObject({ absProgress: 40 });
+  });
+
+  it("moves the book to an ebook's position without touching the remembered audiobook position", async () => {
+    const { user, results, reload } = await seedSync(40.3, "READING", "ebook");
+
+    await applyAbsResults(db.prisma, results, user.id);
+
+    expect(await reload()).toMatchObject({ progress: 40.3, absProgress: 10 });
   });
 
   // Clearing DNF needs more progress than Bookshelf has, so logging it here
@@ -143,6 +153,7 @@ describe("applyStatusUpdates", () => {
     changes: Pick<AbsStatusUpdate, "newStatus" | "newStartedAt" | "newFinishedAt">,
   ): AbsStatusUpdate {
     const absBook: AbsBookSync = {
+      kind: "audiobook",
       absLibraryItemId: "li_1",
       title: bookshelfBook.title,
       author: bookshelfBook.author,
