@@ -145,6 +145,7 @@ describe("applyStatusUpdates", () => {
       restartedAt: null,
       absProgress: null,
       isbn: null,
+      absItemId: null,
     };
   }
 

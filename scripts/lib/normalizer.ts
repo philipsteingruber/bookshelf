@@ -22,8 +22,34 @@ export function stripSubtitle(title: string): string {
   return title.split(SUBTITLE_SEPARATOR)[0]!.trim();
 }
 
+const VOLUME = /\b(?:volume|vol\.?|book|part)\s+(\d+|[ivx]+)$/i;
+const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+
+/** The volume a title ends with ("Title: Volume 2", "Title, Book II"), null if there is none. */
+export function volumeNumber(title: string): number | null {
+  const number = VOLUME.exec(title.trim())?.[1];
+  if (number === undefined) return null;
+  return /\d/.test(number) ? Number(number) : ROMAN_NUMERALS.indexOf(number.toUpperCase()) + 1 || null;
+}
+
 export function normalizeAuthor(author: string): string {
   return normalizeQuotes(author.toLowerCase().trim());
+}
+
+// Sources space initials differently ("A. B. Marsh", "A.B. Marsh"), and credit
+// the authors of one book in different orders, joined by "&" or a comma.
+function authorKey(author: string): string {
+  return author
+    .split(/[&,]/)
+    .map((name) =>
+      name
+        .normalize("NFC")
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]/gu, ""),
+    )
+    .filter(Boolean)
+    .sort()
+    .join("&");
 }
 
 export function buildCompositeKey(
@@ -32,7 +58,7 @@ export function buildCompositeKey(
   seriesName: string | null,
   seriesIndex: number | null,
 ): string {
-  const base = `${normalizeTitle(title)}|${normalizeAuthor(author)}`;
+  const base = `${normalizeTitle(title)}|${authorKey(author)}`;
   if (seriesName !== null && seriesIndex !== null) {
     return `${base}|${seriesName.toLowerCase().trim()}|${seriesIndex}`;
   }

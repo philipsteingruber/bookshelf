@@ -34,11 +34,17 @@ function makeBookshelf(overrides: Partial<BookshelfBookForAbs> = {}): BookshelfB
     restartedAt: null,
     absProgress: null,
     isbn: null,
+    absItemId: null,
     ...overrides,
   };
 }
 
 describe("computeAbsResults — matching", () => {
+  it("matches a book by its stored ABS item when nothing else agrees", () => {
+    const bookshelf = makeBookshelf({ absItemId: "li_1", title: "Renamed" });
+    expect(computeAbsResults([makeAbs()], [bookshelf]).notInBookshelf).toHaveLength(0);
+  });
+
   it("reports an ABS item with no bookshelf match under notInBookshelf", () => {
     const { notInBookshelf } = computeAbsResults([makeAbs()], []);
     expect(notInBookshelf).toHaveLength(1);

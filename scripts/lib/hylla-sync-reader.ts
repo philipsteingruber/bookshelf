@@ -1,4 +1,4 @@
-import { fetchAbsLibraries, fetchAbsLibraryItems, type AbsLibraryItem } from "./abs-client";
+import { fetchAllAbsBookItems } from "./abs-client";
 import type { AbsBookSync } from "./abs-sync-reader";
 import { normalizeProgressPercent } from "./sync-utils";
 
@@ -34,7 +34,8 @@ export async function readHyllaSyncData(
   absToken: string,
   hylla: HyllaSettings,
 ): Promise<AbsBookSync[]> {
-  const [links, itemsById] = await Promise.all([fetchLinks(hylla), fetchAllBookItems(absUrl, absToken)]);
+  const [links, items] = await Promise.all([fetchLinks(hylla), fetchAllAbsBookItems(absUrl, absToken)]);
+  const itemsById = new Map(items.map((i) => [i.id, i]));
 
   const result: AbsBookSync[] = [];
   // A replaced ebook has one link per version, each with its own position.
@@ -71,11 +72,4 @@ async function fetchLinks({ url, user, password }: HyllaSettings): Promise<Hylla
     throw new Error(`Hylla request to ${path} failed: ${res.status} ${res.statusText}`);
   }
   return ((await res.json()) as { links: HyllaLink[] }).links;
-}
-
-// Every book library, because an ebook without an audiobook is usually in a library of its own.
-async function fetchAllBookItems(absUrl: string, absToken: string): Promise<Map<string, AbsLibraryItem>> {
-  const libraries = (await fetchAbsLibraries(absUrl, absToken)).filter((l) => l.mediaType === "book");
-  const items = await Promise.all(libraries.map((l) => fetchAbsLibraryItems(absUrl, absToken, l.id)));
-  return new Map(items.flat().map((i) => [i.id, i]));
 }

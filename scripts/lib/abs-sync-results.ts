@@ -1,6 +1,6 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
 
-import { buildCompositeKey, stripSubtitle } from "./normalizer";
+import { createAbsMatcher } from "./abs-match";
 import {
   deriveAbsStatus,
   postdatesLatestOverride,
@@ -27,6 +27,7 @@ export interface BookshelfBookForAbs {
   // The position ABS reported at the last sync, null if none has been stored.
   absProgress: number | null;
   isbn: string | null;
+  absItemId: string | null;
 }
 
 export interface AbsStatusUpdate {
@@ -89,20 +90,7 @@ function earliestStart(positions: SyncedPosition[]): Date | null {
 }
 
 export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: BookshelfBookForAbs[]): AbsSyncResults {
-  const bookshelfByIsbn = new Map<string, BookshelfBookForAbs>();
-  const bookshelfByKey = new Map<string, BookshelfBookForAbs>();
-  for (const b of bookshelfBooks) {
-    if (b.isbn) bookshelfByIsbn.set(b.isbn, b);
-    // ABS never supplies series data, so the key never includes it. Register
-    // both the full title and a subtitle-stripped variant, since ABS and
-    // Bookshelf titles often come from different metadata sources that
-    // disagree on whether to include a subtitle.
-    bookshelfByKey.set(buildCompositeKey(b.title, b.author, null, null), b);
-    const stripped = stripSubtitle(b.title);
-    if (stripped !== b.title) {
-      bookshelfByKey.set(buildCompositeKey(stripped, b.author, null, null), b);
-    }
-  }
+  const findBook = createAbsMatcher(bookshelfBooks);
 
   const results: AbsSyncResults = {
     statusUpdates: [],
@@ -115,14 +103,7 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
   // A book can have several positions: its audiobook's and its ebook's, on one ABS item or on two.
   const positionsByBook = new Map<BookshelfBookForAbs, SyncedPosition[]>();
   for (const absBook of absBooks) {
-    const strippedAbsTitle = stripSubtitle(absBook.title);
-    const bookshelfBook =
-      (absBook.isbn ? bookshelfByIsbn.get(absBook.isbn) : undefined) ??
-      bookshelfByKey.get(buildCompositeKey(absBook.title, absBook.author, null, null)) ??
-      (strippedAbsTitle !== absBook.title
-        ? bookshelfByKey.get(buildCompositeKey(strippedAbsTitle, absBook.author, null, null))
-        : undefined);
-
+    const bookshelfBook = findBook({ ...absBook, absItemId: absBook.absLibraryItemId });
     if (!bookshelfBook) {
       results.notInBookshelf.push(absBook);
       continue;
