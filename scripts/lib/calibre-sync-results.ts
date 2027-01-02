@@ -3,8 +3,8 @@ import type { ReadingProgressUncheckedCreateInput } from "@/generated/prisma/mod
 import type { SteamLevel } from "@/lib/book/steam-level";
 import { type AbandonedBook, abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 
-import { toGenreNames } from "./genre-allowlist";
 import { buildCompositeKey } from "./normalizer";
+import { changedGenres, detailsChanges, type DetailsChanges } from "./sync-details";
 import { deriveStatus, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
 import type { CalibreBookSync } from "./calibre-sync-reader";
 
@@ -75,24 +75,13 @@ export interface ProgressSkip {
   bookshelfBook: BookshelfBook;
 }
 
-export interface MetadataUpdate {
-  calibreBook: CalibreBookSync;
+export interface MetadataUpdate extends DetailsChanges {
+  authorNames: string[];
   bookshelfBook: BookshelfBook;
-  newTitle: string | null;
-  newAuthor: string | null;
-  newIsbn: string | null;
-  newPublishedYear: number | null;
-  newSummary: string | null;
   // Set when the row matched by ISBN or composite key and has no Calibre id
   // yet, or its stored id no longer exists in Calibre (re-imported book).
   newCalibreId: number | null;
-  // Wrapped rather than two bare `T | null` fields like the others above,
-  // because null is a legitimate Calibre value here (no series) and needs to
-  // stay distinguishable from "no change" — see docs/kb/bookshelf.md's
-  // 2026-08-26 entry (series/seriesIndex were never refreshed on an
-  // already-matched book, only set at CREATE time).
-  newSeries: { name: string | null; index: number | null } | null;
-  // Wrapped for the same reason: a null level clears the stored one.
+  // Wrapped like newSeries: a null level clears the stored one.
   newSteamLevel: { level: SteamLevel | null } | null;
 }
 
@@ -101,7 +90,9 @@ export interface MetadataUpdate {
 // time, so when a series is renumbered a book moving to #N collides with a book
 // still holding #N. Postgres treats nulls as distinct, so clearing every moving
 // book's number first lets the per-book writes land in any order.
-export function bookIdsToClearSeriesIndex(metadataUpdates: MetadataUpdate[]): number[] {
+export function bookIdsToClearSeriesIndex(
+  metadataUpdates: { bookshelfBook: { id: number }; newSeries: DetailsChanges["newSeries"] }[],
+): number[] {
   return metadataUpdates.filter((u) => u.newSeries !== null).map((u) => u.bookshelfBook.id);
 }
 
@@ -207,13 +198,6 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       results.progressSkips.push({ calibreBook, bookshelfBook });
     }
 
-    const newTitle = calibreBook.title !== bookshelfBook.title ? calibreBook.title : null;
-    const newAuthor = calibreBook.author !== bookshelfBook.author ? calibreBook.author : null;
-    const newIsbn = bookshelfBook.isbn === null && calibreBook.isbn !== null ? calibreBook.isbn : null;
-    const newPublishedYear =
-      bookshelfBook.publishedYear === null && calibreBook.publishedYear !== null ? calibreBook.publishedYear : null;
-    const newSummary =
-      calibreBook.summary !== null && bookshelfBook.summary !== calibreBook.summary ? calibreBook.summary : null;
     // A stored id that still exists in Calibre is left alone: two Calibre
     // copies of one book would otherwise swap it back and forth every run.
     const newCalibreId =
@@ -222,36 +206,13 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
         ? calibreBook.calibreId
         : null;
 
-    const currentSeriesName = bookshelfBook.series?.name ?? null;
-    const seriesChanged =
-      calibreBook.seriesName !== currentSeriesName || calibreBook.seriesIndex !== bookshelfBook.seriesIndex;
-    const newSeries = seriesChanged ? { name: calibreBook.seriesName, index: calibreBook.seriesIndex } : null;
-
     const newSteamLevel =
       calibreBook.steamLevel !== bookshelfBook.steamLevel ? { level: calibreBook.steamLevel } : null;
 
-    if (
-      newTitle !== null ||
-      newAuthor !== null ||
-      newIsbn !== null ||
-      newPublishedYear !== null ||
-      newSummary !== null ||
-      newCalibreId !== null ||
-      newSeries !== null ||
-      newSteamLevel !== null
-    ) {
-      results.metadataUpdates.push({
-        calibreBook,
-        bookshelfBook,
-        newTitle,
-        newAuthor,
-        newIsbn,
-        newPublishedYear,
-        newSummary,
-        newCalibreId,
-        newSeries,
-        newSteamLevel,
-      });
+    const changes = { ...detailsChanges(calibreBook, bookshelfBook), newCalibreId, newSteamLevel };
+    if (Object.values(changes).some((change) => change !== null)) {
+      const authorNames = calibreBook.authors.map((a) => a.name);
+      results.metadataUpdates.push({ authorNames, bookshelfBook, ...changes });
     }
 
     // Bookshelf wins: it's the source of truth for ratings now (reviewed via
@@ -262,11 +223,8 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
       results.ratingUpdates.push({ calibreBook, bookshelfBook, newRating: calibreStars });
     }
 
-    const newGenres = toGenreNames(calibreBook.tags);
-    const currentGenres = new Set(bookshelfBook.genres);
-    const genresChanged =
-      newGenres.length !== currentGenres.size || newGenres.some((genre) => !currentGenres.has(genre));
-    if (genresChanged) {
+    const newGenres = changedGenres(calibreBook.tags, bookshelfBook.genres);
+    if (newGenres !== null) {
       results.genreUpdates.push({ calibreBook, bookshelfBook, newGenres });
     }
   }
