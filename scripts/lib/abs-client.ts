@@ -31,6 +31,25 @@ export interface AbsLibraryItem {
   };
 }
 
+/** The fields of an expanded item that its list entry lacks or flattens. */
+export interface AbsExpandedItem {
+  id: string;
+  addedAt: number;
+  media: {
+    metadata: {
+      title: string;
+      authors: { name: string }[];
+      series: { name: string; sequence: string | null }[];
+      genres: string[];
+      publishedYear: string | null;
+      description: string | null;
+      isbn: string | null;
+    };
+    numAudioFiles: number;
+    ebookFormat?: string;
+  };
+}
+
 interface AbsMeResponse {
   mediaProgress: AbsMediaProgress[];
 }
@@ -43,18 +62,35 @@ interface AbsLibraryItemsResponse {
   results: AbsLibraryItem[];
 }
 
-async function absFetch<T>(baseUrl: string, token: string, path: string): Promise<T> {
+async function absRequest(baseUrl: string, token: string, path: string, postBody?: object): Promise<Response> {
   // Timeout added 2026-08-24 alongside sync-calibre.ts's uploadCover() fix
   // (docs/kb/bookshelf.md) — same unbounded-fetch pattern, shared by
   // sync-abs.ts and find-fuzzy-duplicates.ts.
   const res = await fetch(`${baseUrl}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: { Authorization: `Bearer ${token}`, ...(postBody && { "Content-Type": "application/json" }) },
+    ...(postBody && { method: "POST", body: JSON.stringify(postBody) }),
     signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) {
     throw new Error(`ABS request to ${path} failed: ${res.status} ${res.statusText}`);
   }
-  return (await res.json()) as T;
+  return res;
+}
+
+async function absFetch<T>(baseUrl: string, token: string, path: string, postBody?: object): Promise<T> {
+  return (await (await absRequest(baseUrl, token, path, postBody)).json()) as T;
+}
+
+/** An item's cover image or ebook, with its content type. */
+export async function fetchAbsFile(
+  baseUrl: string,
+  token: string,
+  itemId: string,
+  file: "cover" | "ebook",
+): Promise<{ data: Buffer; contentType: string | null }> {
+  // Without "raw", Audiobookshelf converts the cover to a smaller image.
+  const res = await absRequest(baseUrl, token, `/api/items/${itemId}/${file}${file === "cover" ? "?raw=1" : ""}`);
+  return { data: Buffer.from(await res.arrayBuffer()), contentType: res.headers.get("content-type") };
 }
 
 export async function fetchAbsMediaProgress(baseUrl: string, token: string): Promise<AbsMediaProgress[]> {
@@ -78,6 +114,25 @@ export async function fetchAbsLibraryItems(
     `/api/libraries/${libraryId}/items?minified=1&limit=0`,
   );
   return res.results;
+}
+
+/** The items of every book library, because an ebook without an audiobook is usually in a library of its own. */
+export async function fetchAllAbsBookItems(baseUrl: string, token: string): Promise<AbsLibraryItem[]> {
+  const libraries = (await fetchAbsLibraries(baseUrl, token)).filter((l) => l.mediaType === "book");
+  return (await Promise.all(libraries.map((l) => fetchAbsLibraryItems(baseUrl, token, l.id)))).flat();
+}
+
+export async function fetchAbsExpandedItems(
+  baseUrl: string,
+  token: string,
+  itemIds: string[],
+): Promise<AbsExpandedItem[]> {
+  // Audiobookshelf answers an empty list with an error.
+  if (itemIds.length === 0) return [];
+  const res = await absFetch<{ libraryItems: AbsExpandedItem[] }>(baseUrl, token, "/api/items/batch/get", {
+    libraryItemIds: itemIds,
+  });
+  return res.libraryItems;
 }
 
 export async function resolveBookLibraryId(baseUrl: string, token: string): Promise<string> {

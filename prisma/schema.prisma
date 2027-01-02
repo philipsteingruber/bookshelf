@@ -162,6 +162,10 @@ model Book {
     // composite key. Null for books with no Calibre copy (ABS-only, manual).
     calibreId Int?
 
+    // The id of the book's Audiobookshelf item, matched before ISBN or title and author so a changed title
+    // doesn't create a second copy. Null for books that aren't in Audiobookshelf.
+    absItemId String?
+
     // The audiobook position (0-100) Audiobookshelf reported at the last ABS sync, whether or not the
     // sync logged it; null before the first. ABS changes its timestamp on saves that don't move the
     // position, so after a Restart, reset or Abandonment the sync ignores a position equal to this one.

@@ -7,6 +7,7 @@ import { parseArgs } from "node:util";
 import prisma from "@/lib/prisma";
 
 import { DEFAULT_ABS_URL, fetchAbsLibraryItems, resolveBookLibraryId } from "./lib/abs-client";
+import { createBookMatcher } from "./lib/book-match";
 import { DEFAULT_CALIBRE_DB, DEFAULT_CWA_DB } from "./lib/calibre-constants";
 import { readCalibreSyncData } from "./lib/calibre-sync-reader";
 import { buildCompositeKey, normalizeAuthor, normalizeTitle, stripSubtitle } from "./lib/normalizer";
@@ -124,19 +125,9 @@ function isExactMatchCalibreStyle(a: MatchableBook, b: MatchableBook): boolean {
   );
 }
 
-// Mirrors lib/abs-sync-results.ts: ISBN, else composite key (no series), else
-// composite key after stripping a subtitle from either title.
+// The ABS sync's own matcher, on one pair of books.
 function isExactMatchAbsStyle(a: MatchableBook, b: MatchableBook): boolean {
-  if (a.isbn && b.isbn && a.isbn === b.isbn) return true;
-  if (buildCompositeKey(a.title, a.author, null, null) === buildCompositeKey(b.title, b.author, null, null)) {
-    return true;
-  }
-  const strippedA = stripSubtitle(a.title);
-  const strippedB = stripSubtitle(b.title);
-  return (
-    buildCompositeKey(strippedA, a.author, null, null) === buildCompositeKey(b.title, b.author, null, null) ||
-    buildCompositeKey(a.title, a.author, null, null) === buildCompositeKey(strippedB, b.author, null, null)
-  );
+  return createBookMatcher([b])(a) !== null;
 }
 
 // No existing sync script matches ABS directly against CWA — this is our own

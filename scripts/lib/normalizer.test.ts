@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCompositeKey, normalizeAuthor, normalizeTitle, stripSubtitle } from "./normalizer";
+import { buildCompositeKey, normalizeAuthor, normalizeTitle, stripSubtitle, titleParts } from "./normalizer";
 
 describe("normalizeTitle", () => {
   it("lowercases the title", () => {
@@ -68,6 +68,23 @@ describe("stripSubtitle", () => {
   });
 });
 
+describe("titleParts", () => {
+  it("splits off the subtitle", () => {
+    expect(titleParts("The Saltmarch: A Novel")).toEqual({ parts: ["saltmarch", "novel"], volume: null });
+  });
+
+  it.each(["Saltmarch: Volume 2", "Saltmarch: Volume II", "Saltmarch, Book 2", "Saltmarch — Vol. 2"])(
+    "takes the volume out of %j",
+    (title) => {
+      expect(titleParts(title)).toEqual({ parts: ["saltmarch"], volume: 2 });
+    },
+  );
+
+  it("keeps a title that is only a volume", () => {
+    expect(titleParts("Book 2")).toEqual({ parts: ["book 2"], volume: 2 });
+  });
+});
+
 describe("normalizeAuthor", () => {
   it("lowercases the author", () => {
     expect(normalizeAuthor("Dan Abnett")).toBe("dan abnett");
@@ -88,27 +105,45 @@ describe("normalizeAuthor", () => {
 
 describe("buildCompositeKey", () => {
   it("builds key without series", () => {
-    expect(buildCompositeKey("Blood Pact", "Dan Abnett", null, null)).toBe("blood pact|dan abnett");
+    expect(buildCompositeKey("Blood Pact", "Dan Abnett", null, null)).toBe("blood pact|danabnett");
   });
 
   it("builds key with series", () => {
     expect(buildCompositeKey("Blood Pact", "Dan Abnett", "Gaunt's Ghosts", 12)).toBe(
-      "blood pact|dan abnett|gaunt's ghosts|12",
+      "blood pact|danabnett|gaunt's ghosts|12",
     );
   });
 
   it("strips leading article from title but not from series name", () => {
     expect(buildCompositeKey("A Thousand Sons", "Graham McNeill", "The Horus Heresy", 12)).toBe(
-      "thousand sons|graham mcneill|the horus heresy|12",
+      "thousand sons|grahammcneill|the horus heresy|12",
     );
   });
 
   it("falls back to title+author key when series name is null", () => {
-    expect(buildCompositeKey("Circe", "Madeline Miller", null, 1)).toBe("circe|madeline miller");
+    expect(buildCompositeKey("Circe", "Madeline Miller", null, 1)).toBe("circe|madelinemiller");
   });
 
   it("falls back to title+author key when series index is null", () => {
-    expect(buildCompositeKey("Circe", "Madeline Miller", "Some Series", null)).toBe("circe|madeline miller");
+    expect(buildCompositeKey("Circe", "Madeline Miller", "Some Series", null)).toBe("circe|madelinemiller");
+  });
+
+  it("matches an author whose initials are spaced differently", () => {
+    expect(buildCompositeKey("Saltmarch", "A. B. Marsh", null, null)).toBe(
+      buildCompositeKey("Saltmarch", "AB  Marsh", null, null),
+    );
+  });
+
+  it("matches the same authors credited in another order", () => {
+    expect(buildCompositeKey("Saltmarch", "Ada Marsh & Bea Quill", null, null)).toBe(
+      buildCompositeKey("Saltmarch", "Bea Quill, Ada Marsh", null, null),
+    );
+  });
+
+  it("tells authors apart whose names use a non-Latin script", () => {
+    expect(buildCompositeKey("Saltmarch", "Анна Петрова", null, null)).not.toBe(
+      buildCompositeKey("Saltmarch", "Иван Сидоров", null, null),
+    );
   });
 
   it("matches titles that differ only by curly vs. straight apostrophe", () => {

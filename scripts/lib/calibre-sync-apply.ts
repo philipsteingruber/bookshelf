@@ -18,19 +18,27 @@ import {
   newBookHistory,
   type BookshelfBook,
   type BookUpdate,
-  type GenreUpdate,
   type MetadataUpdate,
   type RatingUpdate,
 } from "./calibre-sync-results";
 import { toGenreNames } from "./genre-allowlist";
+import type { DetailsChanges, SourceDetails } from "./sync-details";
 import { deriveStatus } from "./sync-utils";
 
-// Writes the Calibre sync's metadata updates. Takes the client as a parameter so
-// database tests can run it against an in-process Postgres. Returns one error
-// string per book (or step) that failed; the rest still apply.
+// A book's changed details. Only the Calibre sync sets the last two fields.
+export interface MetadataWrite extends DetailsChanges {
+  authorNames: string[];
+  bookshelfBook: { id: number; title: string; series: { id: string } | null };
+  newCalibreId?: MetadataUpdate["newCalibreId"];
+  newSteamLevel?: MetadataUpdate["newSteamLevel"];
+}
+
+// Writes the Calibre and Audiobookshelf syncs' metadata updates. Takes the client
+// as a parameter so database tests can run it against an in-process Postgres.
+// Returns one error string per book (or step) that failed; the rest still apply.
 export async function applyMetadataUpdates(
   db: PrismaClient,
-  metadataUpdates: MetadataUpdate[],
+  metadataUpdates: MetadataWrite[],
   userId: string,
 ): Promise<string[]> {
   const errors: string[] = [];
@@ -51,16 +59,16 @@ export async function applyMetadataUpdates(
     }
   }
   for (const {
-    calibreBook,
+    authorNames,
     bookshelfBook,
     newTitle,
     newAuthor,
     newIsbn,
     newPublishedYear,
     newSummary,
-    newCalibreId,
+    newCalibreId = null,
     newSeries,
-    newSteamLevel,
+    newSteamLevel = null,
   } of metadataUpdates) {
     try {
       const data: {
@@ -81,7 +89,6 @@ export async function applyMetadataUpdates(
         data.titleSort = createTitleSort(newTitle);
       }
       if (newAuthor !== null) {
-        const authorNames = calibreBook.authors.map((a) => a.name);
         const fields = computeAuthorFields(authorNames);
         data.author = fields.author;
         data.authorSort = fields.authorSort;
@@ -104,12 +111,7 @@ export async function applyMetadataUpdates(
 
         await tx.book.update({ where: { id: bookshelfBook.id }, data });
         if (newAuthor !== null) {
-          await syncBookAuthors(
-            tx,
-            calibreBook.authors.map((a) => a.name),
-            bookshelfBook.id,
-            userId,
-          );
+          await syncBookAuthors(tx, authorNames, bookshelfBook.id, userId);
         }
         if (newSeries !== null && oldSeriesId !== null && oldSeriesId !== data.seriesId) {
           await cleanupOrphanedSeries(tx, oldSeriesId);
@@ -136,11 +138,81 @@ function uniqueViolationFields(err: unknown): string[] | null {
   return fields.map((f) => f.replace(/"/g, ""));
 }
 
+export interface NewBook {
+  details: SourceDetails;
+  // Which source the book comes from.
+  link: { calibreId: number } | { absItemId: string };
+  coverUrl: string | null;
+  pageCount: number | null;
+  status: ReadStatus;
+  progress: number;
+  startedAt: Date | null;
+  rating: number | null;
+  steamLevel: number | null;
+}
+
+// Creates one book with its series, authors, genres and reading history. The book
+// is its own transaction, so a failing one leaves nothing behind. Returns an error
+// string when it fails, naming the source the reader can fix it in.
+export async function createBook(
+  db: PrismaClient,
+  { details, link, ...fields }: NewBook,
+  userId: string,
+  syncedAt: Date,
+): Promise<string | null> {
+  try {
+    const seriesId = details.seriesName ? await upsertSeries(db, details.seriesName, userId) : null;
+    const authorNames = details.authors.map((a) => a.name);
+    const { author, authorSort } = computeAuthorFields(authorNames);
+
+    await db.$transaction(async (tx) => {
+      const created = await tx.book.create({
+        data: {
+          ...fields,
+          ...link,
+          title: details.title,
+          titleSort: createTitleSort(details.title),
+          author,
+          authorSort,
+          seriesId,
+          seriesIndex: details.seriesIndex,
+          isbn: details.isbn,
+          publishedYear: details.publishedYear,
+          summary: details.summary,
+          finishedAt: fields.status === "READ" ? new Date() : null,
+          userId,
+        },
+      });
+
+      await syncBookAuthors(tx, authorNames, created.id, userId);
+      await syncBookGenres(tx, toGenreNames(details.tags), created.id, userId);
+
+      // Without a progress entry an imported in-progress/finished book would be
+      // invisible to the ReadingProgress-derived stats; a DNF one also gets its
+      // Abandonment entry. Created one by one to keep their order.
+      for (const entry of newBookHistory(
+        { id: created.id, userId, status: fields.status, progress: fields.progress },
+        syncedAt,
+      )) {
+        await tx.readingProgress.create({ data: entry });
+      }
+    });
+    return null;
+  } catch (err) {
+    const violated = uniqueViolationFields(err);
+    const isSeriesConflict = violated !== null && violated.includes("seriesId") && violated.includes("seriesIndex");
+    const sourceName = "calibreId" in link ? "Calibre" : "Audiobookshelf";
+
+    return isSeriesConflict
+      ? `Series conflict: "${details.title}" — another book in "${details.seriesName}" already has index ${details.seriesIndex}. Fix the series index in ${sourceName} and rerun.`
+      : `Failed to create "${details.title}": ${extractErrorMessage(err)}`;
+  }
+}
+
 // Creates the books Calibre has and Bookshelf doesn't. Takes the client as a
 // parameter so database tests can run it against an in-process Postgres; the
 // cover upload is injected (the script passes the Vercel Blob one, tests a
-// stub). Each book is its own transaction, so a failing book leaves nothing
-// behind and the rest still apply. Returns one error string per failed book.
+// stub). Returns one error string per failed book; the rest still apply.
 export async function applyCreates(
   db: PrismaClient,
   toCreate: CalibreBookSync[],
@@ -151,63 +223,19 @@ export async function applyCreates(
 ): Promise<string[]> {
   const errors: string[] = [];
   for (const b of toCreate) {
-    try {
-      const coverUrl = await uploadCover(b.coverPath);
-      const seriesId = b.seriesName ? await upsertSeries(db, b.seriesName, userId) : null;
-      const derived = deriveStatus(b.readStatus, b.readPercent, b.dnf, b.isReadNext);
-      const initialProgress = b.readPercent ?? 0;
-
-      const authorNames = b.authors.map((a) => a.name);
-      const { author, authorSort } = computeAuthorFields(authorNames);
-
-      await db.$transaction(async (tx) => {
-        const created = await tx.book.create({
-          data: {
-            title: b.title,
-            titleSort: createTitleSort(b.title),
-            author,
-            authorSort,
-            seriesId,
-            seriesIndex: b.seriesIndex,
-            isbn: b.isbn,
-            calibreId: b.calibreId,
-            publishedYear: b.publishedYear,
-            summary: b.summary,
-            coverUrl,
-            pageCount: pageCountMap.get(b.calibreId) ?? null,
-            status: derived,
-            progress: initialProgress,
-            startedAt: b.datestarted,
-            finishedAt: derived === "READ" ? new Date() : null,
-            rating: b.rating !== null ? b.rating / 2 : null,
-            steamLevel: b.steamLevel,
-            userId,
-          },
-        });
-
-        await syncBookAuthors(tx, authorNames, created.id, userId);
-        await syncBookGenres(tx, toGenreNames(b.tags), created.id, userId);
-
-        // Without a progress entry an imported in-progress/finished book would be
-        // invisible to the ReadingProgress-derived stats; a DNF one also gets its
-        // Abandonment entry. Created one by one to keep their order.
-        for (const entry of newBookHistory(
-          { id: created.id, userId, status: derived, progress: initialProgress },
-          syncedAt,
-        )) {
-          await tx.readingProgress.create({ data: entry });
-        }
-      });
-    } catch (err) {
-      const fields = uniqueViolationFields(err);
-      const isSeriesConflict = fields !== null && fields.includes("seriesId") && fields.includes("seriesIndex");
-
-      errors.push(
-        isSeriesConflict
-          ? `Series conflict: "${b.title}" — another book in "${b.seriesName}" already has index ${b.seriesIndex}. Fix the series index in Calibre and rerun.`
-          : `Failed to create "${b.title}": ${extractErrorMessage(err)}`,
-      );
-    }
+    const newBook: NewBook = {
+      details: b,
+      link: { calibreId: b.calibreId },
+      coverUrl: await uploadCover(b.coverPath),
+      pageCount: pageCountMap.get(b.calibreId) ?? null,
+      status: deriveStatus(b.readStatus, b.readPercent, b.dnf, b.isReadNext),
+      progress: b.readPercent ?? 0,
+      startedAt: b.datestarted,
+      rating: b.rating !== null ? b.rating / 2 : null,
+      steamLevel: b.steamLevel,
+    };
+    const error = await createBook(db, newBook, userId, syncedAt);
+    if (error !== null) errors.push(error);
   }
   return errors;
 }
@@ -275,7 +303,7 @@ export async function applyDeletions(db: PrismaClient, books: BookshelfBook[]): 
 // Replaces Genre links only; privacyMode is never touched by the sync (ADR 0003).
 export async function applyGenreUpdates(
   db: PrismaClient,
-  genreUpdates: GenreUpdate[],
+  genreUpdates: { bookshelfBook: { id: number; title: string }; newGenres: string[] }[],
   userId: string,
 ): Promise<string[]> {
   const errors: string[] = [];

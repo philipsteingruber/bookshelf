@@ -4,8 +4,6 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
-import { put } from "@vercel/blob";
-
 import { estimateKepubPageCount } from "@/lib/book";
 import prisma from "@/lib/prisma";
 import { latestAbandonmentDate, latestRestartDate } from "@/lib/reading/progress-kind";
@@ -20,6 +18,7 @@ import {
   applyRatingUpdates,
 } from "./lib/calibre-sync-apply";
 import { readCalibreSyncData, type CalibreBookSync } from "./lib/calibre-sync-reader";
+import { uploadCoverImage } from "./lib/cover-upload";
 import { EXCLUDED_CALIBRE_IDS, partitionExcluded } from "./lib/sync-exclusions";
 import { toGenreNames } from "./lib/genre-allowlist";
 import {
@@ -252,21 +251,12 @@ function printApplySummary(
 
 async function uploadCover(coverPath: string | null): Promise<string | null> {
   if (!coverPath || !existsSync(coverPath)) return null;
+  const label = path.basename(path.dirname(coverPath));
   try {
-    const buffer = readFileSync(coverPath);
-    const blob = await put(`covers/${Date.now()}`, buffer, {
-      access: "public",
-      contentType: "image/jpeg",
-      // Root cause of the 2026-08-24 hang (docs/kb/bookshelf.md): this
-      // request has no client-side timeout by default, so a stalled network
-      // call blocks the entire sync indefinitely instead of failing the way
-      // the surrounding try/catch already expects.
-      abortSignal: AbortSignal.timeout(30_000),
-    });
-    return blob.url;
+    return await uploadCoverImage(readFileSync(coverPath), "image/jpeg", label);
   } catch (err) {
     // Best-effort on purpose: the book is created without a cover rather than the whole sync failing.
-    console.error(`  ⚠ Cover upload failed for ${path.basename(path.dirname(coverPath))}:`, err);
+    console.error(`  ⚠ Could not read the cover of ${label}:`, err);
     return null;
   }
 }
@@ -355,6 +345,7 @@ async function main(): Promise<void> {
         seriesIndex: true,
         isbn: true,
         calibreId: true,
+        absItemId: true,
         publishedYear: true,
         summary: true,
         rating: true,

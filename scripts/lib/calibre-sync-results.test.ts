@@ -49,6 +49,7 @@ function makeBookshelf(overrides: Partial<BookshelfBook> = {}): BookshelfBook {
     seriesIndex: 8,
     isbn: null,
     calibreId: 1,
+    absItemId: null,
     publishedYear: null,
     summary: null,
     rating: null,
@@ -79,6 +80,28 @@ describe("computeResults — ISBN matching", () => {
     const bookshelf = makeBookshelf({ calibreId: 2, isbn: "9780000000001", title: "Blood Pact" });
     const { toCreate } = computeResults([calibre], [bookshelf]);
     expect(toCreate).toHaveLength(0);
+  });
+});
+
+describe("computeResults — books the Audiobookshelf sync created", () => {
+  const fromAbs = { calibreId: null, absItemId: "li_1", series: null, seriesIndex: null };
+
+  it("finds the book when Audiobookshelf has no series for it", () => {
+    const { toCreate, metadataUpdates } = computeResults([makeCalibре({ calibreId: 7 })], [makeBookshelf(fromAbs)]);
+    expect([toCreate, metadataUpdates.map((u) => u.newCalibreId)]).toEqual([[], [7]]);
+  });
+
+  it("gives the book to only one of two Calibre books that could be it", () => {
+    const calibreBooks = ["Dawn", "Dusk"].map((name, i) =>
+      makeCalibре({ calibreId: i + 1, title: `Blood Pact: ${name}`, seriesIndex: i + 1 }),
+    );
+    expect(computeResults(calibreBooks, [makeBookshelf(fromAbs)]).toCreate).toHaveLength(1);
+  });
+
+  it("creates a Calibre book whose title only resembles that of a book with a Calibre id", () => {
+    const calibreBooks = [makeCalibре({ calibreId: 7 }), makeCalibре({ calibreId: 8, title: "Blood Pact: A Novel" })];
+    const bookshelf = makeBookshelf({ ...fromAbs, calibreId: 7 });
+    expect(computeResults(calibreBooks, [bookshelf]).toCreate.map((c) => c.calibreId)).toEqual([8]);
   });
 });
 

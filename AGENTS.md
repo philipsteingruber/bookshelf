@@ -16,5 +16,6 @@ Before starting any work in this repo, run `git pull` so you're on the latest ch
 - Starting in a fresh clone or worktree, running tests or other checks, or about to touch the database or run a script: `docs/agents/worktrees.md`.
 - Dropping a column or table: `docs/agents/schema-changes.md`.
 - Changing the Calibre/CWA sync (`scripts/sync-calibre.ts`, `scripts/lib/calibre-*`): `docs/agents/calibre-sync.md`.
+- Changing the Audiobookshelf sync (`scripts/sync-abs.ts`, `scripts/lib/abs-*`): `docs/agents/abs-sync.md`.
 - Filing or reading issues: `docs/agents/issue-tracker.md`; triage labels: `docs/agents/triage-labels.md`.
 - Naming domain concepts or exploring an area: `docs/agents/domain.md` (`GLOSSARY.md`, `docs/adr/`).
