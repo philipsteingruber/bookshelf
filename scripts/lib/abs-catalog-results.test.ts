@@ -47,11 +47,40 @@ describe("computeCatalogResults", () => {
       expect(toCreate.map((c) => c.item.absItemId)).toEqual(["li_1"]);
     });
 
-    it("creates one book for an ebook and an audiobook of the same book, from the audiobook", () => {
+    it("creates one book for an ebook and an audiobook of the same book", () => {
+      const ebook = item({ absItemId: "li_ebook", hasAudiobook: false, hasEbook: true });
+      const audiobook = item({ absItemId: "li_audio", title: "Saltmarch: A Novel" });
+      expect(computeCatalogResults([ebook, audiobook], []).toCreate).toHaveLength(1);
+    });
+
+    it("takes a new book's details from the audiobook", () => {
       const ebook = item({ absItemId: "li_ebook", hasAudiobook: false, hasEbook: true });
       const audiobook = item({ absItemId: "li_audio", addedAt: 2 });
       const { toCreate } = computeCatalogResults([ebook, audiobook], []);
       expect(toCreate.map((c) => c.item.absItemId)).toEqual(["li_audio"]);
+    });
+
+    it("creates a second audiobook whose title only adds a subtitle", () => {
+      const sequel = item({ absItemId: "li_2", title: "Saltmarch: The Return" });
+      const { toCreate } = computeCatalogResults([item(), sequel], [book()]);
+      expect(toCreate.map((c) => c.item.absItemId)).toEqual(["li_2"]);
+    });
+
+    it("reports an item that could be several books", () => {
+      const books = [book({ id: 1, absItemId: null }), book({ id: 2, absItemId: null })];
+      const { toCreate, links, problems } = computeCatalogResults([item()], books);
+      expect([toCreate, links, problems.map((p) => p.item.absItemId)]).toEqual([[], [], ["li_1"]]);
+    });
+
+    it("reports a new book whose series number another book has", () => {
+      const holder = book({
+        title: "The Salt Road",
+        absItemId: null,
+        series: { id: "s1", name: "Tides" },
+        seriesIndex: 2,
+      });
+      const { toCreate, problems } = computeCatalogResults([item({ seriesName: "Tides", seriesIndex: 2 })], [holder]);
+      expect([toCreate, problems.map((p) => p.reason)]).toEqual([[], ['"The Salt Road" is already Tides #2']]);
     });
 
     it("takes the ebook for the page count from the other item", () => {
@@ -86,6 +115,18 @@ describe("computeCatalogResults", () => {
     it("links to the new item when the old one is gone", () => {
       const { links } = computeCatalogResults([item({ absItemId: "li_new" })], [book({ absItemId: "li_old" })]);
       expect(links.map((l) => l.newAbsItemId)).toEqual(["li_new"]);
+    });
+
+    it("links the item with the full title rather than one that adds a subtitle", () => {
+      const sequel = item({ absItemId: "li_2", title: "Saltmarch: The Return", addedAt: 0 });
+      const { links } = computeCatalogResults([sequel, item()], [book({ absItemId: null })]);
+      expect(links.map((l) => l.newAbsItemId)).toEqual(["li_1"]);
+    });
+
+    it("links nothing when two audiobooks could be the book", () => {
+      const items = ["Dawn", "Dusk"].map((name) => item({ absItemId: `li_${name}`, title: `Saltmarch: ${name}` }));
+      const { links, problems } = computeCatalogResults(items, [book({ absItemId: null })]);
+      expect([links, problems.length]).toEqual([[], 2]);
     });
 
     it("moves the link from the ebook to an audiobook added later", () => {
@@ -134,6 +175,33 @@ describe("computeCatalogResults", () => {
       const numbered = book({ series: { id: "s1", name: "Tides" }, seriesIndex: 2 });
       const { metadataUpdates } = computeCatalogResults([item({ seriesName: "Roads" })], [numbered]);
       expect(metadataUpdates[0]!.newSeries).toEqual({ name: "Roads", index: null });
+    });
+
+    it("keeps the series when another book has the new number", () => {
+      const holder = book({
+        id: 2,
+        title: "The Salt Road",
+        absItemId: null,
+        series: { id: "s1", name: "Tides" },
+        seriesIndex: 2,
+      });
+      const { metadataUpdates, problems } = computeCatalogResults(
+        [item({ seriesName: "Tides", seriesIndex: 2 })],
+        [book(), holder],
+      );
+      expect([metadataUpdates, problems.length]).toEqual([[], 1]);
+    });
+
+    it("lets two books swap their series numbers", () => {
+      const series = { id: "s1", name: "Tides" };
+      const books = [1, 2].map((n) =>
+        book({ id: n, title: `Tide ${n}`, absItemId: `li_${n}`, series, seriesIndex: n }),
+      );
+      const items = [1, 2].map((n) =>
+        item({ title: `Tide ${n}`, absItemId: `li_${n}`, seriesName: "Tides", seriesIndex: 3 - n }),
+      );
+      const { metadataUpdates } = computeCatalogResults(items, books);
+      expect(metadataUpdates.map((u) => u.newSeries?.index)).toEqual([2, 1]);
     });
 
     it("replaces the genres with Audiobookshelf's", () => {

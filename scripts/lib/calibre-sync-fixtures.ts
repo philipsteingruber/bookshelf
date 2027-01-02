@@ -51,6 +51,7 @@ export function bookshelfBookFrom(row: BookRow): BookshelfBook {
     seriesIndex: row.seriesIndex,
     isbn: row.isbn,
     calibreId: row.calibreId,
+    absItemId: row.absItemId,
     publishedYear: row.publishedYear,
     summary: row.summary,
     rating: row.rating,

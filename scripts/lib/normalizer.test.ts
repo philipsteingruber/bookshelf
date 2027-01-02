@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCompositeKey, normalizeAuthor, normalizeTitle, stripSubtitle } from "./normalizer";
+import { buildCompositeKey, normalizeAuthor, normalizeTitle, stripSubtitle, titleParts } from "./normalizer";
 
 describe("normalizeTitle", () => {
   it("lowercases the title", () => {
@@ -65,6 +65,23 @@ describe("stripSubtitle", () => {
 
   it("does not lowercase or otherwise normalize the remaining title", () => {
     expect(stripSubtitle("The Name of the Wind: Book One")).toBe("The Name of the Wind");
+  });
+});
+
+describe("titleParts", () => {
+  it("splits off the subtitle", () => {
+    expect(titleParts("The Saltmarch: A Novel")).toEqual({ parts: ["saltmarch", "novel"], volume: null });
+  });
+
+  it.each(["Saltmarch: Volume 2", "Saltmarch: Volume II", "Saltmarch, Book 2", "Saltmarch — Vol. 2"])(
+    "takes the volume out of %j",
+    (title) => {
+      expect(titleParts(title)).toEqual({ parts: ["saltmarch"], volume: 2 });
+    },
+  );
+
+  it("keeps a title that is only a volume", () => {
+    expect(titleParts("Book 2")).toEqual({ parts: ["book 2"], volume: 2 });
   });
 });
 

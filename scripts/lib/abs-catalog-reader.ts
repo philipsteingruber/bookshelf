@@ -28,10 +28,11 @@ function toCatalogBook({ id, addedAt, media }: AbsExpandedItem): AbsCatalogBook 
   const series = metadata.series[0];
   return {
     absItemId: id,
-    title: metadata.title,
+    title: metadata.title.trim(),
     author: authors.map((a) => a.name).join(" & ") || "Unknown",
     authors,
-    seriesName: series?.name ?? null,
+    // Trimmed like Bookshelf stores it. Otherwise it would differ in every run.
+    seriesName: series?.name.trim() || null,
     seriesIndex: toSeriesIndex(series?.sequence),
     isbn: metadata.isbn || null,
     publishedYear: extractYear(metadata.publishedYear),

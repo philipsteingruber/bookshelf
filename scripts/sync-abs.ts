@@ -67,6 +67,14 @@ function printCatalogResults(results: CatalogResults, apply: boolean): void {
     console.log(`    ${bookshelfBook.genres.join(", ") || "(none)"} → ${newGenres.join(", ")}`);
   }
 
+  if (results.problems.length > 0) {
+    console.log(`\nTO CORRECT IN ABS (${results.problems.length})`);
+    for (const { item, reason } of results.problems) {
+      console.log(`  • ${formatBook(item.title, item.author)}`);
+      console.log(`    ${reason}`);
+    }
+  }
+
   const reports = [
     ["NO LONGER IN ABS", results.gone],
     ["NO PAGE COUNT, SO NOT IN THE READING STATS", results.withoutPageCount],
@@ -274,7 +282,14 @@ async function main(): Promise<void> {
   console.log(`\n=== ABS Sync — ${apply ? "APPLYING" : "DRY RUN"} ===\n`);
 
   // Before the progress, so that a book created here gets its status and progress in the same run.
-  const catalogErrors = await syncCatalog(absUrl, absToken, user.id, apply);
+  let catalogErrors: string[] = [];
+  try {
+    catalogErrors = await syncCatalog(absUrl, absToken, user.id, apply);
+  } catch (err) {
+    // The progress of the books already in Bookshelf still syncs.
+    console.error(`  ✗ Could not sync the books themselves: ${extractErrorMessage(err)}`);
+    exitCode = 1;
+  }
 
   const bookshelfBooks = await prisma.book.findMany({
     where: { userId: user.id },

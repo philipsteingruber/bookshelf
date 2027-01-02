@@ -105,6 +105,10 @@ describe("readAbsCatalog", () => {
     expect((await readOne({ authors: [{ name: "Ilsa   Varn" }] })).authors).toEqual([{ name: "Ilsa Varn" }]);
   });
 
+  it("trims the series name", async () => {
+    expect((await readOne({ series: [{ name: "Tides ", sequence: "1" }] })).seriesName).toBe("Tides");
+  });
+
   it.each(["", null, "one"])("reads a series without a usable number (%j) as unnumbered", async (sequence) => {
     expect((await readOne({ series: [{ name: "Tides", sequence }] })).seriesIndex).toBeNull();
   });

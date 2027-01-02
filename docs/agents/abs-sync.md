@@ -16,9 +16,13 @@ Two items of one book (an ebook and an audiobook) make one Bookshelf book, which
 
 The steps that write a book are shared with the Calibre sync: `createBook`, `applyMetadataUpdates` and `applyGenreUpdates` in `calibre-sync-apply.ts`, and the comparison in `sync-details.ts`.
 
-## Matching (`abs-match.ts`)
+## Matching (`book-match.ts`)
 
-Both steps find a book by its `absItemId`, then ISBN, then title and author. A missed match creates a duplicate and a wrong one overwrites another book's details, so the last attempt, which ignores subtitles, is narrow: it needs exactly one candidate that isn't linked to an item yet and isn't another volume.
+Both steps find a book by its `absItemId`, then ISBN, then title and author. A missed match creates a duplicate and a wrong one overwrites another book's details, so the last attempt is narrow: it ignores a subtitle only when one of the titles has none, and never takes one volume or series number for another. The Calibre sync uses the same matcher to recognize a book this sync created first.
+
+When the choice isn't clear (several books fit, or the series number belongs to another book), the sync changes nothing and lists the item under `TO CORRECT IN ABS`. Correct the title, author or series there rather than adding a rule to the code.
+
+A book's ebook and audiobook items are recognized as one by their titles. Retitling only one of them can therefore create a second book.
 
 ## Progress (`abs-sync-*.ts`, `hylla-sync-reader.ts`)
 

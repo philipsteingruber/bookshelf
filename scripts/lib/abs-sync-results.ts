@@ -1,6 +1,6 @@
 import type { ReadStatus } from "@/generated/prisma/enums";
 
-import { createAbsMatcher } from "./abs-match";
+import { createBookMatcher } from "./book-match";
 import {
   deriveAbsStatus,
   postdatesLatestOverride,
@@ -90,7 +90,7 @@ function earliestStart(positions: SyncedPosition[]): Date | null {
 }
 
 export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: BookshelfBookForAbs[]): AbsSyncResults {
-  const findBook = createAbsMatcher(bookshelfBooks);
+  const findBook = createBookMatcher(bookshelfBooks);
 
   const results: AbsSyncResults = {
     statusUpdates: [],
@@ -103,11 +103,19 @@ export function computeAbsResults(absBooks: AbsBookSync[], bookshelfBooks: Books
   // A book can have several positions: its audiobook's and its ebook's, on one ABS item or on two.
   const positionsByBook = new Map<BookshelfBookForAbs, SyncedPosition[]>();
   for (const absBook of absBooks) {
-    const bookshelfBook = findBook({ ...absBook, absItemId: absBook.absLibraryItemId });
-    if (!bookshelfBook) {
+    const match = findBook({ ...absBook, absItemId: absBook.absLibraryItemId });
+    // A book linked to another item already has its audiobook, so one with a similar title is another book's.
+    const isAnotherBook =
+      match !== null &&
+      match !== "ambiguous" &&
+      !match.isExact &&
+      match.book.absItemId !== null &&
+      absBook.kind === "audiobook";
+    if (match === null || match === "ambiguous" || isAnotherBook) {
       results.notInBookshelf.push(absBook);
       continue;
     }
+    const bookshelfBook = match.book;
 
     // ABS bumps lastUpdate on saves that don't move the position (hiding a book
     // from Continue Listening, for one). For an unmoved position it doesn't say

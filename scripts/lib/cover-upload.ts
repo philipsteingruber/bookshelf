@@ -6,10 +6,7 @@ export async function uploadCoverImage(image: Buffer, contentType: string, label
     const blob = await put(`covers/${Date.now()}`, image, {
       access: "public",
       contentType,
-      // Root cause of the 2026-08-24 hang (docs/kb/bookshelf.md): this
-      // request has no client-side timeout by default, so a stalled network
-      // call blocks the entire sync indefinitely instead of failing the way
-      // the surrounding try/catch already expects.
+      // The request has no timeout by default, so a stalled one would block the whole sync.
       abortSignal: AbortSignal.timeout(30_000),
     });
     return blob.url;

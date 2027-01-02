@@ -3,6 +3,7 @@ import type { ReadingProgressUncheckedCreateInput } from "@/generated/prisma/mod
 import type { SteamLevel } from "@/lib/book/steam-level";
 import { type AbandonedBook, abandonmentEntry, isAbandonment } from "@/lib/reading/abandonment";
 
+import { createBookMatcher } from "./book-match";
 import { buildCompositeKey } from "./normalizer";
 import { changedGenres, detailsChanges, type DetailsChanges } from "./sync-details";
 import { deriveStatus, shouldLogProgress, shouldUpdateStatus } from "./sync-utils";
@@ -25,6 +26,7 @@ export interface BookshelfBook {
   seriesIndex: number | null;
   isbn: string | null;
   calibreId: number | null;
+  absItemId: string | null;
   publishedYear: number | null;
   summary: string | null;
   rating: number | null; // bookshelf scale: 1–5
@@ -120,7 +122,11 @@ export interface SyncResults {
   notInCalibre: BookshelfBook[];
 }
 
-export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: BookshelfBook[]): SyncResults {
+// The stored book of each Calibre book that has one.
+function matchBooks(
+  calibreBooks: CalibreBookSync[],
+  bookshelfBooks: BookshelfBook[],
+): Map<CalibreBookSync, BookshelfBook> {
   const bookshelfByCalibreId = new Map<number, BookshelfBook>();
   const bookshelfByIsbn = new Map<string, BookshelfBook>();
   const bookshelfByKey = new Map<string, BookshelfBook>();
@@ -130,8 +136,38 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
     bookshelfByKey.set(buildCompositeKey(b.title, b.author, b.series?.name ?? null, b.seriesIndex), b);
   }
 
+  const matches = new Map<CalibreBookSync, BookshelfBook>();
+  for (const calibreBook of calibreBooks) {
+    // Calibre id first: it survives title/author/series/ISBN edits, which the
+    // other two keys don't (docs/kb/bookshelf-troubleshooting.md, 2026-10-20).
+    const bookshelfBook =
+      bookshelfByCalibreId.get(calibreBook.calibreId) ??
+      (calibreBook.isbn ? bookshelfByIsbn.get(calibreBook.isbn) : undefined) ??
+      bookshelfByKey.get(
+        buildCompositeKey(calibreBook.title, calibreBook.author, calibreBook.seriesName, calibreBook.seriesIndex),
+      );
+    if (bookshelfBook) matches.set(calibreBook, bookshelfBook);
+  }
+
+  // The Audiobookshelf sync may have created the book first, often with another series or subtitle than Calibre's.
+  const matched = new Set(matches.values());
+  const findAbsBook = createBookMatcher(
+    bookshelfBooks.filter((b) => b.calibreId === null && b.absItemId !== null && !matched.has(b)),
+  );
+  for (const calibreBook of calibreBooks) {
+    if (matches.has(calibreBook)) continue;
+    const match = findAbsBook(calibreBook);
+    if (match === null || match === "ambiguous" || matched.has(match.book)) continue;
+    matches.set(calibreBook, match.book);
+    matched.add(match.book);
+  }
+  return matches;
+}
+
+export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: BookshelfBook[]): SyncResults {
+  const matches = matchBooks(calibreBooks, bookshelfBooks);
+  const matchedBooks = new Set(matches.values());
   const liveCalibreIds = new Set(calibreBooks.map((c) => c.calibreId));
-  const matchedIds = new Set<number>();
   const results: SyncResults = {
     toCreate: [],
     bookUpdates: [],
@@ -144,21 +180,11 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
   };
 
   for (const calibreBook of calibreBooks) {
-    // Calibre id first: it survives title/author/series/ISBN edits, which the
-    // other two keys don't (docs/kb/bookshelf-troubleshooting.md, 2026-10-20).
-    const bookshelfBook =
-      bookshelfByCalibreId.get(calibreBook.calibreId) ??
-      (calibreBook.isbn ? bookshelfByIsbn.get(calibreBook.isbn) : undefined) ??
-      bookshelfByKey.get(
-        buildCompositeKey(calibreBook.title, calibreBook.author, calibreBook.seriesName, calibreBook.seriesIndex),
-      );
-
+    const bookshelfBook = matches.get(calibreBook);
     if (!bookshelfBook) {
       results.toCreate.push(calibreBook);
       continue;
     }
-
-    matchedIds.add(bookshelfBook.id);
 
     // Bookshelf owns DNF once a book has an Abandonment entry (ADR 0006): Calibre's flag is ignored from then
     // on, so it can neither abandon the book again nor record another Abandonment. Abandoning it again happens in
@@ -230,7 +256,7 @@ export function computeResults(calibreBooks: CalibreBookSync[], bookshelfBooks: 
   }
 
   for (const b of bookshelfBooks) {
-    if (!matchedIds.has(b.id)) results.notInCalibre.push(b);
+    if (!matchedBooks.has(b)) results.notInCalibre.push(b);
   }
 
   return results;

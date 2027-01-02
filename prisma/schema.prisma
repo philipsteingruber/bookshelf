@@ -207,7 +207,6 @@ model Book {
     @@unique([seriesId, seriesIndex])
     @@unique([isbn, userId])
     @@unique([calibreId, userId])
-    @@unique([absItemId, userId])
     @@index([userId])
     @@index([status])
     @@index([titleSort])

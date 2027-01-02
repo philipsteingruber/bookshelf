@@ -64,17 +64,23 @@ describe("computeAbsResults — matching", () => {
     expect(progressUpdates).toHaveLength(0);
   });
 
-  it("matches when both sides have a subtitle but the wording differs", () => {
-    // Regression: stripSubtitle was only applied when registering the
-    // bookshelf-side keys, not when looking up the ABS title, so two titles
-    // sharing the same base but different subtitle wording never matched.
-    const abs = makeAbs({ title: "Ghazghkull Thraka: Prophet Waaagh!", author: "Nate Crowley" });
-    const bookshelf = makeBookshelf({
-      title: "Ghazghkull Thraka: Prophet of the Waaagh!",
-      author: "Nate Crowley",
-    });
-    const { notInBookshelf } = computeAbsResults([abs], [bookshelf]);
-    expect(notInBookshelf).toHaveLength(0);
+  it("doesn't match when both sides have a subtitle and the wording differs", () => {
+    // Two books of a series can share the main title, so such a pair is matched by hand: by giving both one title.
+    const abs = makeAbs({ title: "Saltmarch: Dawn" });
+    const bookshelf = makeBookshelf({ title: "Saltmarch: Dusk" });
+    expect(computeAbsResults([abs], [bookshelf]).notInBookshelf).toHaveLength(1);
+  });
+
+  it("matches an ebook to the book its audiobook is linked to when only one title has a subtitle", () => {
+    const ebook = makeAbs({ kind: "ebook", title: "Blood Pact: A Novel" });
+    const bookshelf = makeBookshelf({ absItemId: "li_audio" });
+    expect(computeAbsResults([ebook], [bookshelf]).notInBookshelf).toHaveLength(0);
+  });
+
+  it("doesn't match an audiobook to a book linked to another one when only one title has a subtitle", () => {
+    const abs = makeAbs({ title: "Blood Pact: The Return" });
+    const bookshelf = makeBookshelf({ absItemId: "li_audio" });
+    expect(computeAbsResults([abs], [bookshelf]).notInBookshelf).toHaveLength(1);
   });
 
   it("matches when the bookshelf title has a subtitle ABS's title omits", () => {

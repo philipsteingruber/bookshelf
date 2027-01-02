@@ -345,6 +345,7 @@ async function main(): Promise<void> {
         seriesIndex: true,
         isbn: true,
         calibreId: true,
+        absItemId: true,
         publishedYear: true,
         summary: true,
         rating: true,

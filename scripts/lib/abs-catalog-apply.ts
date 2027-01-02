@@ -26,7 +26,7 @@ export async function applyCatalogCreates(
       rating: null,
       steamLevel: null,
     };
-    const error = await createBook(db, newBook, userId, new Date(), "Audiobookshelf");
+    const error = await createBook(db, newBook, userId, new Date());
     if (error !== null) errors.push(error);
   }
   return errors;

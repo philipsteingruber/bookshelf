@@ -159,7 +159,6 @@ export async function createBook(
   { details, link, ...fields }: NewBook,
   userId: string,
   syncedAt: Date,
-  sourceName: string,
 ): Promise<string | null> {
   try {
     const seriesId = details.seriesName ? await upsertSeries(db, details.seriesName, userId) : null;
@@ -202,6 +201,7 @@ export async function createBook(
   } catch (err) {
     const violated = uniqueViolationFields(err);
     const isSeriesConflict = violated !== null && violated.includes("seriesId") && violated.includes("seriesIndex");
+    const sourceName = "calibreId" in link ? "Calibre" : "Audiobookshelf";
 
     return isSeriesConflict
       ? `Series conflict: "${details.title}" — another book in "${details.seriesName}" already has index ${details.seriesIndex}. Fix the series index in ${sourceName} and rerun.`
@@ -234,7 +234,7 @@ export async function applyCreates(
       rating: b.rating !== null ? b.rating / 2 : null,
       steamLevel: b.steamLevel,
     };
-    const error = await createBook(db, newBook, userId, syncedAt, "Calibre");
+    const error = await createBook(db, newBook, userId, syncedAt);
     if (error !== null) errors.push(error);
   }
   return errors;

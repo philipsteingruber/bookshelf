@@ -34,11 +34,8 @@ export interface DetailsChanges {
   newIsbn: string | null;
   newPublishedYear: number | null;
   newSummary: string | null;
-  // Wrapped rather than two bare `T | null` fields like the others above,
-  // because null is a legitimate source value here (no series) and needs to
-  // stay distinguishable from "no change" — see docs/kb/bookshelf.md's
-  // 2026-08-26 entry (series/seriesIndex were never refreshed on an
-  // already-matched book, only set at CREATE time).
+  // Wrapped, unlike the fields above, because a source can have no series: that null means something else than "no
+  // change".
   newSeries: { name: string | null; index: number | null } | null;
 }
 

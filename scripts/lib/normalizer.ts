@@ -25,11 +25,25 @@ export function stripSubtitle(title: string): string {
 const VOLUME = /\b(?:volume|vol\.?|book|part)\s+(\d+|[ivx]+)$/i;
 const ROMAN_NUMERALS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
 
-/** The volume a title ends with ("Title: Volume 2", "Title, Book II"), null if there is none. */
-export function volumeNumber(title: string): number | null {
-  const number = VOLUME.exec(title.trim())?.[1];
-  if (number === undefined) return null;
-  return /\d/.test(number) ? Number(number) : ROMAN_NUMERALS.indexOf(number.toUpperCase()) + 1 || null;
+/**
+ * A title's main title and subtitles, normalized, with the volume taken out of them: "Title: Volume 2" and
+ * "Title, Book II" both have the part "title" and the volume 2. The volume is null if there is none.
+ */
+export function titleParts(title: string): { parts: string[]; volume: number | null } {
+  const parts: string[] = [];
+  let volume: number | null = null;
+  for (const part of title.trim().split(SUBTITLE_SEPARATOR)) {
+    const match = VOLUME.exec(part);
+    const number = match ? volumeNumber(match[1]!) : null;
+    volume ??= number;
+    const rest = number === null ? part : part.slice(0, match!.index).replace(/[\s,]+$/, "");
+    if (rest) parts.push(normalizeTitle(rest));
+  }
+  return { parts: parts.length > 0 ? parts : [normalizeTitle(title)], volume };
+}
+
+function volumeNumber(written: string): number | null {
+  return /\d/.test(written) ? Number(written) : ROMAN_NUMERALS.indexOf(written.toUpperCase()) + 1 || null;
 }
 
 export function normalizeAuthor(author: string): string {
